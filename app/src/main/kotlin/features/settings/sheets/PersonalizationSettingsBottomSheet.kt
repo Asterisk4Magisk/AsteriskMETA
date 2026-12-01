@@ -15,8 +15,8 @@ import ui.components.AsteriskModalBottomSheet
  * Popup opened by the Appearance section's 个性化 entry.
  *
  * Every control applies on tap (no Cancel / Save): theme mode, accent colour,
- * network activity chart style, navigation bar style and the auto-hide
- * navigation bar switch all go straight through the host's
+ * network activity chart style, navigation bar style, main switch location,
+ * and the auto-hide navigation bar switch all go straight through the host's
  * `updateAppState { ... .copy(...) }` path, which is why
  * [AsteriskModalBottomSheet] is used directly instead of the draft-and-commit
  * [SettingsModalBottomSheet] shape.
@@ -34,11 +34,13 @@ internal fun PersonalizationSettingsBottomSheet(
     chartStyleOptions: List<String>,
     networkActivityStyle: Int,
     navigationBarStyle: Int,
+    mainSwitchLocation: Int,
     autoHideNavigationBar: Boolean,
     onColorModeChange: (Int) -> Unit,
     onSeedIndexChange: (Int) -> Unit,
     onNetworkActivityStyleChange: (Int) -> Unit,
     onNavigationBarStyleChange: (Int) -> Unit,
+    onMainSwitchLocationChange: (Int) -> Unit,
     onAutoHideNavigationBarChange: (Boolean) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
@@ -57,11 +59,13 @@ internal fun PersonalizationSettingsBottomSheet(
                     chartStyleOptions = chartStyleOptions,
                     networkActivityStyle = networkActivityStyle,
                     navigationBarStyle = navigationBarStyle,
+                    mainSwitchLocation = mainSwitchLocation,
                     autoHideNavigationBar = autoHideNavigationBar,
                     onColorModeChange = onColorModeChange,
                     onSeedIndexChange = onSeedIndexChange,
                     onNetworkActivityStyleChange = onNetworkActivityStyleChange,
                     onNavigationBarStyleChange = onNavigationBarStyleChange,
+                    onMainSwitchLocationChange = onMainSwitchLocationChange,
                     onAutoHideNavigationBarChange = onAutoHideNavigationBarChange,
                 )
             }

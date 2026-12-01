@@ -34,6 +34,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.R
+import app.modes.MainSwitchLocationHomeCard
+import app.modes.MainSwitchLocationNavigationBar
 import app.modes.NavigationBarStyleClassic
 import app.modes.NavigationBarStyleCompact
 import ui.KeyColors
@@ -48,7 +50,7 @@ import ui.icons.AsteriskIcons as Icons
  * Renders the light/system/dark theme selector (a Material 3 single-choice
  * segmented button row), the accent colour picker (a single-row strip of
  * solid colour circles with a sweep-gradient dot for the dynamic option),
- * the network activity chart style and the auto-hide navigation bar switch.
+ * the network activity chart style, navigation controls and main switch location.
  *
  * The callbacks are passed straight through to the host's
  * `updateAppState { ... .copy(...) }` path so persistence and the live theme
@@ -63,11 +65,13 @@ internal fun PersonalizationSettingsContent(
     chartStyleOptions: List<String>,
     networkActivityStyle: Int,
     navigationBarStyle: Int,
+    mainSwitchLocation: Int,
     autoHideNavigationBar: Boolean,
     onColorModeChange: (Int) -> Unit,
     onSeedIndexChange: (Int) -> Unit,
     onNetworkActivityStyleChange: (Int) -> Unit,
     onNavigationBarStyleChange: (Int) -> Unit,
+    onMainSwitchLocationChange: (Int) -> Unit,
     onAutoHideNavigationBarChange: (Boolean) -> Unit,
 ) {
     SettingsSegmentedRow(
@@ -98,6 +102,16 @@ internal fun PersonalizationSettingsContent(
         values = listOf(NavigationBarStyleClassic, NavigationBarStyleCompact),
         selectedIndex = navigationBarStyle,
         onSelectedIndexChange = onNavigationBarStyleChange,
+    )
+    SettingsSegmentedRow(
+        title = stringResource(R.string.settings_main_switch_location),
+        options = listOf(
+            stringResource(R.string.option_main_switch_navigation_bar),
+            stringResource(R.string.option_main_switch_home_card),
+        ),
+        values = listOf(MainSwitchLocationNavigationBar, MainSwitchLocationHomeCard),
+        selectedIndex = mainSwitchLocation,
+        onSelectedIndexChange = onMainSwitchLocationChange,
     )
     SwitchPreference(
         title = stringResource(R.string.settings_auto_hide_navigation_bar),

@@ -48,6 +48,9 @@ internal fun personalizationSearchTerms(
     stringResource(R.string.settings_navigation_bar_style),
     stringResource(R.string.option_nav_bar_classic),
     stringResource(R.string.option_nav_bar_compact),
+    stringResource(R.string.settings_main_switch_location),
+    stringResource(R.string.option_main_switch_navigation_bar),
+    stringResource(R.string.option_main_switch_home_card),
     stringResource(R.string.settings_auto_hide_navigation_bar),
     stringResource(R.string.settings_auto_hide_navigation_bar_summary),
 ) + colorModeOptions + keyColorOptions + chartStyleOptions
@@ -107,7 +110,7 @@ internal fun settingsTopLevelSearchItems(
             SettingsSectionId.Apps,
             stringResource(R.string.settings_personalization),
             stringResource(R.string.settings_personalization_summary),
-            // The four personalization controls live in a popup; expose their
+            // The personalization controls live in a popup; expose their
             // labels and choices so search still finds them.
             optionText = personalizationSearchTerms(
                 colorModeOptions = colorModeOptions,

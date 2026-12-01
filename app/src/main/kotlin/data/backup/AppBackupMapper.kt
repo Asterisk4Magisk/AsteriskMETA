@@ -7,6 +7,7 @@ import features.subscription.legacySubscriptionRequestHeaders
 import features.settings.withNormalizedConnectionTestSettings
 import features.settings.ConnectionTestDefaultsVersion
 import app.AppState
+import app.modes.normalizeMainSwitchLocation
 import app.modes.normalizeNavigationBarStyle
 import app.modes.normalizeNetworkActivityStyle
 import features.settings.AutoSwitchSettings
@@ -80,6 +81,7 @@ private fun AppState.toBackupSettings(): AppBackupSettings =
         hideLauncherIcon = hideLauncherIcon,
         autoHideNavigationBar = autoHideNavigationBar,
         navigationBarStyle = navigationBarStyle,
+        mainSwitchLocation = mainSwitchLocation,
         mihomoMode = mihomoMode,
         mihomoProxyInterruptConnections = mihomoProxyInterruptConnections,
         mihomoProxyExcludeNotSelectable = mihomoProxyExcludeNotSelectable,
@@ -313,6 +315,7 @@ private fun AppBackupData.toAppState(): AppState {
         hideLauncherIcon = settings.hideLauncherIcon,
         autoHideNavigationBar = settings.autoHideNavigationBar,
         navigationBarStyle = normalizeNavigationBarStyle(settings.navigationBarStyle),
+        mainSwitchLocation = normalizeMainSwitchLocation(settings.mainSwitchLocation),
         mihomoProfiles = restoredProfiles,
         nextMihomoProfileId = nextId(defaults.nextMihomoProfileId, restoredProfiles.map(MihomoProfileState::id)),
         selectedMihomoProfileId = restoredSelectedProfileId,

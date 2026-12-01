@@ -1247,6 +1247,9 @@
     <string name="settings_theme_color">Accent color</string>
     <string name="settings_network_activity_style">Network activity chart</string>
     <string name="settings_navigation_bar_style">Navigation bar style</string>
+    <string name="settings_main_switch_location">Main switch location</string>
+    <string name="option_main_switch_navigation_bar">Navigation bar</string>
+    <string name="option_main_switch_home_card">Home card</string>
     <string name="settings_auto_hide_navigation_bar">Auto-hide navigation bar</string>
     <string name="settings_auto_hide_navigation_bar_summary">Hide the bottom bar when scrolling up</string>
     <string name="theme_color_blue">Default blue</string>

@@ -50,6 +50,7 @@ internal data class AppBackupSettings(
     val hideLauncherIcon: Boolean = BackupDefaults.hideLauncherIcon,
     val autoHideNavigationBar: Boolean = BackupDefaults.autoHideNavigationBar,
     val navigationBarStyle: Int = BackupDefaults.navigationBarStyle,
+    val mainSwitchLocation: Int = BackupDefaults.mainSwitchLocation,
     val mihomoMode: Int = BackupDefaults.mihomoMode,
     val mihomoProxyInterruptConnections: Boolean = BackupDefaults.mihomoProxyInterruptConnections,
     val mihomoProxyExcludeNotSelectable: Boolean = BackupDefaults.mihomoProxyExcludeNotSelectable,
