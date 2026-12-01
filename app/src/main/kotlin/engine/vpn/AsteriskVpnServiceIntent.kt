@@ -341,6 +341,7 @@ internal fun Intent.readVpnServiceStartConfig(): VpnServiceStartConfig? {
         ipv6PrefixLength = getIntExtra(EXTRA_IPV6_PREFIX_LENGTH, defaultIpv6TunAddress.prefixLength),
         enableIpv6 = getBooleanExtra(EXTRA_ENABLE_IPV6, false),
         enableLocalDns = getBooleanExtra(EXTRA_ENABLE_LOCAL_DNS, true),
+        bypassPrivateNetwork = getBooleanExtra(EXTRA_BYPASS_PRIVATE_NETWORK, false),
         dnsServers = getStringArrayExtra(EXTRA_DNS_SERVERS)?.toList().orEmpty().ifEmpty {
             listOf(VpnDefaults.IPV4_DNS)
         },
@@ -377,6 +378,7 @@ private fun Intent.writeStartConfig(config: VpnServiceStartConfig) {
     putExtra(EXTRA_IPV6_PREFIX_LENGTH, config.ipv6PrefixLength)
     putExtra(EXTRA_ENABLE_IPV6, config.enableIpv6)
     putExtra(EXTRA_ENABLE_LOCAL_DNS, config.enableLocalDns)
+    putExtra(EXTRA_BYPASS_PRIVATE_NETWORK, config.bypassPrivateNetwork)
     putExtra(EXTRA_DNS_SERVERS, config.dnsServers.toTypedArray())
     putExtra(EXTRA_MIHOMO_PROFILE_PATH, config.mihomoProfilePath)
     putExtra(EXTRA_MIHOMO_PROFILE_SIGNATURE, config.mihomoProfileSignature)
@@ -461,6 +463,7 @@ private const val EXTRA_IPV6_ADDRESS = "ipv6_address"
 private const val EXTRA_IPV6_PREFIX_LENGTH = "ipv6_prefix_length"
 private const val EXTRA_ENABLE_IPV6 = "enable_ipv6"
 private const val EXTRA_ENABLE_LOCAL_DNS = "enable_local_dns"
+private const val EXTRA_BYPASS_PRIVATE_NETWORK = "bypass_private_network"
 private const val EXTRA_DNS_SERVERS = "dns_servers"
 private const val EXTRA_MIHOMO_PROFILE_PATH = "mihomo_profile_path"
 private const val EXTRA_MIHOMO_PROFILE_SIGNATURE = "mihomo_profile_signature"

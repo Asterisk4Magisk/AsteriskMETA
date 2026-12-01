@@ -25,6 +25,8 @@ import app.modes.ProxyAppListModeGlobal
 import app.modes.ProxyAppListModeWhitelist
 import androidx.core.app.NotificationCompat
 import engine.network.NetworkDefaults
+import engine.network.PrivateNetworkRoutes
+import engine.network.parseCidrAddressOrNull
 import engine.proxy.LocalProxyLoopbackAddress
 import engine.vpn.hevtun.HevTunRuntime
 import features.boot.VpnResumeReceiver
@@ -403,9 +405,22 @@ class AsteriskVpnService : VpnService() {
     }
 
     private fun Builder.applyVpnRoutes(config: VpnServiceStartConfig): Builder {
-        addRoute(NetworkDefaults.IPV4_ANY_ADDRESS, 0)
-        if (config.enableIpv6 && config.ipv6Address != null) {
-            addRoute(NetworkDefaults.IPV6_ANY_ADDRESS, 0)
+        if (config.bypassPrivateNetwork) {
+            PrivateNetworkRoutes.ipv4.forEach { route ->
+                val cidr = requireNotNull(parseCidrAddressOrNull("${route.address}/${route.prefixLength}"))
+                addRoute(cidr.address, cidr.prefixLength)
+            }
+            if (config.enableIpv6 && config.ipv6Address != null) {
+                PrivateNetworkRoutes.ipv6.forEach { route ->
+                    val cidr = requireNotNull(parseCidrAddressOrNull("${route.address}/${route.prefixLength}"))
+                    addRoute(cidr.address, cidr.prefixLength)
+                }
+            }
+        } else {
+            addRoute(NetworkDefaults.IPV4_ANY_ADDRESS, 0)
+            if (config.enableIpv6 && config.ipv6Address != null) {
+                addRoute(NetworkDefaults.IPV6_ANY_ADDRESS, 0)
+            }
         }
         return this
     }

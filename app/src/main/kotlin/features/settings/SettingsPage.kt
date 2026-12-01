@@ -532,6 +532,7 @@ private fun SettingsContent(
                     enableTrafficStatsNotification = appState.enableTrafficStatsNotification,
                     enableVpnAppendHttpProxy = appState.enableVpnAppendHttpProxy,
                     enableVpnHevTun = appState.enableVpnHevTun,
+                    globalBypassPrivateNetwork = appState.globalBypassPrivateNetwork,
                     enableAutoConnect = appState.enableAutoConnect,
                     tunSettingsSummary = tunSettingsSummary,
                     enableRootBootScript = appState.enableRootBootScript,
@@ -560,6 +561,9 @@ private fun SettingsContent(
                     },
                     onEnableVpnHevTunChange = { enabled ->
                         updateAppState { state -> state.copy(enableVpnHevTun = enabled) }
+                    },
+                    onGlobalBypassPrivateNetworkChange = { enabled ->
+                        updateAppState { state -> state.copy(globalBypassPrivateNetwork = enabled) }
                     },
                     onEnableAutoConnectChange = { enabled ->
                         if (!enabled) {
