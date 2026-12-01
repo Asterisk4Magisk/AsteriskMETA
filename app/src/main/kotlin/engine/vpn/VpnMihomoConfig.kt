@@ -43,6 +43,7 @@ internal class VpnServiceStartConfig(
     val ipv6PrefixLength: Int = defaultIpv6TunAddress.prefixLength,
     val enableIpv6: Boolean = false,
     val enableLocalDns: Boolean = true,
+    val bypassPrivateNetwork: Boolean = false,
     val dnsServers: List<String>,
     val mihomoProfilePath: String,
     val mihomoProfileSignature: String,
@@ -101,6 +102,7 @@ internal object VpnMihomoConfigFactory {
             enableIpv6 = runtimeIpv6,
             ipv6Address = if (runtimeIpv6) tunOptions.ipv6Address.address else null,
             ipv6PrefixLength = tunOptions.ipv6Address.prefixLength,
+            bypassPrivateNetwork = appState.globalBypassPrivateNetwork,
             enableLocalDns = if (rawConfig == null) {
                 appState.effectiveLocalDnsEnabled
             } else {

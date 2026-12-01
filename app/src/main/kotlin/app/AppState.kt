@@ -98,6 +98,8 @@ data class AppState(
     val localProxyPassword: String = "",
     val enableVpnAppendHttpProxy: Boolean = false,
     val enableVpnHevTun: Boolean = false,
+    /** Excludes private and local destinations before they enter any proxy core. */
+    val globalBypassPrivateNetwork: Boolean = false,
 
     /**
      * Starts the VPN Service by itself after boot, and restores it after an app update. VPN

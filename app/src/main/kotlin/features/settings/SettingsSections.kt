@@ -369,6 +369,7 @@ internal fun SettingsProxyModeSections(
     enableTrafficStatsNotification: Boolean,
     enableVpnAppendHttpProxy: Boolean,
     enableVpnHevTun: Boolean,
+    globalBypassPrivateNetwork: Boolean,
     enableAutoConnect: Boolean,
     tunSettingsSummary: String,
     enableRootBootScript: Boolean,
@@ -385,6 +386,7 @@ internal fun SettingsProxyModeSections(
     onEnableTrafficStatsNotificationChange: (Boolean) -> Unit,
     onEnableVpnAppendHttpProxyChange: (Boolean) -> Unit,
     onEnableVpnHevTunChange: (Boolean) -> Unit,
+    onGlobalBypassPrivateNetworkChange: (Boolean) -> Unit,
     onEnableAutoConnectChange: (Boolean) -> Unit,
     onOpenTunSettings: () -> Unit,
     onEnableRootBootScriptChange: (Boolean) -> Unit,
@@ -450,6 +452,14 @@ internal fun SettingsProxyModeSections(
                     icon = Icons.Rounded.SettingsInputComponent,
                     summary = tunSettingsSummary,
                     onClick = onOpenTunSettings,
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.settings_global_bypass_private_network),
+                    accent = IconAccent.MaskGreen,
+                    icon = Icons.Rounded.Security,
+                    summary = stringResource(R.string.settings_global_bypass_private_network_summary),
+                    checked = globalBypassPrivateNetwork,
+                    onCheckedChange = onGlobalBypassPrivateNetworkChange,
                 )
             }
         }
@@ -605,6 +615,14 @@ internal fun SettingsProxyModeSections(
                         onClick = onOpenPrivateAddresses,
                     )
                 }
+                SwitchPreference(
+                    title = stringResource(R.string.settings_global_bypass_private_network),
+                    accent = IconAccent.MaskGreen,
+                    icon = Icons.Rounded.Security,
+                    summary = stringResource(R.string.settings_global_bypass_private_network_summary),
+                    checked = globalBypassPrivateNetwork,
+                    onCheckedChange = onGlobalBypassPrivateNetworkChange,
+                )
             }
         }
     }

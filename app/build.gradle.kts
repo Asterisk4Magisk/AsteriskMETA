@@ -159,6 +159,7 @@ dependencies {
     implementation(libs.sora.editor)
     implementation(libs.zxing.android.embedded)
     ksp(libs.androidx.room.compiler)
+    testImplementation("junit:junit:4.13.2")
 }
 
 ksp {
