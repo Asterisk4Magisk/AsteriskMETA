@@ -211,6 +211,11 @@ internal fun settingsTopLevelSearchItems(
             stringResource(R.string.settings_traffic_stats_notification),
             stringResource(R.string.settings_traffic_stats_notification_summary),
         ),
+        SettingsSearchItem(
+            SettingsSectionId.Vpn,
+            stringResource(R.string.settings_vpn_bypass_private_addresses),
+            stringResource(R.string.settings_vpn_bypass_private_addresses_summary),
+        ),
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             SettingsSearchItem(
                 SettingsSectionId.Vpn,

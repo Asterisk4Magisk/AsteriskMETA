@@ -367,9 +367,9 @@ internal fun SettingsProxyModeSections(
     runMode: Int,
     localProxySettingsSummary: String,
     enableTrafficStatsNotification: Boolean,
+    enableVpnPrivateAddressBypass: Boolean,
     enableVpnAppendHttpProxy: Boolean,
     enableVpnHevTun: Boolean,
-    globalBypassPrivateNetwork: Boolean,
     enableAutoConnect: Boolean,
     tunSettingsSummary: String,
     enableRootBootScript: Boolean,
@@ -384,9 +384,9 @@ internal fun SettingsProxyModeSections(
     onOpenTunBypassRuleSets: () -> Unit,
     onOpenLocalProxySettings: () -> Unit,
     onEnableTrafficStatsNotificationChange: (Boolean) -> Unit,
+    onEnableVpnPrivateAddressBypassChange: (Boolean) -> Unit,
     onEnableVpnAppendHttpProxyChange: (Boolean) -> Unit,
     onEnableVpnHevTunChange: (Boolean) -> Unit,
-    onGlobalBypassPrivateNetworkChange: (Boolean) -> Unit,
     onEnableAutoConnectChange: (Boolean) -> Unit,
     onOpenTunSettings: () -> Unit,
     onEnableRootBootScriptChange: (Boolean) -> Unit,
@@ -428,6 +428,14 @@ internal fun SettingsProxyModeSections(
                     checked = enableTrafficStatsNotification,
                     onCheckedChange = onEnableTrafficStatsNotificationChange,
                 )
+                SwitchPreference(
+                    title = stringResource(R.string.settings_vpn_bypass_private_addresses),
+                    summary = stringResource(R.string.settings_vpn_bypass_private_addresses_summary),
+                    checked = enableVpnPrivateAddressBypass,
+                    onCheckedChange = onEnableVpnPrivateAddressBypassChange,
+                    icon = Icons.Rounded.Route,
+                    accent = IconAccent.MaskGreen,
+                )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     SwitchPreference(
                         title = stringResource(R.string.settings_vpn_append_http_proxy),
@@ -452,14 +460,6 @@ internal fun SettingsProxyModeSections(
                     icon = Icons.Rounded.SettingsInputComponent,
                     summary = tunSettingsSummary,
                     onClick = onOpenTunSettings,
-                )
-                SwitchPreference(
-                    title = stringResource(R.string.settings_global_bypass_private_network),
-                    accent = IconAccent.MaskGreen,
-                    icon = Icons.Rounded.Security,
-                    summary = stringResource(R.string.settings_global_bypass_private_network_summary),
-                    checked = globalBypassPrivateNetwork,
-                    onCheckedChange = onGlobalBypassPrivateNetworkChange,
                 )
             }
         }
@@ -615,14 +615,6 @@ internal fun SettingsProxyModeSections(
                         onClick = onOpenPrivateAddresses,
                     )
                 }
-                SwitchPreference(
-                    title = stringResource(R.string.settings_global_bypass_private_network),
-                    accent = IconAccent.MaskGreen,
-                    icon = Icons.Rounded.Security,
-                    summary = stringResource(R.string.settings_global_bypass_private_network_summary),
-                    checked = globalBypassPrivateNetwork,
-                    onCheckedChange = onGlobalBypassPrivateNetworkChange,
-                )
             }
         }
     }
