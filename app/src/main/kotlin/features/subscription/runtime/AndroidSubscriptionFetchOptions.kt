@@ -3,11 +3,15 @@
 
 package features.subscription.runtime
 
+import app.AppState
 import engine.mihomo.binding.model.FetchProxy
 import engine.mihomo.raw.MihomoRawConfigParser
+import engine.mihomo.selectedMihomoProfileOrNull
+import engine.network.ProxyCredentials
 import engine.proxy.LocalProxyLoopbackAddress
 import engine.proxy.LocalProxyOptions
 import engine.proxy.LocalProxyRuntime
+import engine.proxy.toLocalProxyOptions
 import engine.proxy.toLocalProxyOptionsOrNull
 import java.io.File
 import java.io.IOException
@@ -23,7 +27,21 @@ internal data class AndroidSubscriptionFetchOptions(
     val fallbackRawConfigPath: String? = null,
 )
 
-internal suspend fun AndroidSubscriptionFetchOptions.toCoreFetchProxy(): FetchProxy? {
+internal fun AppState.toMihomoFetchOptions(useRunningProxy: Boolean): AndroidSubscriptionFetchOptions {
+    val rawProfile = selectedMihomoProfileOrNull()?.takeIf { it.disableOverrides }
+    return AndroidSubscriptionFetchOptions(
+        useRunningProxy = useRunningProxy,
+        fallbackProxy = if (rawProfile == null) toLocalProxyOptions() else null,
+        fallbackRawConfigPath = rawProfile?.contentPath,
+    )
+}
+
+internal suspend fun AndroidSubscriptionFetchOptions.toCoreFetchProxy(): FetchProxy? =
+    resolveRunningProxy()?.let { proxy ->
+        FetchProxy(proxy.host, proxy.port, proxy.username, proxy.password)
+    }
+
+internal suspend fun AndroidSubscriptionFetchOptions.resolveRunningProxy(): ProxyCredentials? {
     if (!useRunningProxy) return null
     val configuredOptions = if (fallbackRawConfigPath != null) {
         withContext(Dispatchers.IO) {
@@ -38,12 +56,12 @@ internal suspend fun AndroidSubscriptionFetchOptions.toCoreFetchProxy(): FetchPr
         fallbackProxy
     }
     val runtimeOptions = availableLocalProxy(configuredOptions) ?: return null
-    return FetchProxy(
-        host = LocalProxyLoopbackAddress,
-        port = runtimeOptions.port,
-        username = runtimeOptions.username,
-        password = runtimeOptions.password,
-    )
+    return object : ProxyCredentials {
+        override val host = LocalProxyLoopbackAddress
+        override val port = runtimeOptions.port
+        override val username = runtimeOptions.username
+        override val password = runtimeOptions.password
+    }
 }
 
 /** Resolve a usable loopback SOCKS proxy without querying VPN/ROOT service state. */
@@ -63,9 +81,7 @@ private fun LocalProxyOptions.acceptsSocksAuthentication(): Boolean {
     val requiresAuthentication = username.isNotBlank()
     val userBytes = username.toByteArray(Charsets.UTF_8)
     val passwordBytes = password.toByteArray(Charsets.UTF_8)
-    if (requiresAuthentication && (userBytes.size > 255 || passwordBytes.size > 255)) return false
-
-    return try {
+    return !(requiresAuthentication && (userBytes.size > 255 || passwordBytes.size > 255)) && try {
         Socket().use { socket ->
             socket.soTimeout = ProxyProbeTimeoutMillis
             socket.connect(

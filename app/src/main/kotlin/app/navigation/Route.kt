@@ -64,6 +64,9 @@ sealed interface Route : NavKey {
     data class MihomoOverrideScriptEdit(val scriptId: Int = 0, val draftId: Long = 0L) : Route
 
     @Serializable
+    data object MihomoOverrideScriptUrlImport : Route
+
+    @Serializable
     data class MihomoProfileEdit(
         val profileId: Int = 0,
         val type: Int = 0,

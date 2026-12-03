@@ -537,7 +537,7 @@ fun MihomoProfileListPage(
                         state.copy(
                             mihomoProfiles = state.mihomoProfiles.map { item ->
                                 if (item.id == profile.id) {
-                                    item.withProviderSyncResult(result.failedCount)
+                                    item.withProviderSyncResult(0)
                                 } else {
                                     item
                                 }
@@ -657,7 +657,7 @@ fun MihomoProfileListPage(
     fun importFile() {
         scope.launch {
             runCatching {
-                val uri = services.mihomoProfileFilePicker() ?: return@launch
+                val uri = services.mihomoDocumentPicker() ?: return@launch
                 val imported = withContext(Dispatchers.IO) {
                     context.readMihomoProfileFile(uri)
                 }
@@ -1171,19 +1171,19 @@ private fun MihomoProfileImportDialog(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
             )
-            MihomoProfileImportOption(
+            MihomoImportOption(
                 title = stringResource(R.string.mihomo_profile_add_qr),
                 summary = stringResource(R.string.mihomo_profile_add_qr_summary),
                 icon = { Icon(imageVector = Icons.Rounded.QrCodeScanner, contentDescription = null) },
                 onClick = { onAction(MihomoProfileImportAction.QrCode) },
             )
-            MihomoProfileImportOption(
+            MihomoImportOption(
                 title = stringResource(R.string.mihomo_profile_add_file),
                 summary = stringResource(R.string.mihomo_profile_add_file_summary),
                 icon = { Icon(imageVector = Icons.Rounded.FolderOpen, contentDescription = null) },
                 onClick = { onAction(MihomoProfileImportAction.File) },
             )
-            MihomoProfileImportOption(
+            MihomoImportOption(
                 title = stringResource(R.string.mihomo_profile_add_url),
                 summary = stringResource(R.string.mihomo_profile_add_url_summary),
                 icon = { Icon(imageVector = Icons.Rounded.Link, contentDescription = null) },
@@ -1194,7 +1194,7 @@ private fun MihomoProfileImportDialog(
 }
 
 @Composable
-private fun MihomoProfileImportOption(
+internal fun MihomoImportOption(
     title: String,
     summary: String,
     icon: @Composable () -> Unit,

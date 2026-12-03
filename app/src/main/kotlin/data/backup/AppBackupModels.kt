@@ -248,6 +248,8 @@ internal data class AppBackupMihomoOverrideScript(
     val id: Int = 0,
     val name: String = "",
     val content: String = DefaultMihomoOverrideScript,
+    val sourceUrl: String? = null,
+    val updateViaProxy: Boolean = false,
 )
 
 /**

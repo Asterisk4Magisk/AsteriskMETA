@@ -50,6 +50,7 @@
     <string name="common_ipv4">IPv4</string>
     <string name="common_ipv6">IPv6</string>
     <string name="common_merge_import">合并导入</string>
+    <string name="common_new">新建</string>
     <string name="common_ok">确定</string>
     <string name="common_replace">替换</string>
     <string name="common_replace_existing">替换现有</string>
@@ -699,6 +700,49 @@
 
     <!-- Override scripts -->
     <string name="mihomo_override_script_add">添加脚本</string>
+    <string name="mihomo_override_script_actions">脚本操作</string>
+    <string name="mihomo_override_script_add_manual_summary">在编辑器中编写 JavaScript 脚本</string>
+    <string name="mihomo_override_script_add_file_summary">导入本地 .js 文件</string>
+    <string name="mihomo_override_script_add_url_summary">添加远程 URL 脚本</string>
+    <string name="mihomo_override_script_import_url">从 URL 导入</string>
+    <string name="mihomo_override_script_import_action">导入</string>
+    <string name="mihomo_override_script_http_warning_title">HTTP 脚本警告</string>
+    <string name="mihomo_override_script_http_warning_message">当前脚本 URL 使用 HTTP 明文传输，脚本内容可能在传输过程中被读取或篡改。仅在你信任该来源时继续导入。</string>
+    <string name="mihomo_override_script_http_warning_save_message">此脚本 URL 使用 HTTP 明文传输，后续更新时脚本内容可能被读取或篡改。仅在你信任该来源时保存。</string>
+    <string name="mihomo_override_script_http_warning_confirm">仍然导入</string>
+    <string name="mihomo_override_script_name_placeholder">留空则自动命名</string>
+    <string name="mihomo_override_script_import_default_name">覆写脚本</string>
+    <string name="mihomo_override_script_imported">脚本已导入</string>
+    <string name="mihomo_override_script_update_all_cancelled">更新已取消。已更新 {updatedCount} 个，{unchangedCount} 个已是最新，失败 {failedCount} 个，未处理 {remainingCount} 个</string>
+    <string name="mihomo_override_script_update_all_in_progress">正在更新 URL 脚本</string>
+    <string name="mihomo_override_script_update_all_progress">第 %1$d / %2$d 个</string>
+    <string name="mihomo_override_script_update_all_result">已更新 {updatedCount} 个，{unchangedCount} 个已是最新，失败 {failedCount} 个</string>
+    <string name="mihomo_override_script_updated">脚本已更新</string>
+    <string name="mihomo_override_script_current">脚本已是最新版本</string>
+    <string name="mihomo_override_script_changed">脚本已有变更，请重试。</string>
+    <string name="mihomo_override_script_replace_title">替换脚本内容？</string>
+    <string name="mihomo_override_script_replace_message">将用所选文件替换「%1$s」的脚本内容。</string>
+    <string name="mihomo_override_script_import_in_progress">正在导入脚本</string>
+    <string name="mihomo_override_script_update_in_progress">正在更新脚本</string>
+    <string name="mihomo_override_script_replace_in_progress">正在准备替换脚本</string>
+    <string name="mihomo_override_script_reading">正在读取文件…</string>
+    <string name="mihomo_override_script_downloading">正在下载脚本…</string>
+    <string name="mihomo_override_script_validating">正在校验脚本…</string>
+    <string name="mihomo_override_script_import_failed">脚本导入失败</string>
+    <string name="mihomo_override_script_update_failed">脚本更新失败</string>
+    <string name="mihomo_override_script_replace_failed">脚本替换失败</string>
+    <string name="mihomo_override_script_select_again">重新选择</string>
+    <string name="mihomo_override_script_invalid_url">请输入有效的 HTTP 或 HTTPS URL</string>
+    <string name="mihomo_override_script_choose_js">请选择 .js 文件。</string>
+    <string name="mihomo_override_script_picker_failed">无法打开系统文件选择器。</string>
+    <string name="mihomo_override_script_read_failed">无法读取脚本文件。</string>
+    <string name="mihomo_override_script_download_failed">无法下载脚本，请检查链接和网络连接。</string>
+    <string name="mihomo_override_script_http_failed">服务器返回 HTTP %1$d。</string>
+    <string name="mihomo_override_script_invalid_encoding">脚本必须使用 UTF-8 编码。</string>
+    <string name="mihomo_override_script_empty">脚本内容为空。</string>
+    <string name="mihomo_override_script_too_large">脚本内容、名称和来源 URL 合计不能超过 %1$d MB。</string>
+    <string name="mihomo_override_script_invalid_content">请检查脚本的 JavaScript 语法和顶层代码。</string>
+    <string name="mihomo_override_script_missing_main">脚本必须定义 main(config)。</string>
     <string name="mihomo_override_script_debug_copy">复制报告</string>
     <string name="mihomo_override_script_debug_error">错误</string>
     <string name="mihomo_override_script_debug_logs">Console</string>
@@ -720,7 +764,7 @@
     <string name="mihomo_override_script_deleted">脚本已删除</string>
     <string name="mihomo_override_script_duplicate_name">{name} 副本</string>
     <string name="mihomo_override_script_edit">编辑脚本</string>
-    <string name="mihomo_override_script_empty_summary">创建脚本，在服务启动前转换配置内容。</string>
+    <string name="mihomo_override_script_empty_summary">添加 JavaScript 脚本，用于覆写配置。</string>
     <plurals name="mihomo_override_script_line_count">
         <item quantity="other">%1$d 行</item>
     </plurals>

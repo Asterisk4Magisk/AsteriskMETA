@@ -45,7 +45,7 @@ internal data class AppServices(
     val mihomoProfilePreparer: AndroidMihomoProfilePreparer,
     val mihomoProviderFetcher: AndroidMihomoProviderFetcher,
     val qrCodeScanner: suspend () -> String?,
-    val mihomoProfileFilePicker: suspend () -> Uri?,
+    val mihomoDocumentPicker: suspend () -> Uri?,
     val mihomoRuntime: MihomoRuntimeRepository,
     val mihomoProviderUsage: MihomoProviderUsageStateHolder,
     val monitoring: MonitoringRepository,

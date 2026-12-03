@@ -295,6 +295,8 @@ private fun MihomoOverrideScriptState.toBackup(): AppBackupMihomoOverrideScript 
         id = id,
         name = name,
         content = content,
+        sourceUrl = sourceUrl,
+        updateViaProxy = updateViaProxy,
     )
 
 private fun AppBackupData.toAppState(): AppState {
@@ -465,6 +467,8 @@ private fun AppBackupMihomoOverrideScript.toState(): MihomoOverrideScriptState =
         id = id,
         name = name,
         content = content,
+        sourceUrl = sourceUrl,
+        updateViaProxy = updateViaProxy,
     )
 
 private fun AppState.restoreWarnings(profileContents: Map<Int, String>): List<AppBackupWarning> {

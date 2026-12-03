@@ -118,12 +118,17 @@ internal data class MihomoOverrideScriptEntity(
     val position: Int,
     val name: String,
     val content: String,
+    val sourceUrl: String?,
+    @ColumnInfo(defaultValue = "0")
+    val updateViaProxy: Boolean,
 ) {
     fun toState(): MihomoOverrideScriptState {
         return MihomoOverrideScriptState(
             id = id,
             name = name,
             content = content,
+            sourceUrl = sourceUrl,
+            updateViaProxy = updateViaProxy,
         )
     }
 
@@ -134,6 +139,8 @@ internal data class MihomoOverrideScriptEntity(
                 position = position,
                 name = script.name,
                 content = script.content,
+                sourceUrl = script.sourceUrl,
+                updateViaProxy = script.updateViaProxy,
             )
         }
     }

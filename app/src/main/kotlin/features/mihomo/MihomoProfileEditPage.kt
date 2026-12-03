@@ -15,6 +15,7 @@ import ui.components.AsteriskCancelButton
 import ui.layout.CodeEditorFocusLayout
 import ui.layout.rememberCodeEditorFocusState
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -764,8 +765,11 @@ fun MihomoProfileEditPage(
                 },
                 onDismissRequest = { showFileProperties = false },
             )
-            HttpSubscriptionWarningDialog(
+            MihomoHttpSourceWarningDialog(
                 show = showHttpSubscriptionWarning,
+                title = R.string.mihomo_profile_http_subscription_warning_title,
+                message = R.string.mihomo_profile_http_subscription_warning_message,
+                confirmText = R.string.mihomo_profile_http_subscription_warning_confirm,
                 onDismissRequest = { showHttpSubscriptionWarning = false },
                 onConfirm = { saveUrlProfile(allowPlainHttp = true) },
             )
@@ -945,16 +949,19 @@ internal fun MihomoProfileSyncFailureDialog(
 }
 
 @Composable
-private fun HttpSubscriptionWarningDialog(
+internal fun MihomoHttpSourceWarningDialog(
     show: Boolean,
+    @StringRes title: Int,
+    @StringRes message: Int,
+    @StringRes confirmText: Int,
     onDismissRequest: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     if (!show) return
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(R.string.mihomo_profile_http_subscription_warning_title)) },
-        text = { Text(stringResource(R.string.mihomo_profile_http_subscription_warning_message)) },
+        title = { Text(stringResource(title)) },
+        text = { Text(stringResource(message)) },
         dismissButton = {
             AsteriskCancelButton(
                 onClick = onDismissRequest,
@@ -962,12 +969,42 @@ private fun HttpSubscriptionWarningDialog(
         },
         confirmButton = {
             AsteriskActionButton(
-                text = stringResource(R.string.mihomo_profile_http_subscription_warning_confirm),
+                text = stringResource(confirmText),
                 icon = Icons.Rounded.Check,
                 onClick = onConfirm,
             )
         },
     )
+}
+
+@Composable
+internal fun MihomoUpdateViaProxyOption(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.mihomo_profile_update_via_proxy),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
+            )
+        }
+    }
 }
 
 @Composable
@@ -1018,27 +1055,11 @@ private fun ColumnScope.UrlProfileFields(
         ),
         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
     )
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.mihomo_profile_update_via_proxy),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = updateViaProxy,
-                onCheckedChange = onUpdateViaProxyChange,
-                enabled = enabled,
-            )
-        }
-    }
+    MihomoUpdateViaProxyOption(
+        checked = updateViaProxy,
+        onCheckedChange = onUpdateViaProxyChange,
+        enabled = enabled,
+    )
     TextButton(
         onClick = { onAdvancedExpandedChange(!advancedExpanded) },
         enabled = enabled,

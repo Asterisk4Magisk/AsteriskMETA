@@ -102,6 +102,7 @@ import features.logs.CoreLogsPage
 import features.logs.LogcatLogsPage
 import features.mihomo.MihomoDashboardPage
 import features.mihomo.MihomoOverrideScriptEditPage
+import features.mihomo.MihomoOverrideScriptUrlImportPage
 import features.mihomo.MihomoOverrideScriptListPage
 import features.mihomo.MihomoProfileEditPage
 import features.mihomo.MihomoProfileListPage
@@ -280,6 +281,9 @@ fun AppContent(
                             scriptId = route.scriptId,
                         )
                     }
+                }
+                entry<Route.MihomoOverrideScriptUrlImport> {
+                    MihomoOverrideScriptUrlImportPage(padding)
                 }
                 entry<Route.MihomoProfileEdit> { route ->
                     key(route.profileId, route.type, route.draftId, route.editContent) {

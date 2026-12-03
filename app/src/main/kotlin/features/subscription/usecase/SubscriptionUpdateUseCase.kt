@@ -8,11 +8,10 @@ import app.MihomoProfileState
 import app.MihomoProfileType
 import engine.mihomo.MihomoProfileContentRef
 import engine.mihomo.MihomoProfileContentStore
-import engine.mihomo.selectedMihomoProfileOrNull
-import engine.proxy.toLocalProxyOptions
 import features.logs.AndroidAppLogger
 import features.subscription.runtime.AndroidMihomoProfilePreparer
 import features.subscription.runtime.AndroidSubscriptionFetchOptions
+import features.subscription.runtime.toMihomoFetchOptions
 import features.subscription.SubscriptionSchedule
 import features.subscription.parseSubscriptionSchedule
 import java.net.URI
@@ -351,14 +350,8 @@ internal fun CoroutineScope.launchMihomoProfileSubscriptionUpdate(
     }
 }
 
-internal fun AppState.toSubscriptionFetchOptions(profile: MihomoProfileState): AndroidSubscriptionFetchOptions {
-    val rawProfile = selectedMihomoProfileOrNull()?.takeIf { it.disableOverrides }
-    return AndroidSubscriptionFetchOptions(
-        useRunningProxy = profile.updateViaProxy,
-        fallbackProxy = if (rawProfile == null) toLocalProxyOptions() else null,
-        fallbackRawConfigPath = rawProfile?.contentPath,
-    )
-}
+internal fun AppState.toSubscriptionFetchOptions(profile: MihomoProfileState): AndroidSubscriptionFetchOptions =
+    toMihomoFetchOptions(profile.updateViaProxy)
 
 internal fun AppState.withUpdatedMihomoProfiles(
     updates: List<MihomoProfileSubscriptionUpdate>,

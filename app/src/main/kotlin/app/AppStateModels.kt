@@ -93,6 +93,8 @@ data class MihomoOverrideScriptState(
     val id: Int,
     val name: String,
     val content: String = DefaultMihomoOverrideScript,
+    val sourceUrl: String? = null,
+    val updateViaProxy: Boolean = false,
 )
 
 enum class ResourceFileKind(

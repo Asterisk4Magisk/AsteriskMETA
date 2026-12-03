@@ -155,6 +155,7 @@ class AndroidAppStateStore private constructor(
                 AsteriskAppDatabase.Migration4To5,
                 AsteriskAppDatabase.Migration5To6,
                 AsteriskAppDatabase.Migration6To7,
+                AsteriskAppDatabase.Migration7To8,
             )
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()

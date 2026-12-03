@@ -18,7 +18,7 @@ internal const val AsteriskDatabaseName = "asteriskmeta.db"
         MihomoOverrideScriptEntity::class,
         ProxyAppListSelectedAppEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 internal abstract class AsteriskAppDatabase : RoomDatabase() {
@@ -119,6 +119,13 @@ internal abstract class AsteriskAppDatabase : RoomDatabase() {
                 db.execSQL("DROP TABLE mihomo_profiles")
                 db.execSQL("ALTER TABLE mihomo_profiles_new RENAME TO mihomo_profiles")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_mihomo_profiles_position ON mihomo_profiles(position)")
+            }
+        }
+
+        val Migration7To8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE mihomo_override_scripts ADD COLUMN sourceUrl TEXT")
+                db.execSQL("ALTER TABLE mihomo_override_scripts ADD COLUMN updateViaProxy INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

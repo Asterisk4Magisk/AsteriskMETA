@@ -22,8 +22,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -47,11 +48,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -79,7 +84,12 @@ import engine.mihomo.MihomoProfileScriptDebugResult
 import engine.mihomo.debugMihomoProfileScriptOverride
 import engine.mihomo.effectiveRuleOverride
 import features.settings.SettingsDropdownRow
+import features.subscription.runtime.toMihomoFetchOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ui.clipboard.setPlainText
@@ -92,8 +102,13 @@ import ui.components.AsteriskActionButton
 import ui.components.AsteriskExpressiveCard
 import ui.components.AsteriskExtendedFab
 import ui.components.AsteriskListRow
+import ui.components.WarningConfirmDialog
+import ui.layout.EditorListItem
+import ui.layout.EditorListPane
+import ui.layout.LocalAdaptiveWindow
 import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
+import ui.layout.pageReadableWidth
 import ui.layout.singleColumnPageWidth
 import ui.text.formatTemplate
 import ui.theme.AsteriskMotion
@@ -105,15 +120,140 @@ import ui.theme.AsteriskShapeTokens
 fun MihomoOverrideScriptListPage(
     padding: PaddingValues,
 ) {
-    val appState by LocalAppStateStore.current.collectAppState()
+    val stateStore = LocalAppStateStore.current
+    val appState by stateStore.collectAppState()
     val isWideScreen = LocalIsWideScreen.current
     val navigator = LocalNavigator.current
     val updateAppState = LocalUpdateAppState.current
     val services = LocalAppServices.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val transfer = rememberMihomoScriptImportOperation()
     val deletedMessage = stringResource(R.string.mihomo_override_script_deleted)
     val duplicateNameTemplate = stringResource(R.string.mihomo_override_script_duplicate_name)
+    val importedMessage = stringResource(R.string.mihomo_override_script_imported)
+    val updatedMessage = stringResource(R.string.mihomo_override_script_updated)
+    val unchangedMessage = stringResource(R.string.mihomo_override_script_current)
+    val changedMessage = stringResource(R.string.mihomo_override_script_changed)
+    val updateAllResult = stringResource(R.string.mihomo_override_script_update_all_result)
+    val updateAllCancelled = stringResource(R.string.mihomo_override_script_update_all_cancelled)
+    val fallbackName = stringResource(R.string.mihomo_override_script_import_default_name)
+    var showAddSheet by remember { mutableStateOf(false) }
     var pendingDeletion by remember { mutableStateOf<MihomoOverrideScriptState?>(null) }
+    var pendingReplacement by remember { mutableStateOf<PendingMihomoScriptContentChange?>(null) }
+    val hasUrlScripts = appState.mihomoOverrideScripts.any { it.sourceUrl != null }
+
+    fun importFile() {
+        transfer.start(MihomoScriptImportAction.ImportFile) {
+            val uri = pickMihomoScriptFile(services.mihomoDocumentPicker) ?: return@start
+            transfer.showReading()
+            val imported = readMihomoScriptFile(context.contentResolver, uri, transfer::showValidating)
+            val name = imported.name ?: fallbackName
+            validateMihomoScriptImportSize(name, imported.content)
+            updateAppState { it.withNewMihomoOverrideScript(name, imported.content) }
+            services.tipNotifier.show(importedMessage)
+        }
+    }
+
+    fun importReplacement(script: MihomoOverrideScriptState) {
+        transfer.start(MihomoScriptImportAction.ReplaceFile) {
+            val uri = pickMihomoScriptFile(services.mihomoDocumentPicker) ?: return@start
+            transfer.showReading()
+            val imported = readMihomoScriptFile(context.contentResolver, uri, transfer::showValidating)
+            validateMihomoScriptImportSize(script.name, imported.content, script.sourceUrl)
+            pendingReplacement = PendingMihomoScriptContentChange(script, imported.content)
+        }
+    }
+
+    suspend fun downloadUpdate(script: MihomoOverrideScriptState): PendingMihomoScriptContentChange? {
+        val url = parseMihomoScriptUrl(script.sourceUrl.orEmpty())
+            ?: throw MihomoScriptImportException(R.string.mihomo_override_script_invalid_url)
+        val fetchOptions = stateStore.state.value.toMihomoFetchOptions(script.updateViaProxy)
+        val incoming = downloadMihomoScript(url, fetchOptions, transfer::showValidating)
+        validateMihomoScriptImportSize(script.name, incoming.content, script.sourceUrl)
+        return if (incoming.content == script.content) null else PendingMihomoScriptContentChange(script, incoming.content)
+    }
+
+    fun applyContentChange(change: PendingMihomoScriptContentChange): Boolean {
+        var applied = false
+        val original = change.original
+        updateAppState { state ->
+            val current = state.mihomoOverrideScripts.firstOrNull { it.id == original.id }
+            if (current != original) return@updateAppState state
+            applied = true
+            state.copy(
+                mihomoOverrideScripts = state.mihomoOverrideScripts.map { script ->
+                    if (script.id == original.id) script.copy(content = change.content) else script
+                },
+            )
+        }
+        return applied
+    }
+
+    fun fetchUpdate(script: MihomoOverrideScriptState) {
+        transfer.start(MihomoScriptImportAction.UpdateUrl, R.string.mihomo_override_script_downloading) {
+            val update = downloadUpdate(script)
+            currentCoroutineContext().ensureActive()
+            val message = when {
+                update == null -> unchangedMessage
+                applyContentChange(update) -> updatedMessage
+                else -> changedMessage
+            }
+            services.tipNotifier.show(message)
+        }
+    }
+
+    fun confirmContentChange(change: PendingMihomoScriptContentChange) {
+        val applied = applyContentChange(change)
+        scope.launch { services.tipNotifier.show(if (applied) updatedMessage else changedMessage) }
+    }
+
+    fun updateAllScripts() {
+        val scripts = stateStore.state.value.mihomoOverrideScripts.filter { it.sourceUrl != null }
+        if (scripts.isEmpty()) return
+        transfer.start(MihomoScriptImportAction.UpdateAllUrls, R.string.mihomo_override_script_downloading) {
+            var updated = 0
+            var unchanged = 0
+            var failed = 0
+            try {
+                scripts.forEachIndexed { index, script ->
+                    currentCoroutineContext().ensureActive()
+                    transfer.showBatchDownload(script.name, index + 1, scripts.size)
+                    try {
+                        val update = downloadUpdate(script)
+                        currentCoroutineContext().ensureActive()
+                        when {
+                            update == null -> unchanged += 1
+                            applyContentChange(update) -> updated += 1
+                            else -> failed += 1
+                        }
+                    } catch (_: MihomoScriptImportException) {
+                        currentCoroutineContext().ensureActive()
+                        failed += 1
+                    }
+                }
+                services.tipNotifier.show(
+                    updateAllResult.formatTemplate(
+                        "updatedCount" to updated,
+                        "unchangedCount" to unchanged,
+                        "failedCount" to failed,
+                    ),
+                )
+            } catch (error: CancellationException) {
+                withContext(NonCancellable) {
+                    services.tipNotifier.show(
+                        updateAllCancelled.formatTemplate(
+                            "updatedCount" to updated,
+                            "unchangedCount" to unchanged,
+                            "failedCount" to failed,
+                            "remainingCount" to scripts.size - updated - unchanged - failed,
+                        ),
+                    )
+                }
+                throw error
+            }
+        }
+    }
 
     fun deleteScript(script: MihomoOverrideScriptState) {
         updateAppState { state ->
@@ -158,11 +298,19 @@ fun MihomoOverrideScriptListPage(
                         )
                     }
                 },
+                actions = {
+                    IconButton(
+                        onClick = ::updateAllScripts,
+                        enabled = hasUrlScripts && transfer.stage == null,
+                    ) {
+                        Icon(Icons.Rounded.Sync, stringResource(R.string.common_update))
+                    }
+                },
             )
         },
         floatingActionButton = {
             AsteriskExtendedFab(
-                onClick = { navigator.push(Route.MihomoOverrideScriptEdit(draftId = System.nanoTime())) },
+                onClick = { showAddSheet = true },
                 icon = Icons.Rounded.Add,
                 text = stringResource(R.string.mihomo_override_script_add),
             )
@@ -173,20 +321,24 @@ fun MihomoOverrideScriptListPage(
             outerPadding = padding,
             isWideScreen = isWideScreen,
         )
-        val listPadding = pageListPadding(contentPadding)
-
-        LazyColumn(
-            modifier = Modifier.singleColumnPageWidth().fillMaxSize(),
-            contentPadding = listPadding,
+        val scripts = appState.mihomoOverrideScripts
+        val useTwoColumns = scripts.size > 1 && LocalAdaptiveWindow.current.showTwoColumns &&
+            LocalDensity.current.fontScale <= 1.3f
+        val pageWidth = if (useTwoColumns) Modifier.pageReadableWidth() else Modifier.singleColumnPageWidth()
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (useTwoColumns) 2 else 1),
+            modifier = pageWidth.fillMaxSize(),
+            contentPadding = pageListPadding(contentPadding, bottomExtra = 88.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (appState.mihomoOverrideScripts.isEmpty()) {
+            if (scripts.isEmpty()) {
                 item(key = "script_empty", contentType = "empty") {
                     MihomoOverrideScriptEmptyState()
                 }
             } else {
                 items(
-                    items = appState.mihomoOverrideScripts,
+                    items = scripts,
                     key = { script -> script.id },
                 ) { script ->
                     MihomoOverrideScriptCard(
@@ -195,11 +347,50 @@ fun MihomoOverrideScriptListPage(
                             profile.overrideScriptId == script.id
                         },
                         onEdit = { navigator.push(Route.MihomoOverrideScriptEdit(script.id)) },
+                        onReplace = { importReplacement(script) },
                         onDuplicate = { duplicateScript(script) },
                         onDelete = { pendingDeletion = script },
+                        onUpdate = script.sourceUrl?.let { { fetchUpdate(script) } },
                     )
                 }
             }
+        }
+        MihomoOverrideScriptAddSheet(
+            show = showAddSheet,
+            onDismiss = { showAddSheet = false },
+            onManual = {
+                showAddSheet = false
+                navigator.push(Route.MihomoOverrideScriptEdit(draftId = System.nanoTime()))
+            },
+            onFile = {
+                showAddSheet = false
+                importFile()
+            },
+            onUrl = {
+                showAddSheet = false
+                navigator.push(Route.MihomoOverrideScriptUrlImport)
+            },
+        )
+        MihomoScriptImportDialogs(transfer)
+        pendingReplacement?.let { replacement ->
+            AlertDialog(
+                onDismissRequest = { pendingReplacement = null },
+                title = { Text(stringResource(R.string.mihomo_override_script_replace_title)) },
+                text = {
+                    Text(stringResource(R.string.mihomo_override_script_replace_message, replacement.original.name))
+                },
+                dismissButton = { AsteriskCancelButton(onClick = { pendingReplacement = null }) },
+                confirmButton = {
+                    AsteriskActionButton(
+                        text = stringResource(R.string.common_replace),
+                        icon = Icons.Rounded.FileUpload,
+                        onClick = {
+                            pendingReplacement = null
+                            confirmContentChange(replacement)
+                        },
+                    )
+                },
+            )
         }
         pendingDeletion?.let { script ->
             val referenceCount = appState.mihomoProfiles.count { profile ->
@@ -237,6 +428,8 @@ fun MihomoOverrideScriptListPage(
         }
     }
 }
+
+private data class PendingMihomoScriptContentChange(val original: MihomoOverrideScriptState, val content: String)
 
 @Composable
 private fun MihomoOverrideScriptEmptyState() {
@@ -276,8 +469,10 @@ private fun MihomoOverrideScriptCard(
     script: MihomoOverrideScriptState,
     referenceCount: Int,
     onEdit: () -> Unit,
+    onReplace: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    onUpdate: (() -> Unit)?,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val lineCount = remember(script.content) { script.content.count { it == '\n' } + 1 }
@@ -313,7 +508,8 @@ private fun MihomoOverrideScriptCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = listOf(
+                    text = listOfNotNull(
+                        script.sourceUrl?.let { stringResource(R.string.mihomo_profile_url) },
                         pluralStringResource(
                             R.plurals.mihomo_override_script_profile_count,
                             referenceCount,
@@ -334,7 +530,7 @@ private fun MihomoOverrideScriptCard(
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(R.string.mihomo_profile_actions),
+                        contentDescription = stringResource(R.string.mihomo_override_script_actions),
                     )
                 }
                 DropdownMenu(
@@ -347,6 +543,24 @@ private fun MihomoOverrideScriptCard(
                         onClick = {
                             menuExpanded = false
                             onEdit()
+                        },
+                    )
+                    if (onUpdate != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.common_update)) },
+                            leadingIcon = { Icon(Icons.Rounded.Sync, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onUpdate()
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.common_replace)) },
+                        leadingIcon = { Icon(Icons.Rounded.FileUpload, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onReplace()
                         },
                     )
                     DropdownMenuItem(
@@ -383,23 +597,37 @@ fun MihomoOverrideScriptEditPage(
     val services = LocalAppServices.current
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val isNew = scriptId <= DefaultMihomoOverrideScriptId
-    val targetScript = remember(appState.mihomoOverrideScripts, scriptId) {
-        appState.mihomoOverrideScripts.firstOrNull { script -> script.id == scriptId }
+    var activeScriptId by rememberSaveable { mutableIntStateOf(scriptId) }
+    val isNew = activeScriptId <= DefaultMihomoOverrideScriptId
+    val targetScript = remember(appState.mihomoOverrideScripts, activeScriptId) {
+        appState.mihomoOverrideScripts.firstOrNull { script -> script.id == activeScriptId }
     }
     val title = stringResource(
         if (isNew) {
-            R.string.mihomo_override_script_add
+            R.string.common_new
         } else {
             R.string.mihomo_override_script_edit
         },
     )
     val nameRequiredMessage = stringResource(R.string.mihomo_override_script_name_required)
-    val nameState = rememberTextFieldState(initialText = targetScript?.name.orEmpty())
+    val nameState = key(activeScriptId) {
+        rememberTextFieldState(initialText = targetScript?.name.orEmpty())
+    }
+    val savedSourceUrl = targetScript?.sourceUrl
+    val sourceUrlState = key(activeScriptId) {
+        rememberTextFieldState(initialText = savedSourceUrl.orEmpty())
+    }
+    var urlSubmitted by rememberSaveable(activeScriptId) { mutableStateOf(false) }
+    var showHttpWarning by rememberSaveable(activeScriptId) { mutableStateOf(false) }
+    var updateViaProxy by rememberSaveable(targetScript?.id) {
+        mutableStateOf(targetScript?.updateViaProxy ?: false)
+    }
     val scriptEditorState = remember(targetScript?.id, isNew) {
         MihomoCodeEditorState(targetScript?.content ?: DefaultMihomoOverrideScript)
     }
+    var pendingSwitchId by rememberSaveable { mutableStateOf<Int?>(null) }
     var debugRunning by remember { mutableStateOf(false) }
     var debugResult by remember { mutableStateOf<MihomoProfileScriptDebugResult?>(null) }
     var debugProfileId by remember {
@@ -411,7 +639,7 @@ fun MihomoOverrideScriptEditPage(
     }
     val copiedMessage = stringResource(R.string.logs_copied_to_clipboard)
 
-    fun saveScript() {
+    fun saveScript(allowPlainHttp: Boolean = false) {
         val cleanName = nameState.text.toString().trim()
         if (cleanName.isBlank()) {
             scope.launch { services.tipNotifier.show(nameRequiredMessage) }
@@ -419,7 +647,29 @@ fun MihomoOverrideScriptEditPage(
         }
         val canSave = isNew || targetScript != null
         if (!canSave) return
+        val sourceUri = if (savedSourceUrl != null) {
+            urlSubmitted = true
+            parseMihomoScriptUrl(sourceUrlState.text.toString()) ?: return
+        } else {
+            null
+        }
+        val sourceUrl = sourceUri?.toString()
         val scriptContent = scriptEditorState.snapshotText()
+        if (sourceUri != null && sourceUrl != savedSourceUrl) {
+            try {
+                validateMihomoScriptImportSize(cleanName, scriptContent, sourceUrl)
+            } catch (error: MihomoScriptImportException) {
+                val message = error.messageArgument?.let { resources.getString(error.messageId, it) }
+                    ?: resources.getString(error.messageId)
+                scope.launch { services.tipNotifier.show(message) }
+                return
+            }
+            if (!allowPlainHttp && sourceUri.scheme.equals("http", ignoreCase = true)) {
+                showHttpWarning = true
+                return
+            }
+        }
+        val editedScriptId = targetScript?.id
         updateAppState { state ->
             if (isNew) {
                 val scriptId = state.nextAvailableMihomoOverrideScriptId()
@@ -435,10 +685,12 @@ fun MihomoOverrideScriptEditPage(
             } else {
                 state.copy(
                     mihomoOverrideScripts = state.mihomoOverrideScripts.map { script ->
-                        if (script.id == scriptId) {
+                        if (script.id == editedScriptId) {
                             script.copy(
                                 name = cleanName,
                                 content = scriptContent,
+                                sourceUrl = sourceUrl,
+                                updateViaProxy = sourceUrl != null && updateViaProxy,
                             )
                         } else {
                             script
@@ -495,6 +747,32 @@ fun MihomoOverrideScriptEditPage(
         clearEditorFocus = codeSearch::clearEditorFocus,
         searchActive = codeSearch.active,
     )
+
+    fun switchToScript(targetId: Int) {
+        pendingSwitchId = null
+        if (appState.mihomoOverrideScripts.none { it.id == targetId }) return
+        codeSearch.close()
+        editorFocus.exit()
+        activeScriptId = targetId
+    }
+
+    fun requestScriptSwitch(targetId: Int) {
+        if (targetId == activeScriptId) return
+        val dirty = nameState.text.toString() != targetScript?.name.orEmpty() ||
+            sourceUrlState.text.toString().trim() != savedSourceUrl.orEmpty() ||
+            updateViaProxy != (targetScript?.updateViaProxy ?: false) ||
+            scriptEditorState.snapshotText() != (targetScript?.content ?: DefaultMihomoOverrideScript)
+        if (dirty) {
+            pendingSwitchId = targetId
+        } else {
+            switchToScript(targetId)
+        }
+    }
+
+    val currentScriptSwitch by rememberUpdatedState { targetId: Int -> requestScriptSwitch(targetId) }
+    val scriptEntries = remember(appState.mihomoOverrideScripts) {
+        appState.mihomoOverrideScripts.map { EditorListItem(it.id, it.name) }
+    }
     AsteriskCodeSearchHost(
         state = codeSearch,
         modifier = Modifier.fillMaxSize(),
@@ -538,7 +816,7 @@ fun MihomoOverrideScriptEditPage(
                         AsteriskCodeActionButton(
                             icon = Icons.Rounded.Save,
                             label = stringResource(R.string.common_save),
-                            onClick = ::saveScript,
+                            onClick = { saveScript() },
                         )
                     },
                 )
@@ -550,15 +828,23 @@ fun MihomoOverrideScriptEditPage(
                 isWideScreen = isWideScreen,
             )
 
-            Column(
-                modifier = Modifier
+            EditorListPane(
+                title = stringResource(R.string.mihomo_override_scripts_title),
+                entries = scriptEntries,
+                selectedId = targetScript?.id,
+                padding = contentPadding,
+                show = !editorFocus.expanded,
+                animateFocusLayout = true,
+                onSelect = { targetId -> currentScriptSwitch(targetId) },
+                selectionEnabled = !debugRunning,
+            ) {
+                val editorPadding = Modifier
                     .fillMaxSize()
                     .padding(contentPadding)
-                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 12.dp),
-            ) {
+                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 12.dp)
                 if (!isNew && targetScript == null) {
                     Box(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        modifier = editorPadding,
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -570,7 +856,7 @@ fun MihomoOverrideScriptEditPage(
                     key(targetScript?.id, isNew) {
                         CodeEditorFocusLayout(
                             expanded = editorFocus.expanded,
-                            modifier = Modifier.fillMaxSize().consumeWindowInsets(contentPadding),
+                            modifier = editorPadding.consumeWindowInsets(contentPadding),
                             supportingContent = {
                                 OutlinedTextField(
                                     shape = AsteriskShapeTokens.InnerContainer,
@@ -579,6 +865,18 @@ fun MihomoOverrideScriptEditPage(
                                     lineLimits = TextFieldLineLimits.SingleLine,
                                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                 )
+                                if (savedSourceUrl != null) {
+                                    MihomoScriptUrlField(
+                                        state = sourceUrlState,
+                                        invalidUrl = urlSubmitted && parseMihomoScriptUrl(sourceUrlState.text.toString()) == null,
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                    )
+                                    MihomoUpdateViaProxyOption(
+                                        checked = updateViaProxy,
+                                        onCheckedChange = { updateViaProxy = it },
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                    )
+                                }
                                 DebugProfileSelector(
                                     profiles = appState.mihomoProfiles,
                                     selectedProfileId = debugProfileId,
@@ -597,6 +895,17 @@ fun MihomoOverrideScriptEditPage(
                     }
                 }
             }
+            MihomoHttpSourceWarningDialog(
+                show = showHttpWarning,
+                title = R.string.mihomo_override_script_http_warning_title,
+                message = R.string.mihomo_override_script_http_warning_save_message,
+                confirmText = R.string.common_save,
+                onDismissRequest = { showHttpWarning = false },
+                onConfirm = {
+                    showHttpWarning = false
+                    saveScript(allowPlainHttp = true)
+                },
+            )
             MihomoOverrideScriptDebugDialog(
                 result = debugResult,
                 onDismissRequest = { debugResult = null },
@@ -608,6 +917,17 @@ fun MihomoOverrideScriptEditPage(
                 },
             )
         }
+    }
+    pendingSwitchId?.let { targetId ->
+        WarningConfirmDialog(
+            show = true,
+            title = stringResource(R.string.editor_switch_unsaved_title),
+            summary = stringResource(R.string.editor_switch_unsaved_message),
+            dismissText = stringResource(R.string.editor_switch_cancel),
+            confirmText = stringResource(R.string.editor_switch_discard),
+            onDismissRequest = { pendingSwitchId = null },
+            onConfirm = { switchToScript(targetId) },
+        )
     }
 }
 

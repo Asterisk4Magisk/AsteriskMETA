@@ -7,6 +7,7 @@ import java.net.Authenticator
 import java.net.InetSocketAddress
 import java.net.PasswordAuthentication
 import java.net.Proxy
+import java.util.concurrent.locks.ReentrantLock
 
 internal interface ProxyCredentials {
     val host: String
@@ -19,15 +20,25 @@ internal fun ProxyCredentials.toSocksProxy(): Proxy =
     Proxy(Proxy.Type.SOCKS, InetSocketAddress(host, port))
 
 /** All application-owned changes to the process-wide authenticator use this lock. */
-internal inline fun <T> ProxyCredentials?.withProxyAuthenticator(block: () -> T): T {
+internal inline fun <T> ProxyCredentials?.withProxyAuthenticator(
+    interruptible: Boolean = false,
+    block: () -> T,
+): T {
     if (this == null || username.isBlank()) return block()
-    synchronized(ProxyAuthenticatorLock) {
+    if (interruptible) {
+        ProxyAuthenticatorLock.lockInterruptibly()
+    } else {
+        ProxyAuthenticatorLock.lock()
+    }
+    try {
         Authenticator.setDefault(toAuthenticator())
         return try {
             block()
         } finally {
             Authenticator.setDefault(null)
         }
+    } finally {
+        ProxyAuthenticatorLock.unlock()
     }
 }
 
@@ -39,4 +50,4 @@ private fun ProxyCredentials.toAuthenticator(): Authenticator =
         }
     }
 
-private val ProxyAuthenticatorLock = Any()
+private val ProxyAuthenticatorLock = ReentrantLock()
