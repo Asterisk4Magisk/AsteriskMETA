@@ -6,7 +6,7 @@ package features.resources.runtime
 import engine.network.withProxyAuthenticator
 import engine.network.ProxyCredentials
 import engine.network.toSocksProxy
-import app.ProjectInfo
+import engine.network.NetworkDefaults
 import utils.writeAtomically
 import java.io.File
 import java.net.HttpURLConnection
@@ -67,11 +67,9 @@ private fun URI.toUrlConnection(proxy: AndroidResourceFileDownloadProxy?): HttpU
         readTimeout = 60_000
         instanceFollowRedirects = true
         requestMethod = "GET"
-        setRequestProperty("User-Agent", ResourceFileDefaultUserAgent)
+        setRequestProperty("User-Agent", NetworkDefaults.PROJECT_HTTP_USER_AGENT)
     }
 }
-
-private const val ResourceFileDefaultUserAgent = "${ProjectInfo.PROJECT_NAME}/v${ProjectInfo.VERSION_NAME}"
 
 internal fun overallProgress(
     fileIndex: Int,
