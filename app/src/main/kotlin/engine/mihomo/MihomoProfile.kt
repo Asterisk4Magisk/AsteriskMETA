@@ -457,13 +457,7 @@ private fun MutableMap<String, Any?>.putDnsOverrides(
     val existingDnsEnabled = isMihomoDnsEnabled(this["dns"])
     val enableDns = appState.effectiveLocalDnsEnabled
     if (forceDns || appState.overrideDns || !existingDnsEnabled) {
-        put(
-            "dns",
-            appState.toMihomoDnsYamlMap(
-                appendSystemDns = enableDns && !forceDns && !existingDnsEnabled,
-                enable = enableDns,
-            ),
-        )
+        put("dns", appState.toMihomoDnsYamlMap(enable = enableDns))
     } else if (!enableDns) {
         put("dns", normalizedMihomoDnsWithEnable(this["dns"], enable = false))
     }
@@ -493,12 +487,8 @@ private fun normalizedMihomoDnsWithEnable(
     }
 }
 
-private fun AppState.toMihomoDnsYamlMap(
-    appendSystemDns: Boolean,
-    enable: Boolean,
-): Map<String, Any?> {
+private fun AppState.toMihomoDnsYamlMap(enable: Boolean): Map<String, Any?> {
     val nameservers = dnsNameserver.toTrimmedNonEmptyDistinctList()
-        .appendSystemDnsIfNeeded(appendSystemDns)
         .ifEmpty { DefaultMihomoDnsNameserver }
     val fallback = dnsFallback.toTrimmedNonEmptyDistinctList()
     val proxyServerNameserver = dnsProxyServerNameserver.toTrimmedNonEmptyDistinctList()
@@ -637,13 +627,6 @@ private fun AppState.toMihomoFallbackFilterYamlMap(): Map<String, Any?> {
     )
 }
 
-private fun List<String>.appendSystemDnsIfNeeded(enabled: Boolean): List<String> {
-    if (!enabled || any { it.equals(SystemDnsServer, ignoreCase = true) || it.equals("system", ignoreCase = true) }) {
-        return this
-    }
-    return this + SystemDnsServer
-}
-
 private fun List<String>.toMihomoNameserverPolicy(): Map<String, Any?> {
     val policy = linkedMapOf<String, Any?>()
     forEach { entry ->
@@ -774,7 +757,6 @@ private val AsteriskManagedTopLevelKeys = setOf(
 
 private const val MihomoUnifiedDelayKey = "unified-delay"
 private const val NameserverPolicySeparator = "=>"
-private const val SystemDnsServer = "system://"
 internal const val MihomoProfileMissingErrorMessage = "No Mihomo configuration selected"
 internal const val MihomoProfileEmptyErrorMessage = "Selected Mihomo configuration has no YAML content"
 internal const val MihomoProfileObjectRequiredErrorMessage = "Configuration is not a YAML object"
