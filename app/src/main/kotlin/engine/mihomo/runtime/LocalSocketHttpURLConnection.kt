@@ -81,7 +81,7 @@ internal class LocalSocketHttpURLConnection(url: URL, private val socketPath: St
                 connected = true
                 return
             } catch (error: IOException) {
-                runCatching { candidate.close() }
+                val _ = runCatching { candidate.close() }
                 if (disconnected || error is InterruptedIOException) throw error
                 // The controller is opened asynchronously after START. Retry only before any request bytes
                 // are written; this also makes mutations safe from accidental duplicate application.
@@ -163,8 +163,8 @@ internal class LocalSocketHttpURLConnection(url: URL, private val socketPath: St
             connected = false
             socket.also { socket = null }
         }
-        runCatching { activeSocket?.shutdownInput() }
-        runCatching { activeSocket?.close() }
+        val _ = runCatching { activeSocket?.shutdownInput() }
+        val _ = runCatching { activeSocket?.close() }
     }
 
     private fun readResponse() {

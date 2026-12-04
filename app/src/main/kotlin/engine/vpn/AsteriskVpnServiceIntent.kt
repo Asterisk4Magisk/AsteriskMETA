@@ -137,7 +137,7 @@ internal suspend fun queryServiceProcessStats(context: Context, timeoutMillis: L
             }
         },
     )
-    runCatching { context.startService(intent) }.getOrElse { return null }
+    if (runCatching { context.startService(intent) }.isFailure) return null
     return withTimeoutOrNull(timeoutMillis.milliseconds) { reply.await() }
 }
 

@@ -5,8 +5,8 @@ package features.logs
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.TimeZone
 
@@ -84,11 +84,15 @@ private fun parseAsteriskdJsonLogLine(line: String): ParsedCoreLogLine? {
         if (value.keys != AsteriskdLogKeys) return@runCatching null
         val timestamp = value.getValue("timestamp").jsonPrimitive.content
         val level = value.getValue("level").jsonPrimitive.content
-        value.getValue("component").jsonPrimitive.content
-        value.getValue("event").jsonPrimitive.content
-        value.getValue("stream").jsonPrimitive.contentOrNull
+        if (
+            value["component"] !is JsonPrimitive ||
+            value["event"] !is JsonPrimitive ||
+            value["stream"] !is JsonPrimitive
+        ) {
+            return@runCatching null
+        }
         val message = value.getValue("message").jsonPrimitive.content
-        value.getValue("truncated").jsonPrimitive.booleanOrNull ?: return@runCatching null
+        if (value.getValue("truncated").jsonPrimitive.booleanOrNull == null) return@runCatching null
         ParsedCoreLogLine(
             timestampMillis = parseCoreLogRfc3339Timestamp(timestamp),
             level = level,

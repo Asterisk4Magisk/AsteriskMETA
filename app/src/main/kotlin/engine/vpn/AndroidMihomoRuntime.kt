@@ -260,7 +260,7 @@ internal object AndroidMihomoRuntime {
             running = false
             nativeTunRunning = false
             tunContextRunning = false
-            runCatching { Clash.stopTunContext() }
+            val _ = runCatching { Clash.stopTunContext() }
             throw error
         }
         loaded = true

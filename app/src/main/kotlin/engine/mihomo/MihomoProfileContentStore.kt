@@ -102,7 +102,9 @@ internal class MihomoProfileContentStore internal constructor(
                     file.extension == ProfileFileExtension &&
                     file.absolutePath !in retainedPaths
             }
-            ?.forEach { file -> runCatching { file.delete() } }
+            ?.forEach { file ->
+                val _ = runCatching { file.delete() }
+            }
     }
 
     fun pruneSubscriptionHistory(
@@ -121,11 +123,13 @@ internal class MihomoProfileContentStore internal constructor(
             }
             ?.sortedWith(compareByDescending<File> { file -> file.lastModified() }.thenByDescending(File::getName))
             ?.drop(RetainedSubscriptionHistoryCount)
-            ?.forEach { file -> runCatching { file.delete() } }
+            ?.forEach { file ->
+                val _ = runCatching { file.delete() }
+            }
     }
 
     private fun deletePath(path: String) {
-        runCatching { File(path).delete() }
+        val _ = runCatching { File(path).delete() }
     }
 
     private fun writeTo(target: File, content: String): MihomoProfileContentRef {

@@ -161,7 +161,7 @@ private fun ProxyErrorDialog(
         confirmButton = {
             TextButton(onClick = {
                 copyToClipboard(context, copyPayload)
-                runCatching {
+                val _ = runCatching {
                     android.widget.Toast.makeText(context, copiedLabel, android.widget.Toast.LENGTH_SHORT).show()
                 }
             }) { Text(stringResource(R.string.proxy_error_dialog_copy)) }

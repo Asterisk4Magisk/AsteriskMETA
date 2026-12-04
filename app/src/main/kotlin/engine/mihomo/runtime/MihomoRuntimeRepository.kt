@@ -155,7 +155,7 @@ internal class MihomoRuntimeRepository(
         if (appState.usesRawMihomoConfig() && !appState.proxyRunning) {
             stopMonitor(resetSnapshots = false)
             appScope.launch(Dispatchers.IO) {
-                runCatching { AndroidMihomoRuntime.stop(resetCore = true) }
+                val _ = runCatching { AndroidMihomoRuntime.stop(resetCore = true) }
                 refreshConnectivityState()
             }
             return

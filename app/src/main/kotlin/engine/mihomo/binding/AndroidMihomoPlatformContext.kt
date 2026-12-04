@@ -165,9 +165,9 @@ internal class AndroidMihomoPlatformContext private constructor(
             try {
                 context.initialize()
             } catch (error: Throwable) {
-                runCatching { application.unregisterReceiver(context.packageReceiver) }
-                runCatching { context.connectivity.unregisterNetworkCallback(context.networkCallback) }
-                runCatching { context.connectivity.unregisterNetworkCallback(context.defaultNetworkCallback) }
+                val _ = runCatching { application.unregisterReceiver(context.packageReceiver) }
+                val _ = runCatching { context.connectivity.unregisterNetworkCallback(context.networkCallback) }
+                val _ = runCatching { context.connectivity.unregisterNetworkCallback(context.defaultNetworkCallback) }
                 context.worker.quitSafely()
                 throw error
             }

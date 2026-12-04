@@ -156,8 +156,8 @@ internal class ConnectionMonitorOverlay(
         fun removeViews() {
             view.removeCallbacks(refitAfterInsets)
             owner.destroy()
-            runCatching { windows.removeViewImmediate(buttonView) }
-            runCatching { windows.removeViewImmediate(view) }
+            val _ = runCatching { windows.removeViewImmediate(buttonView) }
+            val _ = runCatching { windows.removeViewImmediate(view) }
         }
         view.setOnApplyWindowInsetsListener { target, insets ->
             target.removeCallbacks(refitAfterInsets)
