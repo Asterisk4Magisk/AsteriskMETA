@@ -5,15 +5,20 @@ package features.quicksettings
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import app.AsteriskApplication
 import app.R
 import app.modes.RunModeVpnService
+import engine.proxy.ProxyServiceResult
+import engine.proxy.ProxyServiceUseCase
 import features.logs.AndroidAppLogger
 import features.settings.locale.localizedFromSavedLanguage
 import kotlinx.coroutines.CoroutineScope
@@ -21,9 +26,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.cancellation.CancellationException
+import ui.feedback.rootOperationTipMessageOrNull
 
 internal class RootQuickSettingsOperationService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val operationMutex = Mutex()
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase.localizedFromSavedLanguage())
@@ -32,14 +42,19 @@ internal class RootQuickSettingsOperationService : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val fromNotification = intent?.action == StopFromNotificationAction
         try {
             promoteToForeground()
         } catch (error: Exception) {
             try {
-                ProxyQuickSettingsTileService.reportToggleFailure(this, error)
+                if (fromNotification) {
+                    reportNotificationStopFailure(error)
+                } else {
+                    ProxyQuickSettingsTileService.reportToggleFailure(this, error)
+                }
             } finally {
                 stopSelf(startId)
-                ProxyQuickSettingsTileService.finishToggle()
+                if (!fromNotification) ProxyQuickSettingsTileService.finishToggle()
             }
             return START_NOT_STICKY
         }
@@ -47,14 +62,18 @@ internal class RootQuickSettingsOperationService : Service() {
         val runMode = intent?.getIntExtra(RunModeExtra, RunModeVpnService) ?: RunModeVpnService
         scope.launch {
             try {
-                if (intent != null && intent.hasExtra(ShouldRunExtra) && runMode != RunModeVpnService) {
-                    val shouldRun = intent.getBooleanExtra(ShouldRunExtra, false)
-                    val _ = runCatching {
-                        AndroidAppLogger.info(LogTag, "root_tile_foreground runMode=$runMode shouldRun=$shouldRun")
+                operationMutex.withLock {
+                    if (fromNotification) {
+                        stopFromNotification()
+                    } else if (intent != null && intent.hasExtra(ShouldRunExtra) && runMode != RunModeVpnService) {
+                        val shouldRun = intent.getBooleanExtra(ShouldRunExtra, false)
+                        val _ = runCatching {
+                            AndroidAppLogger.info(LogTag, "root_tile_foreground runMode=$runMode shouldRun=$shouldRun")
+                        }
+                        ProxyQuickSettingsTileService.runToggle(this@RootQuickSettingsOperationService, runMode, shouldRun)
+                    } else {
+                        ProxyQuickSettingsTileService.finishToggle()
                     }
-                    ProxyQuickSettingsTileService.runToggle(this@RootQuickSettingsOperationService, runMode, shouldRun)
-                } else {
-                    ProxyQuickSettingsTileService.finishToggle()
                 }
             } finally {
                 stopSelf(startId)
@@ -66,6 +85,31 @@ internal class RootQuickSettingsOperationService : Service() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+    }
+
+    private suspend fun stopFromNotification() {
+        try {
+            val app = application as AsteriskApplication
+            val stateStore = app.stateStore
+            val runMode = stateStore.state.value.runMode
+            when (val result = ProxyServiceUseCase(app.proxyEngine).stop(runMode)) {
+                is ProxyServiceResult.Success -> stateStore.update { state ->
+                    if (state.runMode == runMode) state.copy(proxyRunning = result.proxyRunning) else state
+                }
+
+                is ProxyServiceResult.Failed -> reportNotificationStopFailure(result.error)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            reportNotificationStopFailure(error)
+        }
+    }
+
+    private fun reportNotificationStopFailure(error: Throwable) {
+        AndroidAppLogger.warn(LogTag, "Failed to stop proxy from traffic notification", error)
+        val message = error.rootOperationTipMessageOrNull(this) ?: getString(R.string.mihomo_dashboard_stop_failed)
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
     private fun promoteToForeground() {
@@ -93,6 +137,15 @@ internal class RootQuickSettingsOperationService : Service() {
         private const val NotificationId = 20819
         private const val RunModeExtra = "run_mode"
         private const val ShouldRunExtra = "should_run"
+        private const val StopFromNotificationAction = "app.action.STOP_PROXY_FROM_NOTIFICATION"
+
+        fun stopFromNotificationIntent(context: Context): PendingIntent =
+            PendingIntent.getForegroundService(
+                context,
+                0,
+                Intent(context, RootQuickSettingsOperationService::class.java).setAction(StopFromNotificationAction),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
 
         fun start(context: Context, runMode: Int, shouldRun: Boolean) {
             val request = Intent(context, RootQuickSettingsOperationService::class.java)

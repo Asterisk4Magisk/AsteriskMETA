@@ -11,6 +11,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 import androidx.core.content.ContextCompat
@@ -20,6 +21,7 @@ import engine.mihomo.runtime.MihomoControlClient
 import engine.mihomo.runtime.MihomoProxiesState
 import engine.mihomo.runtime.MihomoTrafficSample
 import features.logs.AndroidAppLogger
+import features.quicksettings.RootQuickSettingsOperationService
 import java.math.BigInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -61,6 +63,7 @@ class MihomoTrafficStatsNotificationService : Service() {
     private val screenObserver = ScreenInteractiveObserver(this, ::onScreenInteractiveChanged)
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
     private val speedIcon by lazy { TrafficSpeedNotificationIcon(resources.displayMetrics.density) }
+    private val stopProxyIntent by lazy { RootQuickSettingsOperationService.stopFromNotificationIntent(this) }
     private val contentIntent by lazy {
         PendingIntent.getActivity(
             this,
@@ -245,6 +248,13 @@ class MihomoTrafficStatsNotificationService : Service() {
             .setContentText(speedLine)
             .setStyle(Notification.BigTextStyle().bigText("$speedLine\n$trafficLine"))
             .setContentIntent(contentIntent)
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_qs_proxy),
+                    getString(R.string.home_service_stop),
+                    stopProxyIntent,
+                ).build(),
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setLocalOnly(true)
