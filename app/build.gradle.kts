@@ -14,6 +14,9 @@ plugins {
 }
 
 val generatedSrcDir: Provider<Directory> = layout.buildDirectory.dir("generated/projectInfo")
+val isBuildingAppBundle = gradle.startParameter.taskNames.any { requestedTask ->
+    requestedTask.substringAfterLast(':').startsWith("bundle", ignoreCase = true)
+}
 val bundledCoreId = providers.gradleProperty("core").orElse("mihomo").get()
 require(bundledCoreId == "mihomo" || bundledCoreId == "meow") {
     "Gradle property core must be mihomo or meow, but was $bundledCoreId"
@@ -60,10 +63,10 @@ android {
 
     splits {
         abi {
-            isEnable = true
+            isEnable = !isBuildingAppBundle
             reset()
             include(*ProjectConfig.SUPPORTED_ANDROID_ABIS.toTypedArray())
-            isUniversalApk = true
+            isUniversalApk = !isBuildingAppBundle
         }
     }
 
