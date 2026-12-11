@@ -10,10 +10,43 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 
 internal enum class AddressFamily {
     Ipv4,
     Ipv6,
+}
+
+/** Address families the given addresses belong to, always ordered IPv4 first. */
+internal fun entryAddressFamilies(addresses: List<InetAddress>): Set<AddressFamily> {
+    val families = linkedSetOf<AddressFamily>()
+    if (addresses.any { address -> address is Inet4Address }) families += AddressFamily.Ipv4
+    if (addresses.any { address -> address is Inet6Address }) families += AddressFamily.Ipv6
+    return families
+}
+
+/**
+ * Families a proxy entry connection can use: both the network egress and the entry hosts must
+ * support them. A family present on only one side is incomplete and never reported.
+ */
+internal fun entryConnectionFamilies(
+    egressFamilies: Set<AddressFamily>,
+    entryFamilies: Set<AddressFamily>,
+): Set<AddressFamily> = egressFamilies.intersect(entryFamilies)
+
+/** Display text for the connection families: "IPv4/IPv6", "IPv4", "IPv6", or null when none. */
+internal fun entryConnectionFamilyText(
+    families: Set<AddressFamily>?,
+    ipv4Label: String,
+    ipv6Label: String,
+): String? {
+    val present = families.orEmpty()
+    return buildList {
+        if (AddressFamily.Ipv4 in present) add(ipv4Label)
+        if (AddressFamily.Ipv6 in present) add(ipv6Label)
+    }.takeIf { labels -> labels.isNotEmpty() }?.joinToString("/")
 }
 
 internal enum class NetworkTransport {

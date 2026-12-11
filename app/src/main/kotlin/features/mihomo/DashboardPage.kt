@@ -50,8 +50,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -140,7 +142,11 @@ import features.mihomo.provider.resolveSharedMihomoProviderUsageState
 import features.mihomo.provider.selectedMihomoProviderUsageLoadKeyOrNull
 import features.monitoring.MonitoringIntent
 import features.monitoring.ObserveMonitoring
+import features.monitoring.network.AddressFamily
+import features.monitoring.network.entryConnectionFamilies
+import features.monitoring.network.entryConnectionFamilyText
 import features.monitoring.resource.ProcessStatsSourceKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -673,12 +679,52 @@ private fun HomeCurrentNodeRow(
         serviceEnabled && runtime.running && mihomoMode != MihomoModeDirect &&
             !(id.providerName == null && id.name.uppercase() in HomeBuiltInOutbounds)
     }
+    // The entry connection families of the current node, kept keyed by node so a selection
+    // change never re-attributes the previous node's label to the new one.
+    val entryFamilyDetection = remember {
+        mutableStateOf<Pair<MihomoProxyNodeId, Set<AddressFamily>>?>(null)
+    }
+    val networkChangeEpoch by services.monitoring.networkChangeEpoch.collectAsState()
+    LaunchedEffect(
+        activeNode,
+        appState.selectedMihomoProfileId,
+        appState.selectedMihomoProfileOrNull()?.contentSha256,
+        appState.runMode,
+        appState.proxyRunning,
+        networkChangeEpoch,
+    ) {
+        if (!appState.proxyRunning || activeNode == null) return@LaunchedEffect
+        val egressFamilies = services.monitoring.probeNetworkEgressFamilies()
+        val families = runCatching {
+            val hosts = mihomoRuntime.proxyEntryHosts(appState, activeNode)
+            if (hosts.isEmpty()) emptySet() else services.monitoring.resolveEntryFamilies(hosts)
+        }.getOrElse { error ->
+            if (error is CancellationException) throw error
+            emptySet()
+        }
+        entryFamilyDetection.value = activeNode to entryConnectionFamilies(egressFamilies, families)
+    }
+    val entryFamilyText = entryConnectionFamilyText(
+        families = entryFamilyDetection.value?.takeIf { (id, _) -> id == activeNode }?.second,
+        ipv4Label = stringResource(R.string.common_ipv4),
+        ipv6Label = stringResource(R.string.common_ipv6),
+    )
     HomeChinRow(
         icon = Icons.Rounded.Dns,
         title = stringResource(R.string.home_current_proxy),
         value = nodeName ?: stringResource(R.string.home_no_proxy),
         onClick = onOpenProxies,
     ) {
+        if (entryFamilyText != null) {
+            Text(
+                text = entryFamilyText,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(6.dp))
+        }
         if (testableNode != null) {
             val node = runtime.proxies.node(testableNode)
             val testing = when (val target = runtime.delayTestingTarget) {
