@@ -36,7 +36,7 @@ import engine.mihomo.DefaultMihomoSnifferHttpPorts
 import engine.mihomo.DefaultMihomoSnifferQuicPorts
 import engine.mihomo.DefaultMihomoSnifferTlsPorts
 import engine.mihomo.MihomoFindProcessModeStrict
-import engine.mihomo.MihomoGeodataLoaderStandard
+import engine.mihomo.DefaultMihomoGeodataLoader
 import engine.mihomo.MihomoDnsModeFakeIp
 import engine.mihomo.MihomoDnsModeRedirHost
 import engine.mihomo.MihomoSnifferProtocolOverrideFollowGlobal
@@ -121,7 +121,7 @@ data class AppState(
     val enableGeodataMode: Boolean = false,
     val enableTrafficStatsNotification: Boolean = false,
     val enableBroadcastControl: Boolean = false,
-    val mihomoGeodataLoader: Int = MihomoGeodataLoaderStandard,
+    val mihomoGeodataLoader: Int = DefaultMihomoGeodataLoader,
     val mihomoFindProcessMode: Int = MihomoFindProcessModeStrict,
     val enableResourceAutoUpdate: Boolean = false,
     val resourceAutoUpdateInterval: String = "24",

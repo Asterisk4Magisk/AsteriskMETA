@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.R
 import engine.mihomo.MihomoFindProcessModeValues
 import engine.mihomo.MihomoGeodataLoaderValues
+import engine.mihomo.normalizeMihomoGeodataLoader
 import engine.network.toPortOrNull
 import features.settings.OtherSettingsDraft
 import java.util.UUID
@@ -91,7 +92,7 @@ internal fun OtherSettingsBottomSheet(
                         icon = Icons.Rounded.Storage,
                         summary = stringResource(R.string.settings_geodata_loader_summary),
                         items = MihomoGeodataLoaderValues,
-                        selectedIndex = draft.mihomoGeodataLoader.coerceIn(MihomoGeodataLoaderValues.indices),
+                        selectedIndex = normalizeMihomoGeodataLoader(draft.mihomoGeodataLoader),
                         onSelectedIndexChange = { onDraftChange(draft.copy(mihomoGeodataLoader = it)) },
                     )
                 }

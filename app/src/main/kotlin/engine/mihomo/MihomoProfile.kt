@@ -721,9 +721,7 @@ internal fun AppState.mihomoLogLevelName(): String {
 }
 
 private fun AppState.mihomoGeodataLoaderName(): String {
-    return MihomoGeodataLoaderValues.getOrElse(mihomoGeodataLoader) {
-        MihomoGeodataLoaderValues[MihomoGeodataLoaderStandard]
-    }
+    return MihomoGeodataLoaderValues[normalizeMihomoGeodataLoader(mihomoGeodataLoader)]
 }
 
 private val AsteriskManagedTopLevelKeys = setOf(

@@ -7,8 +7,17 @@ const val MihomoDnsModeFakeIp = 1
 const val MihomoDnsModeRedirHost = 2
 val MihomoDnsModeValues = listOf("normal", "fake-ip", "redir-host", "hosts")
 
-const val MihomoGeodataLoaderStandard = 0
+private const val MihomoGeodataLoaderStandard = 0
+private const val MihomoGeodataLoaderMemConservative = 1
+val DefaultMihomoGeodataLoader = if (BundledCore.id == MihomoCoreId) {
+    MihomoGeodataLoaderMemConservative
+} else {
+    MihomoGeodataLoaderStandard
+}
 val MihomoGeodataLoaderValues = listOf("standard", "memconservative")
+
+internal fun normalizeMihomoGeodataLoader(value: Int): Int =
+    value.takeIf { it in MihomoGeodataLoaderValues.indices } ?: DefaultMihomoGeodataLoader
 
 const val MihomoFindProcessModeStrict = 2
 val MihomoFindProcessModeValues = listOf("", "off", "strict", "always")

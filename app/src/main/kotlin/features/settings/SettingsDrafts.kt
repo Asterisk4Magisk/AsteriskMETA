@@ -13,7 +13,7 @@ import engine.mihomo.DefaultMihomoSnifferQuicPorts
 import engine.mihomo.DefaultMihomoSnifferTlsPorts
 import engine.mihomo.MihomoDnsModeRedirHost
 import engine.mihomo.MihomoFindProcessModeStrict
-import engine.mihomo.MihomoGeodataLoaderStandard
+import engine.mihomo.DefaultMihomoGeodataLoader
 import engine.mihomo.MihomoSnifferProtocolOverrideFollowGlobal
 
 internal val AppState.showMihomoTunStackSettings: Boolean
@@ -151,7 +151,7 @@ internal fun AppState.toSnifferSettingsDraft(): SnifferSettingsDraft {
 
 internal data class OtherSettingsDraft(
     val enableGeodataMode: Boolean = false,
-    val mihomoGeodataLoader: Int = MihomoGeodataLoaderStandard,
+    val mihomoGeodataLoader: Int = DefaultMihomoGeodataLoader,
     val mihomoFindProcessMode: Int = MihomoFindProcessModeStrict,
     val mihomoControlPort: String = "",
     val mihomoControlPortFixed: Boolean = false,

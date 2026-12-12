@@ -10,6 +10,7 @@ import features.settings.ConnectionTestDefaultsVersion
 import features.settings.migrateConnectionTestDefaults
 import app.AppState
 import features.settings.AutoSwitchSettings
+import engine.mihomo.normalizeMihomoGeodataLoader
 import engine.mihomo.normalizeMihomoTunCongestionController
 import features.settings.servicecontrol.ServiceControlSchedule
 import features.settings.servicecontrol.ServiceControlKeyguard
@@ -197,7 +198,9 @@ internal class AppSettingsPreferences(
                 KeyEnableBroadcastControl,
                 defaults.enableBroadcastControl,
             ),
-            mihomoGeodataLoader = preferences.getInt(KeyMihomoGeodataLoader, defaults.mihomoGeodataLoader),
+            mihomoGeodataLoader = normalizeMihomoGeodataLoader(
+                preferences.getInt(KeyMihomoGeodataLoader, defaults.mihomoGeodataLoader),
+            ),
             mihomoFindProcessMode = preferences.getInt(KeyMihomoFindProcessMode, defaults.mihomoFindProcessMode),
             enableResourceAutoUpdate = preferences.getBoolean(KeyEnableResourceAutoUpdate, defaults.enableResourceAutoUpdate),
             resourceAutoUpdateInterval = preferences.getString(KeyResourceAutoUpdateInterval, defaults.resourceAutoUpdateInterval)

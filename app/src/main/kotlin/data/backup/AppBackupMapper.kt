@@ -18,6 +18,7 @@ import app.MihomoProfileState
 import app.MihomoProfileType
 import app.MihomoSubscriptionInfo
 import app.normalized
+import engine.mihomo.normalizeMihomoGeodataLoader
 import features.settings.servicecontrol.ServiceControlKeyguard
 import features.settings.servicecontrol.ServiceControlSchedule
 import features.settings.servicecontrol.ServiceControlSettings
@@ -369,7 +370,7 @@ private fun AppBackupData.toAppState(): AppState {
         enableGeodataMode = settings.enableGeodataMode,
         enableTrafficStatsNotification = settings.enableTrafficStatsNotification,
         enableBroadcastControl = settings.enableBroadcastControl,
-        mihomoGeodataLoader = settings.mihomoGeodataLoader,
+        mihomoGeodataLoader = normalizeMihomoGeodataLoader(settings.mihomoGeodataLoader),
         mihomoFindProcessMode = settings.mihomoFindProcessMode,
         enableResourceAutoUpdate = settings.enableResourceAutoUpdate,
         resourceAutoUpdateInterval = settings.resourceAutoUpdateInterval,
