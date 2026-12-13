@@ -1109,7 +1109,7 @@ private fun JsonObject.toProxyProviderRuntimeDetail(fallbackName: String): Mihom
         name = stringValue("name") ?: stringValue("Name") ?: fallbackName,
         type = stringValue("type") ?: stringValue("Type") ?: "",
         vehicleType = stringValue("vehicleType") ?: stringValue("VehicleType") ?: "",
-        updatedAtMillis = longValue("updatedAt") ?: longValue("UpdatedAt") ?: 0L,
+        updatedAtMillis = mihomoProviderUpdatedAtMillis(),
         testUrl = stringValue("testUrl") ?: stringValue("TestUrl") ?: "",
         expectedStatus = stringValue("expectedStatus") ?: stringValue("ExpectedStatus") ?: "",
         subscriptionInfo = objectValue("subscriptionInfo")

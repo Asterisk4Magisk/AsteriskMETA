@@ -3,12 +3,12 @@
 
 package engine.mihomo.runtime
 
-import utils.stringValue
 import utils.jsonPrimitiveOrNull
+import utils.longValue
+import utils.stringValue
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.longOrNull
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -32,13 +32,16 @@ internal fun JsonObject.toMihomoRuleProviderRuntimeSummary(
         ruleCount = this["ruleCount"].jsonPrimitiveOrNull()?.intOrNull ?: 0,
         type = stringValue("type").orEmpty(),
         vehicleType = stringValue("vehicleType").orEmpty(),
-        updatedAtMillis = this["updatedAt"].jsonPrimitiveOrNull()?.longOrNull
-            ?: stringValue("updatedAt")?.toMihomoProviderTimestampMillis()
-            ?: 0L,
+        updatedAtMillis = mihomoProviderUpdatedAtMillis(),
     )
 }
 
-internal fun String.toMihomoProviderTimestampMillis(): Long {
+internal fun JsonObject.mihomoProviderUpdatedAtMillis(): Long =
+    longValue("updatedAt") ?: longValue("UpdatedAt")
+        ?: (stringValue("updatedAt") ?: stringValue("UpdatedAt"))?.toMihomoProviderTimestampMillis()
+        ?: 0L
+
+private fun String.toMihomoProviderTimestampMillis(): Long {
     val normalizedTimestamp = replace(Rfc3339FractionPattern) { match ->
         "." + match.groupValues[1].padEnd(3, '0').take(3)
     }
