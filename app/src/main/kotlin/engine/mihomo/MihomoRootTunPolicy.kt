@@ -46,6 +46,8 @@ internal fun usableMihomoTunBypassRuleSets(ruleProviders: Any?): Set<String> =
     }.toSet()
 
 internal fun isMihomoTunSharedInterface(value: String): Boolean =
-    value != "lo" && value.matches(Regex("[A-Za-z0-9_.-]{1,15}"))
+    value != "lo" && value != "." && value != ".." && !value.endsWith('+') &&
+        value.encodeToByteArray().size in 1..15 &&
+        value.none { it <= ' ' || it == '\u007f' || it in "/*\"'\\" }
 
 private val RootProxyAppWhitelistSystemUids = listOf(0, 1052)
