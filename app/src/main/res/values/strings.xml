@@ -106,7 +106,6 @@
     <string name="mihomo_dashboard_network_detection_checking">Checking…</string>
     <string name="mihomo_dashboard_no_profile">No profile</string>
     <string name="mihomo_dashboard_start_empty_profile">The selected profile has no YAML content</string>
-    <string name="mihomo_dashboard_start_failed">Failed to start proxy</string>
     <string name="mihomo_dashboard_start_no_profile">Add a profile before starting the proxy</string>
     <string name="mihomo_dashboard_stop_failed">Failed to stop proxy</string>
     <string name="mihomo_mode_direct">Direct</string>
@@ -844,6 +843,7 @@
     <string name="proxy_error_dialog_mode_title">Mode: %1$s</string>
     <string name="proxy_error_dialog_occurred_at">Time: %1$s</string>
     <string name="proxy_error_dialog_service_log">Start log</string>
+    <string name="proxy_start_failed_open_app">Proxy failed to start. Open the app for details.</string>
     <string name="proxy_error_dialog_title">Failed to start proxy</string>
     <string name="proxy_service_apply_file_not_saved">The core applied the configuration, but the runtime file could not be saved</string>
     <string name="proxy_service_apply_not_prepared">Saved, but it could not be applied. The running service is unchanged: %1$s</string>
@@ -892,6 +892,7 @@
     <string name="error_tun_root_required">ROOT access is required for TUN mode</string>
     <string name="error_tun_start_failed">Failed to start TUN mode: %1$s</string>
     <string name="error_root_tun_unsupported">%1$s does not support ROOT TUN</string>
+    <string name="root_runtime_busy">The ROOT proxy service is busy. Try again in a moment.</string>
     <string name="root_foreign_owner_conflict">The ROOT proxy service is being used by %1$s. Stop it in %1$s and try again.</string>
     <string name="settings_app_list_enhancement">Application list enhancement</string>
     <string name="settings_app_list_enhancement_summary">Route system DNS by app list; isolate caches</string>

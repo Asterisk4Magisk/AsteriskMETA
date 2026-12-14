@@ -11,6 +11,8 @@ import engine.mihomo.CoreCapabilitiesStore
 import engine.proxy.LocalProxyRuntime
 import engine.proxy.ProxyEngineStartRequest
 import engine.proxy.ProxyEngineStatus
+import engine.proxy.ProxyStartRequirementException
+import engine.proxy.ReportedProxyStartException
 import engine.proxy.mode.AndroidModeProxyEngine
 import engine.root.config.prepareRootConfigBuildContext
 import engine.root.config.RootModeStartConfig
@@ -62,7 +64,7 @@ internal class RootModeEngine(
 
     suspend fun resumeIfRunning(request: ProxyEngineStartRequest): ProxyEngineStatus? {
         if (!currentCoreSupportsThisMode() || BundledCoreMarker.needsRepublish(context)) return null
-        if (!rootAccess.hasRootAccess()) error(context.getString(definition.rootRequiredErrorResId))
+        if (!rootAccess.hasRootAccess()) throw ProxyStartRequirementException(context, definition.rootRequiredErrorResId)
         controller.preflightStart(definition.daemonMode, explicitRestart = false) ?: return null
         val restored = buildLocalProxyOptions(request)
         val confirmed = controller.preflightStart(definition.daemonMode, explicitRestart = false) ?: return null
@@ -76,13 +78,13 @@ internal class RootModeEngine(
         resumeAlreadyChecked: Boolean,
     ): ProxyEngineStatus {
         if (!resumeAlreadyChecked && !rootAccess.hasRootAccess()) {
-            error(context.getString(definition.rootRequiredErrorResId))
+            throw ProxyStartRequirementException(context, definition.rootRequiredErrorResId)
         }
         if (!currentCoreSupportsThisMode()) {
             if (rootAccess.hasRootAccess() && controller.ownsRuntime()) {
                 controller.shutdownOwn()
             }
-            error(context.getString(R.string.error_root_tun_unsupported, BundledCore.displayName))
+            throw ProxyStartRequirementException(context, R.string.error_root_tun_unsupported, BundledCore.displayName)
         }
         val republish = BundledCoreMarker.needsRepublish(context)
         val restart = explicitRestart || republish
@@ -111,10 +113,14 @@ internal class RootModeEngine(
         }.getOrElse { error ->
             if (error is CancellationException) throw error
             if (error is RootRuntimeConflictException || error is RootRuntimeBusyException) throw error
-            if (error is RootPrivateDnsException) throw error
             // Diagnostics are best effort; keep the original startup failure as the cause.
+            // Preserve the original cause even when diagnostic collection fails.
             val occurredAt = System.currentTimeMillis()
             val attempt = RootFailureWatcher.currentAttempt()
+            if (error is RootPrivateDnsException) {
+                if (RootFailureWatcher.claimTip(attempt)) throw error
+                throw ReportedProxyStartException(error.message.orEmpty(), error)
+            }
             val explanation = RootFailureAnalyzer.analyze(runMode, error, occurredAt)
             val report = try {
                 RootFailureReport.build(context, rootAccess, context.rootRuntimeLayout(), occurredAt)
@@ -129,7 +135,7 @@ internal class RootModeEngine(
                 ),
                 expectedAttempt = attempt,
             )
-            throw IllegalStateException(
+            throw ReportedProxyStartException(
                 context.getString(definition.startFailedErrorResId, error.message.orEmpty()),
                 error,
             )
@@ -154,9 +160,9 @@ internal class RootModeEngine(
     }
 
     suspend fun reconfigureServiceControl(request: ProxyEngineStartRequest): Boolean {
-        if (!rootAccess.hasRootAccess()) error(context.getString(definition.rootRequiredErrorResId))
+        if (!rootAccess.hasRootAccess()) throw ProxyStartRequirementException(context, definition.rootRequiredErrorResId)
         if (!currentCoreSupportsThisMode()) {
-            error(context.getString(R.string.error_root_tun_unsupported, BundledCore.displayName))
+            throw ProxyStartRequirementException(context, R.string.error_root_tun_unsupported, BundledCore.displayName)
         }
         val config = definition.buildConfig(context.prepareRootConfigBuildContext(request))
         require(config.asteriskdConfig.mode == definition.daemonMode)

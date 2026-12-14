@@ -4,6 +4,7 @@
 package features.logs
 
 import android.content.Context
+import engine.proxy.DiagnosticRedaction
 import engine.root.runtime.rootAsteriskdLogPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,9 +44,11 @@ internal abstract class AndroidMihomoLogRepository(
     }
 
     fun appendPersisted(level: String, message: String, timestampMillis: Long?) {
-        super.append(level, message, timestampMillis)
+        // A profile load error can include the private profile path and the failing rule.
+        val text = if (message.startsWith("Load ")) DiagnosticRedaction.redact(message) else message
+        super.append(level, text, timestampMillis)
         val persistedTime = timestampMillis?.toString() ?: "—"
-        fileStore.appendLine("$persistedTime [$level] $message")
+        fileStore.appendLine("$persistedTime [$level] $text")
     }
 
     override fun clear() {

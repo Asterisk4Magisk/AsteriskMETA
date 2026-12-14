@@ -19,8 +19,10 @@ import engine.mihomo.raw.loadSelectedRawConfig
 import engine.mihomo.raw.usesRawMihomoConfig
 import engine.mihomo.runtime.MihomoControlClient
 import engine.mihomo.runtime.StreamReconnectDelayMillis
+import engine.proxy.DiagnosticRedaction
 import engine.proxy.ProxyEngineStartRequest
 import engine.proxy.ProxyEngineStatus
+import engine.proxy.ProxyStartRequirementException
 import engine.proxy.mode.AndroidModeProxyEngine
 import features.logs.AndroidAppLogger
 import features.logs.AndroidCoreLogRepository
@@ -75,7 +77,7 @@ internal class VpnMihomoEngine(
     private suspend fun launch(request: ProxyEngineStartRequest) {
         val prepareIntent = VpnService.prepare(context)
         if (prepareIntent != null && !requestVpnPermission(prepareIntent)) {
-            error(context.getString(R.string.error_vpn_permission_denied))
+            throw ProxyStartRequirementException(context, R.string.error_vpn_permission_denied)
         }
         try {
             val config = VpnMihomoConfigFactory.create(context, request)
@@ -87,12 +89,18 @@ internal class VpnMihomoEngine(
                 if (error.cause !is VpnServiceProcessExitedException) throw error
                 // The service process kills itself when the previous core does not shut down
                 // in time, which takes this start with it. A fresh process starts cleanly.
-                AndroidAppLogger.warn(LogTag, "VPN Service process exited during the start; starting it again", error)
+                AndroidAppLogger.warn(
+                    LogTag,
+                    "VPN Service process exited during the start; starting it again: ${DiagnosticRedaction.startFailureMessage(error)}",
+                )
                 AsteriskVpnService.start(context = context, config = config)
             }
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
-            AndroidAppLogger.error(LogTag, "Failed to start VPN Service", error)
+            AndroidAppLogger.error(
+                LogTag,
+                "Failed to start VPN Service: ${DiagnosticRedaction.startFailureMessage(error)}",
+            )
             throw error
         }
     }

@@ -147,7 +147,10 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
             updatesBusy = resourceFileUpdateCoordinator.state.map { state -> state.isBusy },
             apply = ::applyConfigurationToRunningCore,
             reportFailure = { error ->
-                AndroidAppLogger.error(RunningConfigurationLogTag, "Automatic configuration apply failed", error)
+                AndroidAppLogger.error(
+                    RunningConfigurationLogTag,
+                    "Automatic configuration apply failed type=${error.javaClass.simpleName}",
+                )
             },
         )
     }
@@ -225,7 +228,7 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
                     val notifier = AndroidToastTipNotifier(applicationContext)
                     val applyFailure = result.error as? ProfileApplyException
                     if (applyFailure == null) {
-                        notifier.showError(result.error, getString(R.string.proxy_service_auto_apply_failed))
+                        notifier.showStartFailure(result.error, snapshot.runMode, R.string.proxy_service_auto_apply_failed)
                     } else {
                         notifier.show(applyFailure.tipMessage())
                     }

@@ -43,6 +43,8 @@ internal class RootQuickSettingsOperationService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val fromNotification = intent?.action == StopFromNotificationAction
+        val runMode = intent?.getIntExtra(RunModeExtra, RunModeVpnService) ?: RunModeVpnService
+        val shouldRun = intent?.getBooleanExtra(ShouldRunExtra, false) ?: false
         try {
             promoteToForeground()
         } catch (error: Exception) {
@@ -50,7 +52,7 @@ internal class RootQuickSettingsOperationService : Service() {
                 if (fromNotification) {
                     reportNotificationStopFailure(error)
                 } else {
-                    ProxyQuickSettingsTileService.reportToggleFailure(this, error)
+                    ProxyQuickSettingsTileService.reportToggleFailure(this, error, runMode, shouldRun)
                 }
             } finally {
                 stopSelf(startId)
@@ -59,14 +61,12 @@ internal class RootQuickSettingsOperationService : Service() {
             return START_NOT_STICKY
         }
 
-        val runMode = intent?.getIntExtra(RunModeExtra, RunModeVpnService) ?: RunModeVpnService
         scope.launch {
             try {
                 operationMutex.withLock {
                     if (fromNotification) {
                         stopFromNotification()
                     } else if (intent != null && intent.hasExtra(ShouldRunExtra) && runMode != RunModeVpnService) {
-                        val shouldRun = intent.getBooleanExtra(ShouldRunExtra, false)
                         val _ = runCatching {
                             AndroidAppLogger.info(LogTag, "root_tile_foreground runMode=$runMode shouldRun=$shouldRun")
                         }

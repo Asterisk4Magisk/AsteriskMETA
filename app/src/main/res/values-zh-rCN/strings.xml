@@ -102,7 +102,6 @@
     <string name="mihomo_dashboard_network_detection_checking">检测中…</string>
     <string name="mihomo_dashboard_no_profile">未配置</string>
     <string name="mihomo_dashboard_start_empty_profile">当前配置没有 YAML 内容</string>
-    <string name="mihomo_dashboard_start_failed">启动代理失败</string>
     <string name="mihomo_dashboard_start_no_profile">请先添加配置文件，再启动代理</string>
     <string name="mihomo_dashboard_stop_failed">停止代理失败</string>
     <string name="mihomo_mode_direct">直连</string>
@@ -826,6 +825,7 @@
     <string name="proxy_error_dialog_mode_title">模式：%1$s</string>
     <string name="proxy_error_dialog_occurred_at">时间：%1$s</string>
     <string name="proxy_error_dialog_service_log">启动日志</string>
+    <string name="proxy_start_failed_open_app">代理启动失败，请打开应用查看详情</string>
     <string name="proxy_error_dialog_title">代理启动失败</string>
     <string name="proxy_service_apply_file_not_saved">核心已应用新配置，但运行文件保存失败</string>
     <string name="proxy_service_apply_not_prepared">已保存，但未能应用到运行中的服务，服务未改动：%1$s</string>
@@ -874,6 +874,7 @@
     <string name="error_tun_root_required">ROOT 权限不可用，无法启动 TUN 模式</string>
     <string name="error_tun_start_failed">TUN 模式启动失败：%1$s</string>
     <string name="error_root_tun_unsupported">%1$s 不支持 ROOT TUN</string>
+    <string name="root_runtime_busy">ROOT 代理服务正忙，请稍后重试</string>
     <string name="root_foreign_owner_conflict">ROOT 代理服务正被 %1$s 占用，请先在 %1$s 中停止服务后重试。</string>
     <string name="settings_app_list_enhancement">应用名单增强</string>
     <string name="settings_app_list_enhancement_summary">按应用名单分流系统 DNS，并隔离缓存</string>

@@ -105,7 +105,10 @@ internal object BootAutoConnect {
             }
         }.onFailure { error ->
             if (error is CancellationException) throw error
-            AndroidAppLogger.warn(LogTag, "Failed to connect after granting the VPN permission", error)
+            AndroidAppLogger.warn(
+                LogTag,
+                "Failed to connect after granting the VPN permission type=${error.javaClass.simpleName}",
+            )
             application.stateStore.update { current -> current.copy(proxyRunning = false) }
         }.map { status -> status.running }
     }

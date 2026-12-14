@@ -21,6 +21,7 @@ import engine.network.ProxyIpProbeException
 import engine.network.ProxyIpProbeRequest
 import engine.network.ProxyIpProbeResponse
 import engine.network.readOrCreateProxyIpProbeToken
+import engine.proxy.DiagnosticRedaction
 import engine.proxy.RuntimeRouteRule
 import engine.mihomo.selectedMihomoProfileOrNull
 import engine.mihomo.toMihomoAutoSwitchOptions
@@ -220,7 +221,7 @@ internal class MihomoRuntimeRepository(
                         current.copy(
                             running = false,
                             traffic = current.traffic.copy(connected = false),
-                            lastError = error.message.orEmpty(),
+                            lastError = DiagnosticRedaction.startFailureMessage(error),
                         )
                     }
                     return@launch
@@ -1354,7 +1355,7 @@ internal class MihomoRuntimeRepository(
     }
 
     private fun reportRuntimeError(source: String, error: Throwable) {
-        val message = error.message?.takeIf(String::isNotBlank) ?: error::class.java.simpleName
+        val message = DiagnosticRedaction.startFailureMessage(error)
         if (error.isTransientControlConnectionFailure()) {
             val signature = "Mihomo control API unavailable: $message"
             if (signature != lastLoggedRuntimeError) {
@@ -1368,7 +1369,7 @@ internal class MihomoRuntimeRepository(
             return
         }
         lastLoggedRuntimeError = signature
-        AndroidAppLogger.warn(LogTag, "$source failed: $message", error)
+        AndroidAppLogger.warn(LogTag, "$source failed: $message")
     }
 
     private fun updateDelayTestProgress(

@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ui.feedback.rootOperationTipMessageOrNull
+import ui.feedback.proxyToggleFailureMessage
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -109,7 +109,7 @@ class ProxyQuickSettingsTileService : TileService() {
                 RootQuickSettingsOperationService.start(this, runMode, shouldRun)
             } catch (error: Exception) {
                 try {
-                    reportToggleFailure(this, error)
+                    reportToggleFailure(this, error, runMode, shouldRun)
                 } finally {
                     finishToggle()
                 }
@@ -261,7 +261,7 @@ class ProxyQuickSettingsTileService : TileService() {
                 finalRunning = context.setProxyRunning(stateStore, state, shouldRun, openVpnPermission)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                reportToggleFailure(context, error)
+                reportToggleFailure(context, error, runMode, shouldRun)
             } finally {
                 finishToggle(finalRunning)?.join()
             }
@@ -326,20 +326,14 @@ class ProxyQuickSettingsTileService : TileService() {
                 }
 
                 is ProxyServiceResult.Failed -> {
-                    showToast(result.error.quickSettingsErrorMessage(this))
+                    showToast(proxyToggleFailureMessage(result.error, state.runMode, shouldRun))
                     null
                 }
             }
         }
 
-        internal fun reportToggleFailure(context: Context, error: Exception) {
-            AndroidAppLogger.warn(LogTag, "Failed to toggle proxy from quick settings tile", error)
-            context.showToast(error.quickSettingsErrorMessage(context))
-        }
-
-        private fun Throwable.quickSettingsErrorMessage(context: Context): String {
-            return rootOperationTipMessageOrNull(context) ?: message
-                ?: context.getString(R.string.quick_settings_tile_toggle_failed)
+        internal fun reportToggleFailure(context: Context, error: Exception, runMode: Int, shouldRun: Boolean) {
+            context.showToast(context.proxyToggleFailureMessage(error, runMode, shouldRun))
         }
 
         private fun Context.showToast(message: String) {

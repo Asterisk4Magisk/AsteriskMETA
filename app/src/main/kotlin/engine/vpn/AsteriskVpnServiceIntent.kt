@@ -17,6 +17,7 @@ import engine.hevtun.DefaultHevSocks5TunnelLogLevel
 import engine.hevtun.DefaultHevSocks5TunnelTcpReadWriteTimeoutMillis
 import engine.hevtun.DefaultHevSocks5TunnelUdpReadWriteTimeoutMillis
 import engine.hevtun.HevSocks5TunnelConfig
+import engine.proxy.DiagnosticRedaction
 import engine.proxy.LocalProxyLoopbackAddress
 import engine.proxy.LocalProxyOptions
 import engine.mihomo.MihomoCoreLogPaths
@@ -207,7 +208,7 @@ internal fun ResultReceiver.sendServiceResult(result: Result<Unit>) {
         send(
             ServiceReplyFailure,
             Bundle().apply {
-                putString(EXTRA_SERVICE_REPLY_MESSAGE, error.message ?: error::class.java.simpleName)
+                putString(EXTRA_SERVICE_REPLY_MESSAGE, DiagnosticRedaction.startFailureMessage(error))
             },
         )
     }
