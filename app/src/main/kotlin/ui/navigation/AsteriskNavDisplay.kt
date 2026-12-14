@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalWithComputedDefaultOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,6 +51,10 @@ import ui.theme.AsteriskMotion
 import ui.theme.LocalReduceMotion
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+// Navigation3 caps a popped entry at CREATED while its scene is still animating out.
+// Use the scene lifecycle for work that should continue as long as the page is visible.
+internal val LocalSceneLifecycle = compositionLocalWithComputedDefaultOf { LocalLifecycleOwner.currentValue.lifecycle }
 
 /** Keep Navigation3 entry ownership while driving every layer from the same visual depth. */
 @Composable
@@ -175,7 +180,10 @@ internal fun <T : Any> AsteriskNavDisplay(
                 val lifecycleOwner = rememberLifecycleOwner(
                     maxLifecycle = if (settled && sceneKey == scene.key) Lifecycle.State.RESUMED else Lifecycle.State.STARTED,
                 )
-                CompositionLocalProvider(LocalLifecycleOwner provides lifecycleOwner) {
+                CompositionLocalProvider(
+                    LocalLifecycleOwner provides lifecycleOwner,
+                    LocalSceneLifecycle provides lifecycleOwner.lifecycle,
+                ) {
                     Box(
                         modifier = Modifier.fillMaxSize().graphicsLayer {
                             val depth = position.value - index

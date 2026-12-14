@@ -7,8 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.LocalAppServices
+import ui.navigation.LocalSceneLifecycle
 
 internal enum class MonitoringIntent {
     Home,
@@ -138,9 +138,12 @@ internal fun MonitoringRepository.observeWhileStarted(
 }
 
 @Composable
-internal fun ObserveMonitoring(intent: MonitoringIntent, pageSessionId: String? = null) {
-    val repository = LocalAppServices.current.monitoring
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+internal fun ObserveMonitoring(
+    intent: MonitoringIntent,
+    pageSessionId: String? = null,
+    repository: MonitoringRepository = LocalAppServices.current.monitoring,
+) {
+    val lifecycle = LocalSceneLifecycle.current
     DisposableEffect(repository, intent, pageSessionId, lifecycle) {
         val observation = repository.observeWhileStarted(intent, lifecycle, pageSessionId)
         onDispose { observation.close() }

@@ -89,7 +89,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.AppState
 import app.R
@@ -102,13 +101,13 @@ import features.monitoring.ConnectionOverlayStats
 import features.monitoring.ConnectionOverlayTrafficSampleLimit
 import features.monitoring.MonitoringIntent
 import features.monitoring.MonitoringRepository
+import features.monitoring.ObserveMonitoring
 import features.monitoring.connections.ConnectionAppResolver
 import features.monitoring.dns.DnsRecord
 import features.monitoring.dns.dnsRcodeLabel
 import features.monitoring.dns.dnsStatusLabel
 import features.monitoring.formatMonitoringRate
 import features.monitoring.formatMonitoringRatePair
-import features.monitoring.observeWhileStarted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -362,24 +361,7 @@ private fun OverlayRankings(
     onSelectRank: (String) -> Unit,
 ) {
     val onVisibilityChanged by rememberUpdatedState(onConnectionsVisibilityChanged)
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    if (active && dimension == OverlayDimension.Connections) {
-        DisposableEffect(monitoring, lifecycle) {
-            val observation = monitoring.observeWhileStarted(MonitoringIntent.Connections, lifecycle)
-            onVisibilityChanged(true)
-            onDispose {
-                observation.close()
-                onVisibilityChanged(false)
-            }
-        }
-    }
     val spacing = LocalSpacing.current
-    if (active && dimension == OverlayDimension.Rules) {
-        DisposableEffect(monitoring, lifecycle) {
-            val observation = monitoring.observeWhileStarted(MonitoringIntent.Rules, lifecycle)
-            onDispose { observation.close() }
-        }
-    }
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         if (dimensions.size > 1) {
@@ -404,12 +386,23 @@ private fun OverlayRankings(
             if (content !in dimensions) return@Crossfade
             val selection = selectedRankId.takeIf { content == dimension }
             val onSelect: (String) -> Unit = { id -> if (content == dimension) onSelectRank(id) }
+            // Keep each ranking subscribed through both crossfade and panel exit.
             when (content) {
-                OverlayDimension.Connections -> OverlayConnectionRanking(
-                    monitoring, selection, onSelect, onCloseConnection.takeIf { active && content == dimension },
-                )
+                OverlayDimension.Connections -> {
+                    ObserveMonitoring(MonitoringIntent.Connections, repository = monitoring)
+                    DisposableEffect(Unit) {
+                        onVisibilityChanged(true)
+                        onDispose { onVisibilityChanged(false) }
+                    }
+                    OverlayConnectionRanking(
+                        monitoring, selection, onSelect, onCloseConnection.takeIf { active && content == dimension },
+                    )
+                }
                 OverlayDimension.Dns -> OverlayDnsRanking(monitoring, selection, onSelect)
-                OverlayDimension.Rules -> OverlayRuleRanking(monitoring, selection, onSelect)
+                OverlayDimension.Rules -> {
+                    ObserveMonitoring(MonitoringIntent.Rules, repository = monitoring)
+                    OverlayRuleRanking(monitoring, selection, onSelect)
+                }
             }
         }
     }

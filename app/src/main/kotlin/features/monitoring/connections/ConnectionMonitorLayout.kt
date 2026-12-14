@@ -32,7 +32,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -169,7 +174,10 @@ private fun <T : Any> MonitoringDetailsSheet(
         foldedDismissGestures = true,
         title = title,
     ) {
-        selection?.let { item ->
+        // The sheet content stays composed until the hide animation finishes.
+        var lastSelection by remember { mutableStateOf(selection) }
+        if (selection != null) SideEffect { lastSelection = selection }
+        (selection ?: lastSelection)?.let { item ->
             val scrollState = key(selectionKey(item)) { rememberScrollState() }
             MonitoringDetailContent(Modifier.verticalScroll(scrollState)) { details(item) }
         }
