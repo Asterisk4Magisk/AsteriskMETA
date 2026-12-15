@@ -88,8 +88,8 @@
     <string name="home_run_mode_tproxy" translatable="false">TPROXY</string>
     <string name="home_run_mode_tun" translatable="false">TUN</string>
     <string name="home_run_mode_tun2socks" translatable="false">TUN2SOCKS</string>
-    <string name="home_service_disabled">Service disabled</string>
-    <string name="home_service_enabled">Service enabled</string>
+    <string name="home_service_disabled">Stopped</string>
+    <string name="home_service_enabled">Running</string>
     <string name="home_service_start">Start service</string>
     <string name="home_service_starting">Starting…</string>
     <string name="home_service_stop">Stop service</string>
