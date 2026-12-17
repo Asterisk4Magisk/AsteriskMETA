@@ -84,8 +84,8 @@
     <string name="home_waiting_for_network_samples">正在等待流量数据</string>
     <string name="home_no_proxy">尚未选择节点</string>
     <string name="home_no_subscription">当前配置暂无订阅用量信息</string>
-    <string name="home_service_disabled">服务未启用</string>
-    <string name="home_service_enabled">服务已启用</string>
+    <string name="home_service_disabled">已停止</string>
+    <string name="home_service_enabled">运行中</string>
     <string name="home_service_start">启动服务</string>
     <string name="home_service_starting">启动中…</string>
     <string name="home_service_stop">停止服务</string>
