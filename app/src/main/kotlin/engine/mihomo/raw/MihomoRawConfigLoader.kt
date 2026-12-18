@@ -7,9 +7,19 @@ import android.content.Context
 import app.AppState
 import engine.mihomo.mihomoProfileContentStore
 import engine.mihomo.selectedMihomoProfileOrNull
+import engine.proxy.LocalProxyOptions
+import engine.proxy.toLocalProxyOptionsOrNull
+import java.io.File
+import java.io.IOException
 
 internal fun AppState.usesRawMihomoConfig(): Boolean =
     selectedMihomoProfileOrNull()?.disableOverrides == true
+
+internal fun readRawLocalProxyOptions(path: String): LocalProxyOptions? = try {
+    MihomoRawConfigParser.parse(File(path).readBytes()).snapshot?.toLocalProxyOptionsOrNull()
+} catch (_: IOException) {
+    null
+}
 
 internal fun Context.loadSelectedRawConfig(appState: AppState): MihomoRawConfigParseResult? {
     val profile = appState.selectedMihomoProfileOrNull()?.takeIf { it.disableOverrides } ?: return null

@@ -3,24 +3,21 @@
 
 package features.resources.runtime
 
-import engine.network.withProxyAuthenticator
-import engine.network.ProxyCredentials
-import engine.network.toSocksProxy
-import engine.network.NetworkDefaults
+import features.resources.ResourceFileUpdateOptions
 import utils.writeAtomically
 import java.io.File
-import java.net.HttpURLConnection
 import java.net.URI
 
 internal class AndroidResourceFileDownloader {
-    fun download(
+    suspend fun download(
         url: String,
         target: File,
-        proxy: AndroidResourceFileDownloadProxy? = null,
+        options: ResourceFileUpdateOptions,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
     ) {
-        proxy.withProxyAuthenticator {
-            val connection = URI.create(url).toUrlConnection(proxy)
+        AndroidResourceFileDownloadCancellation.throwIfCancelled()
+        options.withResourceProxy { proxy ->
+            val connection = URI.create(url).toHttpConnection(proxy)
             try {
                 AndroidResourceFileDownloadCancellation.track(connection)
                 AndroidResourceFileDownloadCancellation.throwIfCancelled()
@@ -45,29 +42,6 @@ internal class AndroidResourceFileDownloader {
                 connection.disconnect()
             }
         }
-    }
-}
-
-internal data class AndroidResourceFileDownloadProxy(
-    override val host: String,
-    override val port: Int,
-    override val username: String,
-    override val password: String,
-) : ProxyCredentials
-
-private fun URI.toUrlConnection(proxy: AndroidResourceFileDownloadProxy?): HttpURLConnection {
-    val url = toURL()
-    val connection = if (proxy == null) {
-        url.openConnection()
-    } else {
-        url.openConnection(proxy.toSocksProxy())
-    }
-    return (connection as HttpURLConnection).apply {
-        connectTimeout = 15_000
-        readTimeout = 60_000
-        instanceFollowRedirects = true
-        requestMethod = "GET"
-        setRequestProperty("User-Agent", NetworkDefaults.PROJECT_HTTP_USER_AGENT)
     }
 }
 

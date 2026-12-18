@@ -75,4 +75,5 @@ data class ResourceFileUpdateOptions(
     val fallbackProxyPort: Int? = null,
     val fallbackProxyUsername: String = "",
     val fallbackProxyPassword: String = "",
+    val fallbackRawConfigPath: String? = null,
 )
