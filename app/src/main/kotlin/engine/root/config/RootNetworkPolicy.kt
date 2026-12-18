@@ -20,6 +20,7 @@ private val RootDefaultBypassPrivateCidrs = listOf(
 )
 
 internal data class RootIptablesConfig(
+    val enableFakeIcmp: Boolean = false,
     val enableEbpfRules: Boolean = false,
     val enableEbpfDirectCidrBypass: Boolean = false,
     val externalInterfacePrefixes: List<String> = emptyList(),
@@ -50,6 +51,7 @@ internal fun RootIptablesConfig.withAppSettings(
         bypassPrivateIpv4Cidrs = bypassPrivateCidrs.ipv4Cidrs(),
         bypassPrivateIpv6Cidrs = bypassPrivateCidrs.ipv6Cidrs(),
         forcedBypassUids = listOf(Process.myUid()),
+        enableFakeIcmp = appState.enableRootFakeIcmp,
         enableEbpfRules = appState.enableRootEbpfRules,
         enableEbpfDirectCidrBypass = appState.enableRootEbpfDirectCidrBypass,
         proxyAppListMode = appListMode,

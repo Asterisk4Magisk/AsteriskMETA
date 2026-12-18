@@ -49,6 +49,7 @@ internal object AsteriskdConfigValidator {
             }
         }
         if (mode == AsteriskdMode.Tun || mode == AsteriskdMode.Ebpf) {
+            require(!network.enableFakeIcmp)
             require(!network.enableLocalDns && !network.enableFakeDns && network.fakeDnsIpv4Pool == null)
             require(network.ignoredInterfaces.isEmpty())
             require(network.virtualInterfaces.isEmpty())
