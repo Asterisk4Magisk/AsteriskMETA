@@ -184,6 +184,7 @@ internal fun settingsTopLevelSearchItems(
             stringResource(R.string.settings_start_on_boot),
             stringResource(R.string.settings_auto_connect_summary),
         ),
+        SettingsSearchItem(SettingsSectionId.Vpn, stringResource(R.string.app_proxy_groups_title), stringResource(R.string.app_proxy_groups_summary)),
         SettingsSearchItem(
             SettingsSectionId.Proxy,
             stringResource(R.string.settings_traffic_stats_notification),

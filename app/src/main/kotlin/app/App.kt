@@ -52,6 +52,8 @@ fun App(
     logFileCreator: suspend (String) -> Uri?,
     requestVpnPermission: VpnPermissionRequester,
     requestConnectionOverlayPermission: () -> Boolean,
+    openAppProxyGroups: Boolean = false,
+    onAppProxyGroupsOpened: () -> Unit = {},
 ) {
     val appContext = LocalContext.current.applicationContext
     val systemUiSnapshot = appContext.currentSystemUiSnapshot()
@@ -233,7 +235,7 @@ fun App(
                 LocalUpdateAppState provides updateAppState,
                 LocalAppServices provides services,
             ) {
-                AppContent(padding = padding)
+                AppContent(padding = padding, openAppProxyGroups = openAppProxyGroups, onAppProxyGroupsOpened = onAppProxyGroupsOpened)
                 EnhancementModulePrompt()
                 features.resources.SharedCoreMigrationPrompt()
             }

@@ -4,6 +4,7 @@
 package app
 
 import engine.network.withoutIpv6FakeIpPool
+import features.mihomo.context.AppProxyGroupBinding
 
 import app.modes.ColorModeSystem
 import app.modes.LanguageModeSystem
@@ -76,6 +77,8 @@ data class AppState(
     val mihomoProxyLayout: Int = MihomoProxyLayoutAuto,
     val mihomoProxyGroupLayout: Int = MihomoProxyGroupLayoutTabs,
     val mihomoProxySort: Int = MihomoProxySortDefault,
+    val enableAppProxyGroupSelection: Boolean = false,
+    val appProxyGroupBindings: List<AppProxyGroupBinding> = emptyList(),
     val autoSwitch: AutoSwitchSettings = AutoSwitchSettings(),
     val mihomoTunStack: Int = MihomoTunStackMips,
     val mihomoTunCongestionController: String = DefaultMihomoTunCongestionController,

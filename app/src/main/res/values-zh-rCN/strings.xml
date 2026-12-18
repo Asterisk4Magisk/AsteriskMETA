@@ -1311,4 +1311,27 @@
     <string name="license_title">第三方开源许可</string>
     <string name="settings_about_project">关于项目</string>
     <string name="settings_open_source_licenses">开源许可</string>
+
+    <!-- Notification panel app associations -->
+    <string name="app_proxy_groups_title">应用与代理组关联</string>
+    <string name="app_proxy_groups_enable">按应用定位代理组</string>
+    <string name="app_proxy_groups_summary">打开通知面板时定位到此前应用关联的代理组，不改变节点选择。</string>
+    <string name="app_proxy_groups_permission">应用使用情况访问</string>
+    <string name="app_proxy_groups_granted">已授权</string>
+    <string name="app_proxy_groups_not_granted">未授权，自动定位暂不可用。</string>
+    <string name="app_proxy_groups_permission_explanation">请在系统设置中允许使用情况访问，用于识别打开面板前的应用。仅在打开面板时读取近期切换事件，不常驻监听应用活动。</string>
+    <string name="app_proxy_groups_open_permission">前往授权</string>
+    <string name="app_proxy_groups_permission_failed">无法打开使用情况访问设置</string>
+    <string name="app_proxy_groups_scope">当前配置：%1$s。下方关联仅作用于此配置和当前 Android 用户资料。</string>
+    <string name="app_proxy_groups_search">搜索应用或包名</string>
+    <string name="app_proxy_groups_search_groups">搜索代理组</string>
+    <string name="app_proxy_groups_no_match">没有匹配的代理组</string>
+    <string name="app_proxy_groups_not_set">未设置</string>
+    <string name="app_proxy_groups_unbound">未关联代理组</string>
+    <string name="app_proxy_groups_disabled">不自动定位</string>
+    <string name="app_proxy_groups_missing">关联组不可用：%1$s</string>
+    <string name="app_proxy_groups_no_groups">尚未加载可选择的代理组，请检查当前配置或重试。</string>
+    <string name="app_proxy_groups_detecting">正在识别此前的应用…</string>
+    <string name="app_proxy_groups_unknown">未能确定此前的应用，请手动选择代理组。</string>
+    <string name="app_proxy_groups_profile_changed">配置已改变，请手动选择代理组。</string>
 </resources>

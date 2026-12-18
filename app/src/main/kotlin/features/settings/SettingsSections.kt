@@ -378,6 +378,7 @@ internal fun SettingsProxyModeSections(
     onOpenTunBypassRuleSets: () -> Unit,
     onOpenLocalProxySettings: () -> Unit,
     onEnableTrafficStatsNotificationChange: (Boolean) -> Unit,
+    onOpenAppProxyGroups: () -> Unit,
     onEnableVpnPrivateAddressBypassChange: (Boolean) -> Unit,
     onEnableVpnAppendHttpProxyChange: (Boolean) -> Unit,
     onEnableVpnHevTunChange: (Boolean) -> Unit,
@@ -415,6 +416,12 @@ internal fun SettingsProxyModeSections(
                 LocalProxyPreference(
                     summary = localProxySettingsSummary,
                     onClick = onOpenLocalProxySettings,
+                )
+                SettingsActionRow(
+                    title = stringResource(R.string.app_proxy_groups_title),
+                    summary = stringResource(R.string.app_proxy_groups_summary),
+                    icon = Icons.Rounded.Apps,
+                    onClick = onOpenAppProxyGroups,
                 )
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_traffic_stats_notification),
@@ -570,6 +577,12 @@ internal fun SettingsProxyModeSections(
                         onCheckedChange = onEnableRootIpv6DisablerChange,
                     )
                 }
+                SettingsActionRow(
+                    title = stringResource(R.string.app_proxy_groups_title),
+                    summary = stringResource(R.string.app_proxy_groups_summary),
+                    icon = Icons.Rounded.Apps,
+                    onClick = onOpenAppProxyGroups,
+                )
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_traffic_stats_notification),
                     accent = IconAccent.MaskPink,

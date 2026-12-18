@@ -16,6 +16,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,6 +48,7 @@ import system.setRecentTasksHidden
 import ui.feedback.AndroidToastTipNotifier
 
 class MainActivity : ComponentActivity() {
+    private var openAppProxyGroups by mutableStateOf(false)
     private var pendingAutoConnect = false
     private var overlayPermissionPending = false
 
@@ -183,6 +187,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("openAppProxyGroups", openAppProxyGroups)
         if (overlayPermissionPending) outState.putBoolean(OverlayPermissionPendingKey, true)
     }
 
@@ -213,6 +218,8 @@ class MainActivity : ComponentActivity() {
         backupFileCreator.registerLauncher { fileName ->
             backupFileCreatorLauncher.launch(fileName)
         }
+        openAppProxyGroups = savedInstanceState?.getBoolean("openAppProxyGroups") == true
+        readAppProxyGroupsRequest(intent)
         showAppContent()
         requestStartupPermissions()
         if (savedInstanceState == null) {
@@ -263,6 +270,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        readAppProxyGroupsRequest(intent)
         handleExternalIntent(intent)
         readAutoConnectRequest(intent)
     }
@@ -295,6 +303,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun readAppProxyGroupsRequest(intent: Intent?) {
+        if (intent?.action != OpenAppProxyGroupsAction) return
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.action = null
+        openAppProxyGroups = true
+    }
+
     private fun showAppContent() {
         enableEdgeToEdge()
         setContent {
@@ -313,6 +328,8 @@ class MainActivity : ComponentActivity() {
                 logFileCreator = logFileCreator::request,
                 requestVpnPermission = vpnPermissionRequester::request,
                 requestConnectionOverlayPermission = ::requestConnectionOverlayPermission,
+                openAppProxyGroups = openAppProxyGroups,
+                onAppProxyGroupsOpened = { openAppProxyGroups = false },
             )
         }
     }
@@ -352,3 +369,5 @@ private val BackupFileMimeTypes = arrayOf(
 )
 
 private const val OverlayPermissionPendingKey = "connectionOverlayPermissionPending"
+
+internal const val OpenAppProxyGroupsAction = "app.action.OPEN_APP_PROXY_GROUPS"

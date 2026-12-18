@@ -1361,4 +1361,27 @@
     <string name="license_title">Third Party Licenses</string>
     <string name="settings_about_project">About project</string>
     <string name="settings_open_source_licenses">Open source licenses</string>
+
+    <!-- Notification panel app associations -->
+    <string name="app_proxy_groups_title">App proxy groups</string>
+    <string name="app_proxy_groups_enable">Locate group by app</string>
+    <string name="app_proxy_groups_summary">When opening the notification panel, locate the group linked to the previous app. Nodes stay unchanged.</string>
+    <string name="app_proxy_groups_permission">Usage access</string>
+    <string name="app_proxy_groups_granted">Granted</string>
+    <string name="app_proxy_groups_not_granted">Not granted. Automatic positioning is paused.</string>
+    <string name="app_proxy_groups_permission_explanation">Allow usage access in system settings to identify the app used just before opening the panel. Only recent switch events are read when opening the panel. No background app monitoring is started.</string>
+    <string name="app_proxy_groups_open_permission">Open permission settings</string>
+    <string name="app_proxy_groups_permission_failed">Could not open usage access settings</string>
+    <string name="app_proxy_groups_scope">Profile: %1$s. Links below apply only to this profile and the current Android user.</string>
+    <string name="app_proxy_groups_search">Search apps or packages</string>
+    <string name="app_proxy_groups_search_groups">Search proxy groups</string>
+    <string name="app_proxy_groups_no_match">No matching proxy groups</string>
+    <string name="app_proxy_groups_not_set">Not set</string>
+    <string name="app_proxy_groups_unbound">No linked group</string>
+    <string name="app_proxy_groups_disabled">Do not locate automatically</string>
+    <string name="app_proxy_groups_missing">Linked group unavailable: %1$s</string>
+    <string name="app_proxy_groups_no_groups">No selectable groups loaded. Check the current profile or retry.</string>
+    <string name="app_proxy_groups_detecting">Identifying previous app…</string>
+    <string name="app_proxy_groups_unknown">Previous app could not be identified. Choose a group manually.</string>
+    <string name="app_proxy_groups_profile_changed">Profile changed. Choose a group manually.</string>
 </resources>

@@ -11,6 +11,7 @@ import app.DefaultMihomoProfileUpdateInterval
 import app.DefaultMihomoProfileUserAgent
 import app.MihomoProfileType
 import app.MihomoRuleOverrideState
+import features.mihomo.context.AppProxyGroupBinding
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,6 +37,7 @@ internal data class AppBackupData(
     val mihomoProfiles: List<AppBackupMihomoProfile> = emptyList(),
     val selectedMihomoProfileId: Int = DefaultMihomoProfileId,
     val mihomoOverrideScripts: List<AppBackupMihomoOverrideScript> = emptyList(),
+    val appProxyGroupBindings: List<AppProxyGroupBinding> = emptyList(),
     val proxyAppListSelectedApps: List<String> = emptyList(),
 )
 
@@ -94,6 +96,7 @@ internal data class AppBackupSettings(
     val coreLogLevel: Int = BackupDefaults.coreLogLevel,
     val enableGeodataMode: Boolean = BackupDefaults.enableGeodataMode,
     val enableTrafficStatsNotification: Boolean = BackupDefaults.enableTrafficStatsNotification,
+    val enableAppProxyGroupSelection: Boolean = false,
     val enableBroadcastControl: Boolean = BackupDefaults.enableBroadcastControl,
     val mihomoGeodataLoader: Int = BackupDefaults.mihomoGeodataLoader,
     val mihomoFindProcessMode: Int = BackupDefaults.mihomoFindProcessMode,

@@ -109,6 +109,9 @@ internal class AppSettingsPreferences(
             mihomoProxyLayout = preferences.getInt(KeyMihomoProxyLayout, defaults.mihomoProxyLayout),
             mihomoProxyGroupLayout = preferences.getInt(KeyMihomoProxyGroupLayout, defaults.mihomoProxyGroupLayout),
             mihomoProxySort = preferences.getInt(KeyMihomoProxySort, defaults.mihomoProxySort),
+            enableAppProxyGroupSelection = preferences.getBoolean(KeyEnableAppProxyGroupSelection, false),
+            appProxyGroupBindings = preferences.getString(KeyAppProxyGroupBindings, null)
+                ?.let(AppProxyGroupBindingsJson::decode).orEmpty(),
             autoSwitch = AutoSwitchSettings(
                 enabled = preferences.getBoolean(KeyAutoSwitchEnabled, defaults.autoSwitch.enabled),
                 restore = preferences.getBoolean(KeyAutoSwitchRestore, defaults.autoSwitch.restore),
@@ -437,6 +440,8 @@ internal class AppSettingsPreferences(
             .putInt(KeyCoreLogLevel, state.coreLogLevel)
             .putBoolean(KeyEnableGeodataMode, state.enableGeodataMode)
             .putBoolean(KeyEnableTrafficStatsNotification, state.enableTrafficStatsNotification)
+            .putBoolean(KeyEnableAppProxyGroupSelection, state.enableAppProxyGroupSelection)
+            .putString(KeyAppProxyGroupBindings, AppProxyGroupBindingsJson.encode(state.appProxyGroupBindings))
             .putBoolean(KeyEnableBroadcastControl, state.enableBroadcastControl)
             .putInt(KeyMihomoGeodataLoader, state.mihomoGeodataLoader)
             .putInt(KeyMihomoFindProcessMode, state.mihomoFindProcessMode)
@@ -789,3 +794,6 @@ private const val KeyConnectionTestUrl = "connection_test_url"
 private const val KeyConnectionTestConcurrent = "connection_test_concurrent"
 private const val KeyConnectionTestTimeoutMillis = "connection_test_timeout_millis"
 private const val KeyOverrideUnifiedDelay = "connection_test_unified_delay"
+
+private const val KeyEnableAppProxyGroupSelection = "enable_app_proxy_group_selection"
+private const val KeyAppProxyGroupBindings = "app_proxy_group_bindings"

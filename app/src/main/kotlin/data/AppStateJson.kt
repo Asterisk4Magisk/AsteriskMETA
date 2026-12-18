@@ -6,6 +6,7 @@ package data
 import app.MihomoRuleOverrideState
 import app.structuralError
 import features.logs.AndroidAppLogger
+import features.mihomo.context.AppProxyGroupBinding
 import kotlinx.serialization.json.Json
 
 private val appStateJson = Json {
@@ -59,4 +60,14 @@ internal object MihomoRuleOverrideJson {
     private class InvalidRuleOverride(reason: String) : IllegalArgumentException(reason)
 
     private const val LogTag = "AppStateJson"
+}
+
+internal object AppProxyGroupBindingsJson {
+    fun encode(values: List<AppProxyGroupBinding>): String = appStateJson.encodeToString(values)
+
+    fun decode(payload: String): List<AppProxyGroupBinding> = runCatching {
+        appStateJson.decodeFromString<List<AppProxyGroupBinding>>(payload)
+    }.onFailure {
+        AndroidAppLogger.warn("AppStateJson", "Failed to decode app proxy group bindings")
+    }.getOrDefault(emptyList())
 }
