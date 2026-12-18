@@ -345,6 +345,7 @@
     <string name="mihomo_proxies_search">搜索代理</string>
     <string name="mihomo_proxies_select_failed">切换代理失败</string>
     <string name="mihomo_proxies_title">代理</string>
+    <string name="mihomo_proxies_open_main">打开主界面</string>
 
     <!-- Connection test -->
     <string name="connection_test_concurrent">测试并发</string>

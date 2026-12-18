@@ -351,6 +351,7 @@
     <string name="mihomo_proxies_search">Search proxies</string>
     <string name="mihomo_proxies_select_failed">Failed to switch proxy</string>
     <string name="mihomo_proxies_title">Proxies</string>
+    <string name="mihomo_proxies_open_main">Open main screen</string>
 
     <!-- Connection test -->
     <string name="connection_test_concurrent">Test concurrency</string>

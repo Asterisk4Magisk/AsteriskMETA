@@ -82,7 +82,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.AppServices
+import app.AppState
 import app.LocalAppServices
 import app.LocalAppStateStore
 import app.LocalIsWideScreen
@@ -125,11 +125,13 @@ import engine.mihomo.runtime.MihomoProxyGroup
 import engine.mihomo.runtime.MihomoProxyNode
 import engine.mihomo.runtime.MihomoProxyNodeId
 import engine.mihomo.runtime.MihomoRuntimeState
+import engine.mihomo.runtime.MihomoRuntimeRepository
 import engine.mihomo.runtime.canStartUserDelayTest
 import engine.mihomo.runtime.canStartSharedProxyDelayTest
 import engine.mihomo.runtime.canShareProxyDelay
 import engine.mihomo.runtime.delayTestingNodeIds
 import engine.mihomo.runtime.individualDelayTests
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -137,6 +139,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import ui.feedback.AndroidToastTipNotifier
 import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
 import ui.theme.AsteriskMotion
@@ -169,9 +172,6 @@ private fun MihomoRuntimeState.toProxyPageRuntimeState() = MihomoProxyPageRuntim
     lastError = lastError,
 )
 
-private fun AppServices.mihomoProxyPageRuntimeSnapshot() =
-    mihomoRuntime.state.value.toProxyPageRuntimeState()
-
 private data class MihomoProviderDetectionSignature(
     val profileId: Int,
     val contentSha256: String,
@@ -190,17 +190,48 @@ fun MihomoProxyPage(
     val isWideScreen = LocalIsWideScreen.current
     val appState by LocalAppStateStore.current.collectAppState()
     val updateAppState = LocalUpdateAppState.current
-    val appContext = LocalContext.current.applicationContext
     val navigator = LocalNavigator.current
     val mainDestinationState = LocalMainDestinationState.current
     val services = LocalAppServices.current
-    val runtimeState by remember(services.mihomoRuntime) {
-        services.mihomoRuntime.state
+    MihomoProxyContent(
+        padding = padding,
+        appState = appState,
+        updateAppState = updateAppState,
+        runtime = services.mihomoRuntime,
+        appScope = services.appScope,
+        tipNotifier = services.tipNotifier,
+        isWideScreen = isWideScreen,
+        onOpenProviders = { navigator.push(Route.MihomoProviderManagement) },
+        onOpenConfigurations = {
+            mainDestinationState?.select(MainDestination.Configurations)
+                ?: navigator.push(Route.MihomoProfileList)
+        },
+    )
+}
+
+@Composable
+internal fun MihomoProxyContent(
+    padding: PaddingValues,
+    appState: AppState,
+    updateAppState: ((AppState) -> AppState) -> Unit,
+    runtime: MihomoRuntimeRepository,
+    appScope: CoroutineScope,
+    tipNotifier: AndroidToastTipNotifier,
+    isWideScreen: Boolean,
+    onOpenProviders: (() -> Unit)?,
+    onOpenConfigurations: () -> Unit,
+    navigationIcon: @Composable () -> Unit = {},
+    extraActions: @Composable () -> Unit = {},
+    onSearchBack: (() -> Unit)? = null,
+) {
+    val appContext = LocalContext.current.applicationContext
+    val initialRuntimeState = remember(runtime) { runtime.state.value.toProxyPageRuntimeState() }
+    val runtimeState by remember(runtime) {
+        runtime.state
             .map(MihomoRuntimeState::toProxyPageRuntimeState)
             .distinctUntilChanged()
-    }.collectAsState(initial = services.mihomoProxyPageRuntimeSnapshot())
+    }.collectAsState(initial = initialRuntimeState)
     val scope = rememberCoroutineScope()
-    val tipNotifier = services.tipNotifier
     val runtimeUnavailableMessage = stringResource(R.string.mihomo_proxies_runtime_unavailable)
     val selectFailedMessage = stringResource(R.string.mihomo_proxies_select_failed)
     val closeConnectionsFailedMessage = stringResource(R.string.mihomo_proxies_interrupt_connections_failed)
@@ -212,7 +243,7 @@ fun MihomoProxyPage(
     var pageRefreshInProgress by remember { mutableStateOf(false) }
     val pageRefreshOwnership = remember { MihomoProxyPageRefreshOwnership() }
     LaunchedEffect(
-        services.mihomoRuntime,
+        runtime,
         hasUsableProfile,
         appState.selectedMihomoProfileId,
         selectedProfile?.contentSha256,
@@ -227,7 +258,7 @@ fun MihomoProxyPage(
         if (hasUsableProfile) {
             pageRefreshInProgress = true
             try {
-                services.mihomoRuntime.refreshProxies(appState)
+                runtime.refreshProxies(appState)
             } finally {
                 if (pageRefreshOwnership.isCurrent(refreshId)) {
                     pageRefreshInProgress = false
@@ -257,8 +288,8 @@ fun MihomoProxyPage(
             mihomoMode = appState.mihomoMode,
         )
     }
-    LaunchedEffect(hasUsableProfile, providerDetectionSignature) {
-        hasProviders = hasUsableProfile && withContext(Dispatchers.IO) {
+    LaunchedEffect(hasUsableProfile, providerDetectionSignature, onOpenProviders != null) {
+        hasProviders = onOpenProviders != null && hasUsableProfile && withContext(Dispatchers.IO) {
             runCatching {
                 val runtimeProfile = MihomoProfileFactory.buildProfile(appContext, appState)
                 MihomoProviderMetadataCache.hasProviders(
@@ -339,8 +370,8 @@ fun MihomoProxyPage(
         )
     }
 
-    LaunchedEffect(resolvedSelectedGroupName, services.mihomoRuntime) {
-        services.mihomoRuntime.focusDelayTestGroup(resolvedSelectedGroupName.takeIf(String::isNotBlank))
+    LaunchedEffect(resolvedSelectedGroupName, runtime) {
+        runtime.focusDelayTestGroup(resolvedSelectedGroupName.takeIf(String::isNotBlank))
     }
 
     LaunchedEffect(groupNames) {
@@ -403,8 +434,8 @@ fun MihomoProxyPage(
         val request = Any()
         selectionRequests[group.name] = request
         // Finish the DNS transaction even if this page leaves composition.
-        services.appScope.launch(Dispatchers.Main.immediate) {
-            services.mihomoRuntime.selectProxy(appState, group.name, node.name)
+        appScope.launch(Dispatchers.Main.immediate) {
+            runtime.selectProxy(appState, group.name, node.name)
                 .onSuccess {
                     if (selectionRequests[group.name] === request) {
                         pendingSelections = pendingSelections - group.name
@@ -413,8 +444,8 @@ fun MihomoProxyPage(
                     if (appState.mihomoProxyInterruptConnections && appState.proxyRunning) {
                         // Selection has already been applied locally; connection cleanup must not
                         // delay its feedback or participate in delay-test/sort orchestration.
-                        services.appScope.launch(Dispatchers.Main.immediate) {
-                            services.mihomoRuntime.closeConnectionsForGroup(appState, group.name)
+                        appScope.launch(Dispatchers.Main.immediate) {
+                            runtime.closeConnectionsForGroup(appState, group.name)
                                 .onFailure { error ->
                                     tipNotifier.showError(error, closeConnectionsFailedMessage)
                                 }
@@ -440,7 +471,7 @@ fun MihomoProxyPage(
     fun testProxy(node: MihomoProxyNode) {
         if (!requireRuntime() || !canTestProxy(node) || node.id in runtimeState.nodeDelayTesting) return
         scope.launch {
-            services.mihomoRuntime.testProxyDelay(appState, node.id)
+            runtime.testProxyDelay(appState, node.id)
                 .onFailure { error -> tipNotifier.showError(error, delayFailedMessage) }
         }
     }
@@ -456,7 +487,7 @@ fun MihomoProxyPage(
     fun testGroup(group: MihomoProxyGroup) {
         if (!requireRuntime() || !canStartGroupTest(group)) return
         scope.launch {
-            services.mihomoRuntime.testGroupDelay(appState, group.name, appState.connectionTestUrl)
+            runtime.testGroupDelay(appState, group.name, appState.connectionTestUrl)
                 .onFailure { error -> tipNotifier.showError(error, delayFailedMessage) }
         }
     }
@@ -470,10 +501,13 @@ fun MihomoProxyPage(
                     placeholder = stringResource(R.string.mihomo_proxies_search),
                     searchAvailable = hasProfiles,
                     title = { Text(stringResource(R.string.mihomo_proxies_title)) },
+                    navigationIcon = navigationIcon,
+                    onSearchBack = onSearchBack,
                     actions = {
-                        if (hasProviders) {
+                        extraActions()
+                        if (hasProviders && onOpenProviders != null) {
                             IconButton(
-                                onClick = { navigator.push(Route.MihomoProviderManagement) },
+                                onClick = onOpenProviders,
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.FolderOpen,
@@ -760,10 +794,7 @@ fun MihomoProxyPage(
                                     MihomoProxyEmptyCard()
                                 } else {
                                     MihomoProxyNoConfigurationCard(
-                                        onAddConfiguration = {
-                                            mainDestinationState?.select(MainDestination.Configurations)
-                                                ?: navigator.push(Route.MihomoProfileList)
-                                        },
+                                        onAddConfiguration = onOpenConfigurations,
                                     )
                                 }
                             }

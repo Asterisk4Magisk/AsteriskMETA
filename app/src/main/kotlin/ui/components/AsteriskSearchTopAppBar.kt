@@ -59,6 +59,7 @@ internal fun AsteriskSearchTopAppBar(
     searchAvailable: Boolean = true,
     searchContentMaxWidth: Dp? = null,
     beforeSearch: @Composable RowScope.() -> Unit = {},
+    onSearchBack: (() -> Unit)? = null,
     searchField: @Composable (Modifier) -> Unit = { fieldModifier ->
         AsteriskSearchField(
             query = query,
@@ -96,7 +97,7 @@ internal fun AsteriskSearchTopAppBar(
         NavigationBackHandler(
             state = backState,
             isBackEnabled = true,
-            onBackCompleted = { closeSearch() },
+            onBackCompleted = { onSearchBack?.invoke() ?: closeSearch() },
         )
     }
 
@@ -112,7 +113,7 @@ internal fun AsteriskSearchTopAppBar(
                 centerTitle = searchFieldWidth != null,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = { closeSearch() }) {
+                    IconButton(onClick = { onSearchBack?.invoke() ?: closeSearch() }) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowBack,
                             stringResource(R.string.common_back),
