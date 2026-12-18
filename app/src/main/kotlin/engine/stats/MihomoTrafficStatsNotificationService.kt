@@ -31,7 +31,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
-import system.AndroidLauncherIcon
+import features.mihomo.ProxySelectionActivity
 import system.ScreenInteractiveObserver
 import utils.toReadableBytes
 import kotlin.time.Duration.Companion.milliseconds
@@ -68,7 +68,7 @@ class MihomoTrafficStatsNotificationService : Service() {
         PendingIntent.getActivity(
             this,
             0,
-            AndroidLauncherIcon.launchIntent(this),
+            ProxySelectionActivity.launchIntent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }

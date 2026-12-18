@@ -72,6 +72,7 @@ fun AppTheme(
     colorMode: Int = ColorModeSystem,
     keyColor: Color? = null,
     systemDark: Boolean,
+    transparentWindow: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     SynchronizeSplashTheme(colorMode)
@@ -136,6 +137,7 @@ fun AppTheme(
                 SystemBarAppearance(
                     colorScheme = displayedScheme,
                     isDark = systemBarIsDark,
+                    transparentWindow = transparentWindow,
                 )
                 ThemeTransitionOverlay(
                     transitionActive = transitionActive,
@@ -342,12 +344,14 @@ internal fun DialogSystemBarAppearance() {
 private fun SystemBarAppearance(
     colorScheme: ColorScheme,
     isDark: Boolean,
+    transparentWindow: Boolean,
 ) {
     val view = LocalView.current
     if (view.isInEditMode) return
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
-        window.setBackgroundDrawable(colorScheme.surface.toArgb().toDrawable())
+        val background = if (transparentWindow) Color.Transparent else colorScheme.surface
+        window.setBackgroundDrawable(background.toArgb().toDrawable())
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !isDark
             isAppearanceLightNavigationBars = !isDark

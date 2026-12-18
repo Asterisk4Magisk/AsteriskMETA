@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import system.AndroidLauncherIcon
+import features.mihomo.ProxySelectionActivity
 import system.getInstalledApplicationsCompat
 import utils.toTrimmedNonEmptyDistinctList
 import java.io.Closeable
@@ -259,7 +259,7 @@ class AsteriskVpnService : VpnService() {
                 PendingIntent.getActivity(
                     this,
                     0,
-                    AndroidLauncherIcon.launchIntent(this),
+                    ProxySelectionActivity.launchIntent(this),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )
