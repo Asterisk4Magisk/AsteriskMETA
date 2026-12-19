@@ -145,8 +145,6 @@ private fun ProxySelectionSheet(
                             onOpenProviders = null,
                             onOpenConfigurations = onOpenMain,
                             containerColor = sheetColor,
-                            // Material3 BottomSheet counts horizontal fling velocity twice.
-                            pagerOverscrollEnabled = false,
                             navigationIcon = {
                                 IconButton(onClick = onDismiss) {
                                     Icon(Icons.Rounded.Close, stringResource(R.string.common_close))
