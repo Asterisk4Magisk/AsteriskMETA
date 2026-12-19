@@ -45,7 +45,6 @@ class ProxyQuickSettingsTileService : TileService() {
     private var refreshJob: Job? = null
     private var subtitleJob: Job? = null
     private val stateStore by lazy { AndroidAppStateStore.get(applicationContext) }
-    private val proxyEngine by lazy { (application as AsteriskApplication).proxyEngine }
     private val mihomoRuntime by lazy { (application as AsteriskApplication).mihomoRuntime }
 
     override fun attachBaseContext(newBase: Context) {
@@ -101,6 +100,7 @@ class ProxyQuickSettingsTileService : TileService() {
         val runMode = stateStore.state.value.runMode
         if (!operationInProgress.compareAndSet(false, true)) return
         operationSequence.incrementAndGet()
+        isTileActive = false
         refreshJob?.cancel()
         subtitleJob?.cancel()
 
@@ -142,7 +142,7 @@ class ProxyQuickSettingsTileService : TileService() {
     private suspend fun refreshTileState() {
         val sequence = operationSequence.get()
         if (operationInProgress.get()) return
-        val running = readProxyRunningState()
+        val running = readProxyRunningState(application as AsteriskApplication)
         // A toggle that began while the status was read owns the tile; the status is stale.
         if (operationInProgress.get()) return
         if (operationSequence.get() != sequence) return
@@ -175,22 +175,6 @@ class ProxyQuickSettingsTileService : TileService() {
         }
     }
 
-    private suspend fun readProxyRunningState(): Boolean? {
-        val runMode = stateStore.state.value.runMode
-        return try {
-            if (runMode == RunModeVpnService) {
-                withContext(Dispatchers.IO) { VpnSession.readRunning(applicationContext) }
-            } else {
-                proxyEngine.readRootStatus(runMode).running
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            AndroidAppLogger.warn(LogTag, "Failed to read proxy status from quick settings tile", error)
-            null
-        }
-    }
-
     private fun showProcessing() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val tile = qsTile ?: return
@@ -216,6 +200,7 @@ class ProxyQuickSettingsTileService : TileService() {
             }
         }
         tile.updateTile()
+        isTileActive = tile.state == Tile.STATE_ACTIVE
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")
@@ -244,6 +229,26 @@ class ProxyQuickSettingsTileService : TileService() {
         private val operationInProgress = AtomicBoolean(false)
         private val operationSequence = AtomicLong(0)
         private var activeService: WeakReference<ProxyQuickSettingsTileService>? = null
+
+        // SystemUI can stop listening before delivering the long press.
+        internal var isTileActive = false
+            private set
+
+        private suspend fun readProxyRunningState(app: AsteriskApplication): Boolean? {
+            val runMode = app.stateStore.state.value.runMode
+            return try {
+                if (runMode == RunModeVpnService) {
+                    withContext(Dispatchers.IO) { VpnSession.readRunning(app) }
+                } else {
+                    app.proxyEngine.readRootStatus(runMode).running
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AndroidAppLogger.warn(LogTag, "Failed to read proxy status from quick settings tile", error)
+                null
+            }
+        }
 
         internal suspend fun runToggle(
             context: Context,

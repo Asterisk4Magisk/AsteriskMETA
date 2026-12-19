@@ -6,6 +6,7 @@ package features.mihomo
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +35,7 @@ import app.effects.MihomoRuntimeSynchronizer
 import app.effects.ProxyStatusSynchronizer
 import app.observeScreenshotProtection
 import data.AppSettingsPreferences
+import features.quicksettings.ProxyQuickSettingsTileService
 import features.settings.locale.ProvideAppLanguage
 import features.settings.locale.localizedAppContext
 import system.AndroidLauncherIcon
@@ -55,6 +57,10 @@ class ProxySelectionActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (shouldOpenMain(intent)) {
+            openMain()
+            return
+        }
         setRecentTasksHidden(true)
         enableEdgeToEdge()
         observeScreenshotProtection()
@@ -62,12 +68,23 @@ class ProxySelectionActivity : ComponentActivity() {
             ProxySelectionSheet(
                 application = application as AsteriskApplication,
                 onDismiss = ::finishAndRemoveTask,
-                onOpenMain = {
-                    startActivity(AndroidLauncherIcon.launchIntent(this))
-                    finishAndRemoveTask()
-                },
+                onOpenMain = ::openMain,
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (shouldOpenMain(intent)) openMain()
+    }
+
+    private fun shouldOpenMain(intent: Intent): Boolean =
+        intent.action == TileService.ACTION_QS_TILE_PREFERENCES && !ProxyQuickSettingsTileService.isTileActive
+
+    private fun openMain() {
+        startActivity(AndroidLauncherIcon.launchIntent(this))
+        finishAndRemoveTask()
     }
 
     companion object {
