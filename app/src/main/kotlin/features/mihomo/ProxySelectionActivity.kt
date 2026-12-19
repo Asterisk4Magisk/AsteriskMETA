@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -108,9 +109,11 @@ private fun ProxySelectionSheet(
                 LocalAdaptiveWindow provides window,
                 LocalIsWideScreen provides false,
             ) {
+                val sheetColor = MaterialTheme.colorScheme.surface
                 AsteriskModalBottomSheet(
                     show = true,
                     onDismissRequest = onDismiss,
+                    containerColor = sheetColor,
                     foldedDismissGestures = true,
                 ) {
                     Box(Modifier.fillMaxWidth().height(window.height * 0.85f)) {
@@ -124,6 +127,7 @@ private fun ProxySelectionSheet(
                             isWideScreen = false,
                             onOpenProviders = null,
                             onOpenConfigurations = onOpenMain,
+                            containerColor = sheetColor,
                             // Material3 BottomSheet counts horizontal fling velocity twice.
                             pagerOverscrollEnabled = false,
                             navigationIcon = {

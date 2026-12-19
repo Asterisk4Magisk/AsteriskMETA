@@ -61,6 +61,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -223,6 +224,7 @@ internal fun MihomoProxyContent(
     onOpenConfigurations: () -> Unit,
     navigationIcon: @Composable () -> Unit = {},
     extraActions: @Composable () -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.background,
     pagerOverscrollEnabled: Boolean = true,
 ) {
     val appContext = LocalContext.current.applicationContext
@@ -494,6 +496,7 @@ internal fun MihomoProxyContent(
     }
 
     AsteriskScaffold(
+        containerColor = containerColor,
         topBar = {
             Column {
                 AsteriskSearchTopAppBar(
