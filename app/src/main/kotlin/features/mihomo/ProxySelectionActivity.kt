@@ -124,7 +124,6 @@ private fun ProxySelectionSheet(
                             isWideScreen = false,
                             onOpenProviders = null,
                             onOpenConfigurations = onOpenMain,
-                            onSearchBack = onDismiss,
                             // Material3 BottomSheet counts horizontal fling velocity twice.
                             pagerOverscrollEnabled = false,
                             navigationIcon = {

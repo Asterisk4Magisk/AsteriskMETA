@@ -223,7 +223,6 @@ internal fun MihomoProxyContent(
     onOpenConfigurations: () -> Unit,
     navigationIcon: @Composable () -> Unit = {},
     extraActions: @Composable () -> Unit = {},
-    onSearchBack: (() -> Unit)? = null,
     pagerOverscrollEnabled: Boolean = true,
 ) {
     val appContext = LocalContext.current.applicationContext
@@ -504,7 +503,6 @@ internal fun MihomoProxyContent(
                     searchAvailable = hasProfiles,
                     title = { Text(stringResource(R.string.mihomo_proxies_title)) },
                     navigationIcon = navigationIcon,
-                    onSearchBack = onSearchBack,
                     actions = {
                         extraActions()
                         if (hasProviders && onOpenProviders != null) {
