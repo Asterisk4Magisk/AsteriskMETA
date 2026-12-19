@@ -19,7 +19,6 @@ import engine.mihomo.runtime.MihomoRuntimeState
 import engine.mihomo.runtime.activeNodeId
 import features.home.toMihomoModeOrNull
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 
 /**

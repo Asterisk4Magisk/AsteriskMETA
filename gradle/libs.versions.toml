@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-androidx-activity-compose = "1.13.0"
+androidx-activity-compose = "1.13.1"
 androidx-lifecycle = "2.11.1"
 androidx-navigation3 = "1.2.2"
 androidx-navigationevent = "1.1.0"

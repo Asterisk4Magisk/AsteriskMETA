@@ -174,7 +174,7 @@ internal class ConnectionMonitorOverlay(
             val appearance by remember(appState) {
                 appState.map { Triple(it.languageMode, it.colorMode, it.seedIndex) }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialAppearance)
-            val (languageMode, colorMode, seedIndex) = appearance
+            val [languageMode, colorMode, seedIndex] = appearance
             ProvideAppLanguage(languageMode, locale) {
                 AsteriskOverlayTheme(colorMode, seedIndex, content)
             }
@@ -271,7 +271,7 @@ internal class ConnectionMonitorOverlay(
 
         val observation = monitoring.observeWhileStarted(MonitoringIntent.ConnectionOverlay, owner.lifecycle)
         val runtimePresence = scope.launch(Dispatchers.Main.immediate, start = CoroutineStart.LAZY) {
-            appState.map { it.proxyRunning to it.allowScreenshots }.distinctUntilChanged().collect { (running, _) ->
+            appState.map { it.proxyRunning to it.allowScreenshots }.distinctUntilChanged().collect { [running, _] ->
                 if (!running) {
                     dismiss()
                     return@collect

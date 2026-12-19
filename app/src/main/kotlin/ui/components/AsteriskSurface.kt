@@ -112,6 +112,7 @@ internal fun AsteriskModalBottomSheet(
     show: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     dismissEnabled: Boolean = true,
     foldedDismissGestures: Boolean = false,
     title: String? = null,
@@ -211,7 +212,7 @@ internal fun AsteriskModalBottomSheet(
                             modifier = modifier.widthIn(max = 640.dp).fillMaxWidth()
                                 .offset { IntOffset(0, sheetOffset.roundToInt()) },
                             shape = AsteriskShapeTokens.Sheet,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = containerColor,
                         ) {
                             Column {
                                 Column(
@@ -268,7 +269,7 @@ internal fun AsteriskModalBottomSheet(
             sheetState = sheetState,
             sheetGesturesEnabled = dismissEnabled,
             shape = AsteriskShapeTokens.Sheet,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = containerColor,
             dragHandle = { BottomSheetDefaults.DragHandle() },
             contentWindowInsets = {
                 WindowInsets.safeDrawing

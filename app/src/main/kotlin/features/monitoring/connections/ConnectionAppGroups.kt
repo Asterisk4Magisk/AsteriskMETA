@@ -50,7 +50,7 @@ internal fun groupConnectionsByApp(
         identitiesByKey[identity.key] = identity
         connectionsByKey.getOrPut(identity.key) { mutableListOf() }.add(connection)
     }
-    return connectionsByKey.map { (key, members) ->
+    return connectionsByKey.map { [key, members] ->
         ConnectionAppGroup(identity = identitiesByKey.getValue(key), connections = members)
     }.sortedWith(
         compareByDescending<ConnectionAppGroup> { group -> group.connectionCount }

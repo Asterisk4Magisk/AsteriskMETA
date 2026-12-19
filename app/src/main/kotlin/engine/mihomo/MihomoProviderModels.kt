@@ -62,7 +62,7 @@ internal fun String.parseMihomoProviderDeclarations(
 ): List<MihomoProviderDeclaration> {
     val root = parseMihomoYamlRoot() ?: return emptyList()
     val providers = root[type.topLevelKey].asProviderMap()
-    return providers.mapNotNull { (providerName, providerValue) ->
+    return providers.mapNotNull { [providerName, providerValue] ->
         val name = providerName.asProviderTextOrNull() ?: return@mapNotNull null
         val provider = providerValue as? Map<*, *> ?: return@mapNotNull null
         provider.toMihomoProviderDeclaration(name, type, dataDir, rootRuntime)
@@ -142,7 +142,7 @@ internal fun String.mihomoRemoteProviderFiles(
 internal fun Map<*, *>.normalizedProviderMap(): LinkedHashMap<String, Any?> {
     val normalized = linkedMapOf<String, Any?>()
     normalized.mergeProviderYamlValue(this["<<"])
-    forEach { (key, value) ->
+    forEach { [key, value] ->
         val name = key as? String ?: return@forEach
         if (name == "<<") return@forEach
         normalized[name] = normalizeProviderYamlValue(value)
@@ -200,7 +200,7 @@ internal fun normalizeProviderYamlValue(value: Any?): Any? {
 private fun LinkedHashMap<String, Any?>.mergeProviderYamlValue(value: Any?) {
     when (value) {
         is Map<*, *> -> {
-            value.normalizedProviderMap().forEach { (key, childValue) ->
+            value.normalizedProviderMap().forEach { [key, childValue] ->
                 putIfAbsent(key, childValue)
             }
         }

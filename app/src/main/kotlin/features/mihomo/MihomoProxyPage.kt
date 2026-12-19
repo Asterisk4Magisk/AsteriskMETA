@@ -59,6 +59,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -221,6 +222,7 @@ internal fun MihomoProxyContent(
     onOpenConfigurations: () -> Unit,
     navigationIcon: @Composable () -> Unit = {},
     extraActions: @Composable () -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.background,
 ) {
     val appContext = LocalContext.current.applicationContext
     val initialRuntimeState = remember(runtime) { runtime.state.value.toProxyPageRuntimeState() }
@@ -491,6 +493,7 @@ internal fun MihomoProxyContent(
     }
 
     AsteriskScaffold(
+        containerColor = containerColor,
         topBar = {
             Column {
                 AsteriskSearchTopAppBar(
@@ -598,7 +601,7 @@ internal fun MihomoProxyContent(
                     if (handledLocateRequest == locateRequestTrigger) return@LaunchedEffect
                     handledLocateRequest = locateRequestTrigger
                     var itemIndex = 0
-                    for ((group, nodes) in sections) {
+                    for ([group, nodes] in sections) {
                         if (group.name == selectedGroupName) {
                             val currentName = pendingSelections[group.name] ?: group.now
                             val nodeIndex = nodes.indexOfFirst { it.name == currentName }
@@ -1254,7 +1257,7 @@ private fun MihomoProxyOptionsMenu(
                     listOf(
                         MihomoProxyGroupLayoutTabs to R.string.mihomo_proxies_option_group_layout_tabs,
                         MihomoProxyGroupLayoutExpandable to R.string.mihomo_proxies_option_group_layout_expandable,
-                    ).forEach { (value, label) ->
+                    ).forEach { [value, label] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = groupLayout == value,
@@ -1294,7 +1297,7 @@ private fun MihomoProxyOptionsMenu(
                             R.string.mihomo_proxies_option_layout_multiple,
                             Icons.Rounded.GridView,
                         ),
-                    ).forEach { (value, label, _) ->
+                    ).forEach { [value, label, _] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = layout == value,
@@ -1329,7 +1332,7 @@ private fun MihomoProxyOptionsMenu(
                             R.string.mihomo_proxies_option_sort_delay,
                             Icons.Rounded.Speed,
                         ),
-                    ).forEach { (value, label, _) ->
+                    ).forEach { [value, label, _] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = sort == value,

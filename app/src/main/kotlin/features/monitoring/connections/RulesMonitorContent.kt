@@ -68,7 +68,7 @@ private data class RuleDetailKey(val index: Int, val type: String, val payload: 
 
 private val RuleDetailKeySaver = listSaver<RuleDetailKey?, Any>(
     save = { key -> key?.let { listOf(it.index, it.type, it.payload, it.policy) }.orEmpty() },
-    restore = { (index, type, payload, policy) ->
+    restore = { [index, type, payload, policy] ->
         RuleDetailKey(index as Int, type as String, payload as String, policy as String)
     },
 )

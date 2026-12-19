@@ -223,7 +223,7 @@ internal object MihomoBridge {
         )
         response.errorOrNull()?.let { throw MihomoCoreException(it) }
 
-        return response.mapValues { (_, value) ->
+        return response.mapValues { [_, value] ->
             value.jsonPrimitive.intOrNull
                 ?: throw MihomoCoreException("Invalid group delay response")
         }

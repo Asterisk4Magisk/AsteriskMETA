@@ -432,7 +432,7 @@ internal fun MihomoRuleImportSheet(
                     MaterialTheme.colorScheme.error
                 },
             )
-            parsed.errors.take(MaxVisibleImportErrors).forEach { (line, error) ->
+            parsed.errors.take(MaxVisibleImportErrors).forEach { [line, error] ->
                 Text(
                     text = stringResource(R.string.mihomo_rule_import_error_line, line, ruleInputErrorText(error)),
                     style = MaterialTheme.typography.bodySmall,

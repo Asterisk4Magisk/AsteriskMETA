@@ -58,7 +58,7 @@ internal fun rememberAsteriskReorderableLazyListState(
         lazyListState = lazyListState,
         scrollThresholdPadding = scrollThresholdPadding,
     ) { from, to ->
-        val (fromIndex, toIndex) = translateAsteriskReorderableMove(
+        val [fromIndex, toIndex] = translateAsteriskReorderableMove(
             fromIndex = from.index,
             toIndex = to.index,
             itemCount = itemCount,

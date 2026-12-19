@@ -187,7 +187,7 @@ internal fun ConnectionOverlayContent(
             }
         }
     }
-    val (running, chartStyle) = if (panelVisible) {
+    val [running, chartStyle] = if (panelVisible) {
         remember(appState) {
             appState.map { it.proxyRunning to it.networkActivityStyle }.distinctUntilChanged()
         }.collectAsStateWithLifecycle(initialValue = true to NetworkActivityStyleDotted).value
@@ -707,7 +707,7 @@ private fun OverlayConnectionRanking(
             Triple(summary.status, rankOverlayConnections(connections), pinned)
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(Triple(ConnectionMonitorStatus.Loading, emptyList(), null))
-    val (status, rows, resolvedPinned) = ranking
+    val [status, rows, resolvedPinned] = ranking
     val pinned = resolvedPinned?.takeIf { it.row.id == selectedId }
     val pinnedKey = pinned?.row?.id
     val remaining = remember(rows, pinnedKey) { rows.withRoomForPinned(pinnedKey, OverlayConnectionRank::id) }
@@ -914,8 +914,8 @@ private fun OverlayDnsRanking(
             Triple(summary.status, summary.unsupported, rankOverlayDns(summary.records, selectedDomain))
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(Triple(ConnectionMonitorStatus.Loading, false, emptyList<OverlayDnsRank>() to null))
-    val (status, unsupported, ranked) = ranking
-    val (rows, pinned) = ranked
+    val [status, unsupported, ranked] = ranking
+    val [rows, pinned] = ranked
     OverlayExpandableRankList(
         status = status,
         emptyLabel = R.string.monitor_dns_empty,
@@ -965,8 +965,8 @@ private fun OverlayRuleRanking(
             Triple(summary.status, emptyLabel, rankOverlayRules(rules) to pinned)
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(Triple(ConnectionMonitorStatus.Loading, R.string.monitor_rules_empty, emptyList<RuntimeRouteRule>() to null))
-    val (status, emptyLabel, ranked) = ranking
-    val (rows, pinned) = ranked
+    val [status, emptyLabel, ranked] = ranking
+    val [rows, pinned] = ranked
     OverlayExpandableRankList(
         status = status,
         emptyLabel = emptyLabel,

@@ -226,7 +226,7 @@ internal class ParsedMihomoYaml(
     fun toMihomoProfileObject(): Map<String, Any?>? {
         val mapping = root as? Map<*, *> ?: return null
         val profile = linkedMapOf<String, Any?>()
-        mapping.forEach { (key, value) ->
+        mapping.forEach { [key, value] ->
             val name = key as? String ?: return@forEach
             // Normalizing first rejects self-referencing anchors before the restore recurses.
             profile[escaped.restore(name)] = escaped.restoreParsedValue(normalizeYamlValue(value))
@@ -277,7 +277,7 @@ internal fun Map<String, Any?>.toAsteriskRuntimeProfileObject(
     } else {
         AsteriskManagedTopLevelKeys
     }
-    forEach { (name, value) ->
+    forEach { [name, value] ->
         if (name !in managedKeys) {
             updated[name] = normalizeYamlValue(value)
         }
@@ -421,7 +421,7 @@ private fun MutableMap<String, Any?>.putMihomoExternalUiOverrides(appState: AppS
         "external-ui" to appState.mihomoExternalUi,
         "external-ui-url" to appState.mihomoExternalUiUrl,
         "external-ui-name" to appState.mihomoExternalUiName,
-    ).forEach { (key, value) ->
+    ).forEach { [key, value] ->
         val trimmed = value.trim()
         if (trimmed.isEmpty()) remove(key) else put(key, trimmed)
     }
@@ -479,7 +479,7 @@ private fun normalizedMihomoDnsWithEnable(
     enable: Boolean,
 ): Map<String, Any?> {
     return linkedMapOf<String, Any?>().apply {
-        (value as? Map<*, *>)?.forEach { (key, childValue) ->
+        (value as? Map<*, *>)?.forEach { [key, childValue] ->
             val name = key as? String ?: return@forEach
             put(name, normalizeYamlValue(childValue))
         }
@@ -542,7 +542,7 @@ private fun MutableMap<String, Any?>.putDnsHijackOverrides(
 
 private fun MutableMap<String, Any?>.putNtpWriteToSystemOverride() {
     val ntp = linkedMapOf<String, Any?>()
-    (this["ntp"] as? Map<*, *>)?.forEach { (key, value) ->
+    (this["ntp"] as? Map<*, *>)?.forEach { [key, value] ->
         val name = key as? String ?: return@forEach
         ntp[name] = normalizeYamlValue(value)
     }
@@ -653,7 +653,7 @@ private fun mergedMihomoHosts(
     appStateHosts: List<String>,
 ): Map<String, Any?> {
     val hosts = linkedMapOf<String, Any?>()
-    (existingHosts as? Map<*, *>)?.forEach { (key, value) ->
+    (existingHosts as? Map<*, *>)?.forEach { [key, value] ->
         val name = key as? String ?: return@forEach
         hosts[name] = normalizeYamlValue(value)
     }
@@ -677,7 +677,7 @@ private fun mergedMihomoHosts(
 
 private fun normalizedProfileStoreSelected(value: Any?): Map<String, Any?> {
     val profile = linkedMapOf<String, Any?>()
-    (value as? Map<*, *>)?.forEach { (key, childValue) ->
+    (value as? Map<*, *>)?.forEach { [key, childValue] ->
         val name = key as? String ?: return@forEach
         profile[name] = normalizeYamlValue(childValue)
     }

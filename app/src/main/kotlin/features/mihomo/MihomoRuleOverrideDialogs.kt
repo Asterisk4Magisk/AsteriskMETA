@@ -80,7 +80,7 @@ internal fun MihomoSourceRulePickerDialog(
     val distinctRules = remember(rules) { rules.groupingBy(String::trim).eachCount().entries.toList() }
     val visibleRules = remember(distinctRules, query) {
         val needle = query.trim()
-        if (needle.isEmpty()) distinctRules else distinctRules.filter { (rule, _) -> rule.contains(needle, ignoreCase = true) }
+        if (needle.isEmpty()) distinctRules else distinctRules.filter { [rule, _] -> rule.contains(needle, ignoreCase = true) }
     }
     val editsBySource = remember(edits) { edits.associateBy { edit -> edit.sourceRule.trim() } }
 
@@ -122,7 +122,7 @@ internal fun MihomoSourceRulePickerDialog(
                         )
                     }
                 }
-                items(visibleRules, key = { entry -> entry.key }) { (rule, count) ->
+                items(visibleRules, key = { entry -> entry.key }) { [rule, count] ->
                     val edit = editsBySource[rule]
                     Row(
                         modifier = Modifier
@@ -322,7 +322,7 @@ private fun PreviewNotes(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        notes.forEach { (text, warning) ->
+        notes.forEach { [text, warning] ->
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodySmall,

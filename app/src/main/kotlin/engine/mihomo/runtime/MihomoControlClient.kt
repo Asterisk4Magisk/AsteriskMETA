@@ -113,7 +113,7 @@ internal class MihomoControlClient(
         request: ProxyIpProbeRequest,
         token: String,
     ): ProxyIpProbeResponse {
-        val (status, body) = proxyIpExchange(config, RuntimeJson.encodeToString(request), token)
+        val [status, body] = proxyIpExchange(config, RuntimeJson.encodeToString(request), token)
         if (status != HttpURLConnection.HTTP_OK) {
             val code = runCatching {
                 RuntimeJson.parseToJsonElement(body).jsonObjectOrNull()?.stringValue("code")
@@ -300,7 +300,7 @@ internal class MihomoControlClient(
         }
         val providers = requestJsonObject(config, "/providers/proxies").objectValue("providers")
             ?: error("Invalid Mihomo API proxy provider response")
-        return providers.mapNotNull { (name, value) ->
+        return providers.mapNotNull { [name, value] ->
             value.jsonObjectOrNull()?.toProxyProviderRuntimeDetail(name)
         }
     }
@@ -364,7 +364,7 @@ internal class MihomoControlClient(
             } else {
                 val providers = requestJsonObject(config, "/providers/proxies").objectValue("providers")
                     ?: throw IOException("Invalid Mihomo API response for /providers/proxies")
-                providers.mapNotNull { (name, value) ->
+                providers.mapNotNull { [name, value] ->
                     val provider = value.jsonObjectOrNull() ?: return@mapNotNull null
                     val vehicleType = provider.stringValue("vehicleType") ?: provider.stringValue("VehicleType")
                     name.takeIf { vehicleType.equals("HTTP", ignoreCase = true) }

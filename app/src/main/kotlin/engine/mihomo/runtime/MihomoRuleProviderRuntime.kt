@@ -15,7 +15,7 @@ import java.util.TimeZone
 
 internal fun JsonObject.toMihomoRuleProviderRuntimeSummaries(): Map<String, MihomoRuleProviderRuntimeSummary> {
     val providers = this["providers"] as? JsonObject ?: return emptyMap()
-    return providers.mapNotNull { (name, value) ->
+    return providers.mapNotNull { [name, value] ->
         val provider = runCatching { value.jsonObject }.getOrNull() ?: return@mapNotNull null
         val summary = provider.toMihomoRuleProviderRuntimeSummary(name)
         summary.name to summary

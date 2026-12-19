@@ -465,7 +465,7 @@ fun MihomoDashboardPage(
                             onClick = { navigator.push(AppRoute.NetworkMonitor) },
                             modifier = Modifier.weight(1f),
                         ) {
-                            val (ipv4, ipv6) = homeNetworkValues(monitoringOverviewState)
+                            val [ipv4, ipv6] = homeNetworkValues(monitoringOverviewState)
                             TileStackedMetric(label = stringResource(R.string.common_ipv4), value = ipv4)
                             Spacer(Modifier.height(2.dp))
                             TileStackedMetric(label = stringResource(R.string.common_ipv6), value = ipv6)

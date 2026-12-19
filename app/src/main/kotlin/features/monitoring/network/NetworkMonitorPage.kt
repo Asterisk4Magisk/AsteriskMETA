@@ -321,7 +321,7 @@ private fun PublicAddressFamilyCard(
     if (!refreshing) SideEffect { settledResults = results }
     val retrying = refreshing && settledResults.hasRetryableError
     val displayed = if (retrying) settledResults else results
-    val (generalResult, cloudflareResult, entryResults) = displayed
+    val [generalResult, cloudflareResult, entryResults] = displayed
     val waitingForEntry = entryRefreshing && !retrying
     Card(
         // Nested inside MonitoringSectionCard, so it stays one step below it.

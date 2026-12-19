@@ -502,7 +502,7 @@ class AsteriskVpnService : VpnService() {
             add("mihomo" to { AndroidMihomoRuntime.stop(resetCore = true) })
         }
         val completion = CountDownLatch(tasks.size)
-        val threads = tasks.map { (name, action) ->
+        val threads = tasks.map { [name, action] ->
             Thread({
                 runCatching {
                     action()

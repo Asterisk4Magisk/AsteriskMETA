@@ -296,7 +296,7 @@ private fun yamlValueToJson(value: Any?): JsonElement {
     return when (value) {
         null -> JsonNull
         is Map<*, *> -> JsonObject(
-            value.mapNotNull { (key, childValue) ->
+            value.mapNotNull { [key, childValue] ->
                 val name = key as? String ?: return@mapNotNull null
                 name to yamlValueToJson(childValue)
             }.toMap(LinkedHashMap()),
@@ -312,7 +312,7 @@ private fun jsonToYamlValue(value: JsonElement): Any? {
     return when (value) {
         JsonNull -> null
         is JsonObject -> linkedMapOf<String, Any?>().apply {
-            value.forEach { (key, childValue) ->
+            value.forEach { [key, childValue] ->
                 put(key, jsonToYamlValue(childValue))
             }
         }
