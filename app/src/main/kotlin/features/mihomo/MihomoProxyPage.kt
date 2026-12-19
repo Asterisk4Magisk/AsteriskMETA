@@ -50,6 +50,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,9 +74,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -130,11 +134,19 @@ import engine.mihomo.runtime.canStartSharedProxyDelayTest
 import engine.mihomo.runtime.canShareProxyDelay
 import engine.mihomo.runtime.delayTestingNodeIds
 import engine.mihomo.runtime.individualDelayTests
+import features.monitoring.network.AddressFamily
+import features.monitoring.network.entryConnectionFamilies
+import features.monitoring.network.entryConnectionFamilyText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import ui.layout.pageContentPaddingWithCutout
@@ -461,6 +473,45 @@ fun MihomoProxyPage(
         }
     }
 
+    // Every leaf node reports the address families its entry connection can use: the network
+    // egress intersected with what its entry hosts resolve to. Group entries never do.
+    val entryFamilyNodeIds = remember(proxies) {
+        proxies.groups
+            .flatMap(MihomoProxyGroup::all)
+            .distinct()
+            .filterNot { id -> isMihomoProxyGroupNode(proxies, id) }
+    }
+    val exitNodeFamilies = remember { mutableStateMapOf<MihomoProxyNodeId, Set<AddressFamily>>() }
+    val networkChangeEpoch by services.monitoring.networkChangeEpoch.collectAsState()
+    LaunchedEffect(
+        entryFamilyNodeIds,
+        appState.selectedMihomoProfileId,
+        selectedProfile?.contentSha256,
+        appState.runMode,
+        appState.proxyRunning,
+        networkChangeEpoch,
+    ) {
+        exitNodeFamilies.keys.filter { id -> id !in entryFamilyNodeIds }
+            .forEach { id -> exitNodeFamilies.remove(id) }
+        if (!appState.proxyRunning) return@LaunchedEffect
+        val egressFamilies = services.monitoring.probeNetworkEgressFamilies()
+        val detectionSlots = Semaphore(EntryFamilyDetectionConcurrency)
+        entryFamilyNodeIds.map { id ->
+            async {
+                detectionSlots.withPermit {
+                    val families = runCatching {
+                        val hosts = services.mihomoRuntime.proxyEntryHosts(appState, id)
+                        if (hosts.isEmpty()) emptySet() else services.monitoring.resolveEntryFamilies(hosts)
+                    }.getOrElse { error ->
+                        if (error is CancellationException) throw error
+                        emptySet()
+                    }
+                    exitNodeFamilies[id] = entryConnectionFamilies(egressFamilies, families)
+                }
+            }
+        }.awaitAll()
+    }
+
     AsteriskScaffold(
         topBar = {
             Column {
@@ -683,6 +734,7 @@ fun MihomoProxyPage(
                                         compact = columns > 1,
                                         testing = testingTarget == MihomoDelayTarget.Node(node.id) ||
                                             node.id in allTestingPending,
+                                        entryFamilies = exitNodeFamilies[node.id],
                                         onSelect = { selectProxy(group, node) },
                                         onDelayTest = { testProxy(node) },
                                         modifier = Modifier.fillMaxWidth(),
@@ -809,6 +861,7 @@ fun MihomoProxyPage(
                                         compact = columns > 1,
                                         testing = testingTarget == MihomoDelayTarget.Node(node.id) ||
                                             node.id in allTestingPending,
+                                        entryFamilies = exitNodeFamilies[node.id],
                                         onSelect = { selectProxy(group, node) },
                                         onDelayTest = { testProxy(node) },
                                     )
@@ -1340,6 +1393,7 @@ private fun MihomoProxyNodeCard(
     onSelect: () -> Unit,
     onDelayTest: () -> Unit,
     modifier: Modifier = Modifier,
+    entryFamilies: Set<AddressFamily>? = null,
 ) {
     val content: @Composable () -> Unit = {
         Column(
@@ -1354,19 +1408,52 @@ private fun MihomoProxyNodeCard(
             } else {
                 MaterialTheme.typography.titleMedium
             }
+            val displayName = node.title.ifBlank { node.name }
+            val ipv4Label = stringResource(R.string.common_ipv4)
+            val ipv6Label = stringResource(R.string.common_ipv6)
+            val entryFamilyText = remember(entryFamilies, ipv4Label, ipv6Label) {
+                entryConnectionFamilyText(entryFamilies, ipv4Label, ipv6Label)
+            }
+            // The family label takes the title's second line when the name fits one line, and
+            // tucks right after the name's tail when the name itself already wraps onto the
+            // second. The first layout pass renders the label on its own line; an ellipsized
+            // last line means the name wrapped, so the next pass moves the label inline.
+            var entryFamilyOnOwnLine by remember(node.id, displayName) {
+                mutableStateOf<Boolean?>(null)
+            }
+            val entryFamilySpan = SpanStyle(
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = if (compact) 10.sp else MaterialTheme.typography.labelSmall.fontSize,
+                fontWeight = FontWeight.Medium,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = node.title.ifBlank { node.name },
+                    text = buildAnnotatedString {
+                        append(displayName)
+                        if (entryFamilyText != null) {
+                            withStyle(entryFamilySpan) {
+                                // The inline gap uses non-breaking spaces so the label stays
+                                // glued to the name's tail instead of wrapping on its own.
+                                append(if (entryFamilyOnOwnLine == false) "  " else "\n")
+                                append(entryFamilyText)
+                            }
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     style = titleStyle,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { result ->
+                        if (entryFamilyText != null && entryFamilyOnOwnLine == null) {
+                            entryFamilyOnOwnLine = !result.isLineEllipsized(result.lineCount - 1)
+                        }
+                    },
                 )
                 if (selected) {
                     val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.toDp() }
@@ -1587,6 +1674,9 @@ private fun MihomoProxyLoadingCard() {
 }
 
 private const val MihomoDelaySortRefreshMillis = 3_000L
+
+// Cap concurrent per-node entry detection so large profiles do not stampede DNS resolution.
+private const val EntryFamilyDetectionConcurrency = 6
 private val MihomoProxyNodeCardHeight = 112.dp
 
 // Compact (multi-column) cards fit a two-line title, a 2dp gap and the 28dp protocol/delay line.

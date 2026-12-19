@@ -9,6 +9,10 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * One callback per process tracks available networks, including non-default
@@ -17,13 +21,20 @@ import android.os.Build
 internal class AndroidNetworks private constructor(context: Context) {
     private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
     private val networks = linkedSetOf<Network>()
+    private val mutableChangeEpoch = MutableStateFlow(0L)
+
+    /** Bumped whenever a network appears or disappears, so observers can re-detect on changes. */
+    val changeEpoch: StateFlow<Long> = mutableChangeEpoch.asStateFlow()
+
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             synchronized(networks) { networks += network }
+            mutableChangeEpoch.update { epoch -> epoch + 1 }
         }
 
         override fun onLost(network: Network) {
             synchronized(networks) { networks -= network }
+            mutableChangeEpoch.update { epoch -> epoch + 1 }
         }
     }
 

@@ -135,6 +135,24 @@ internal fun isMihomoProxyGroupSelectable(group: MihomoProxyGroup): Boolean {
     }
 }
 
+/**
+ * A group entry rendered as a node card inside another group. Selector, URLTest and
+ * Balance entries never carry the exit address family, because they are not an exit node.
+ */
+internal fun isMihomoProxyGroupNode(proxies: MihomoProxiesState, id: MihomoProxyNodeId): Boolean {
+    if (proxies.allGroups.any { group -> group.name == id.name }) return true
+    return proxies.node(id).type.normalizedMihomoGroupType() in MihomoProxyGroupNodeTypes
+}
+
+private val MihomoProxyGroupNodeTypes = setOf(
+    "select",
+    "selector",
+    "urltest",
+    "fallback",
+    "loadbalance",
+    "relay",
+)
+
 private fun List<MihomoProxyNodeId>.sortMihomoProxyNodeNames(
     proxies: MihomoProxiesState,
     sort: Int,
