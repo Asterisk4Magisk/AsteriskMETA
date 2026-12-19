@@ -601,7 +601,7 @@ internal fun MihomoProxyContent(
                     if (handledLocateRequest == locateRequestTrigger) return@LaunchedEffect
                     handledLocateRequest = locateRequestTrigger
                     var itemIndex = 0
-                    for ((group, nodes) in sections) {
+                    for ([group, nodes] in sections) {
                         if (group.name == selectedGroupName) {
                             val currentName = pendingSelections[group.name] ?: group.now
                             val nodeIndex = nodes.indexOfFirst { it.name == currentName }
@@ -1259,7 +1259,7 @@ private fun MihomoProxyOptionsMenu(
                     listOf(
                         MihomoProxyGroupLayoutTabs to R.string.mihomo_proxies_option_group_layout_tabs,
                         MihomoProxyGroupLayoutExpandable to R.string.mihomo_proxies_option_group_layout_expandable,
-                    ).forEach { (value, label) ->
+                    ).forEach { [value, label] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = groupLayout == value,
@@ -1299,7 +1299,7 @@ private fun MihomoProxyOptionsMenu(
                             R.string.mihomo_proxies_option_layout_multiple,
                             Icons.Rounded.GridView,
                         ),
-                    ).forEach { (value, label, _) ->
+                    ).forEach { [value, label, _] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = layout == value,
@@ -1334,7 +1334,7 @@ private fun MihomoProxyOptionsMenu(
                             R.string.mihomo_proxies_option_sort_delay,
                             Icons.Rounded.Speed,
                         ),
-                    ).forEach { (value, label, _) ->
+                    ).forEach { [value, label, _] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = sort == value,

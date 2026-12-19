@@ -10,7 +10,6 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.decodeStructure
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 private val requestHeaderName = Regex("[!#$%&'*+.^_~|`0-9A-Za-z-]+")
@@ -70,7 +69,7 @@ internal fun Map<String, String>.withoutImplicitSubscriptionHeaders(
 
 private fun Map<String, String>.validatedSubscriptionRequestHeaders(): Map<String, String> {
     val headers = linkedMapOf<String, String>()
-    for ((name, value) in this) {
+    for ([name, value] in this) {
         val key = name.lowercase()
         require(requestHeaderName.matches(name) && key !in managedRequestHeaderNames && key !in headers) {
             "Invalid or duplicate subscription request header name"

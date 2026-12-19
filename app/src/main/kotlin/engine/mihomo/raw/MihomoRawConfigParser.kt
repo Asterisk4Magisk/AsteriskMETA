@@ -84,7 +84,7 @@ private fun parseApi(root: Map<*, *>): RawConfigField<MihomoRawApiConfig> {
     if (candidates.size > 1) {
         return RawConfigField(path = "external-controller", problem = "Conflicting controller endpoints")
     }
-    val (raw, path, defaultScheme) = candidates.single()
+    val [raw, path, defaultScheme] = candidates.single()
     val parsed = parseController(raw, defaultScheme)
         ?: return RawConfigField(path = path, problem = "Unsupported or invalid TCP controller endpoint")
     return RawConfigField(
@@ -162,7 +162,7 @@ private fun parseTunInbound(root: Map<*, *>): RawConfigField<MihomoRawTunInbound
     if (candidates.size > 1) {
         return RawConfigField(path = "tun / listeners[type=tun]", problem = "Conflicting TUN inbounds")
     }
-    val (path, value) = candidates.single()
+    val [path, value] = candidates.single()
     val device = value["device"]?.toString().orEmpty().trim()
     val stack = value["stack"]?.toString().orEmpty().trim().lowercase()
     val congestionController = value["congestion-controller"]?.toString().orEmpty().trim().lowercase()
@@ -262,7 +262,7 @@ private fun portSpecContains53(payload: String): Boolean =
         when (bounds.size) {
             1 -> bounds[0] == 53
             2 -> {
-                val (start, end) = bounds
+                val [start, end] = bounds
                 start != null && end != null && 53 in start..end
             }
             else -> false

@@ -22,4 +22,4 @@ internal fun mihomoSystemDnsSnapshot(networks: List<MihomoDnsNetwork>): String {
 }
 
 internal fun mihomoInstalledAppsSnapshot(apps: List<Pair<Int, String>>): String =
-    apps.joinToString(",") { (uid, name) -> "$uid:$name" }
+    apps.joinToString(",") { [uid, name] -> "$uid:$name" }

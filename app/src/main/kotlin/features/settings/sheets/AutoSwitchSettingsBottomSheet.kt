@@ -189,7 +189,7 @@ internal fun AutoSwitchSettingsBottomSheet(
                             }
                         }
                         AutoSwitchSectionTitle(stringResource(R.string.auto_switch_regions))
-                        AutoSwitchRegionLabels.forEach { (code, label) ->
+                        AutoSwitchRegionLabels.forEach { [code, label] ->
                             SwitchPreference(
                                 title = stringResource(label),
                                 icon = Icons.Rounded.Public,

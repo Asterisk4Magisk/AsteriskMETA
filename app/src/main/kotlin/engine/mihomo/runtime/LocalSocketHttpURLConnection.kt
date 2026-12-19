@@ -47,7 +47,7 @@ internal class LocalSocketHttpURLConnection(url: URL, private val socketPath: St
     override fun connect() {
         if (disconnected) throw IOException("Controller socket is closed")
         if (connected) return
-        requestHeaders = super.getRequestProperties().mapValues { (_, values) -> values.toList() }
+        requestHeaders = super.getRequestProperties().mapValues { [_, values] -> values.toList() }
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(connectTimeout.toLong())
         while (true) {
             val candidate = LocalSocket()
@@ -175,7 +175,7 @@ internal class LocalSocketHttpURLConnection(url: URL, private val socketPath: St
         val headers = buildString {
             append("$method ${url.file.ifEmpty { "/" }} HTTP/1.1\r\n")
             append("Host: localhost\r\nConnection: close\r\n")
-            requestHeaders.forEach { (name, values) ->
+            requestHeaders.forEach { [name, values] ->
                 if (name.lowercase() !in setOf("host", "connection", "content-length", "transfer-encoding")) {
                     values.forEach { value -> append("$name: $value\r\n") }
                 }

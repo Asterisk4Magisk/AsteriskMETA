@@ -211,7 +211,7 @@ private fun DrawScope.drawLazySectionCards(
     val openBottom = size.height + radius
     val bounds = LinkedHashMap<Any, FloatArray>()
     layoutInfo.visibleItemsInfo.forEach { item ->
-        val (card, part) = partOf(item.key) ?: return@forEach
+        val [card, part] = partOf(item.key) ?: return@forEach
         val edges = bounds.getOrPut(card) { floatArrayOf(openTop, openBottom) }
         val top = origin + item.offset
         when (part) {
@@ -220,7 +220,7 @@ private fun DrawScope.drawLazySectionCards(
             SectionCardPart.Item -> Unit
         }
     }
-    bounds.values.forEach { (top, bottom) ->
+    bounds.values.forEach { [top, bottom] ->
         if (bottom > top) {
             drawRoundRect(
                 color = color,

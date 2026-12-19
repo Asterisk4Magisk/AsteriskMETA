@@ -24,7 +24,7 @@ private fun normalizeYamlValue(
             ancestors[value] = true
             try {
                 linkedMapOf<String, Any?>().apply {
-                    value.forEach { (key, childValue) ->
+                    value.forEach { [key, childValue] ->
                         val name = key as? String ?: return@forEach
                         put(name, normalizeYamlValue(childValue, ancestors))
                     }

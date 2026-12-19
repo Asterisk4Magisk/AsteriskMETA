@@ -19,7 +19,6 @@ import app.R
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.components.StringListEditor
-import ui.icons.AsteriskIcons as Icons
 import ui.text.formatTemplate
 import utils.toTrimmedNonEmptyDistinctList
 

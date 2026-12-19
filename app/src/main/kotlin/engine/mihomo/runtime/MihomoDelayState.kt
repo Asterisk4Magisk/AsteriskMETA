@@ -6,7 +6,7 @@ package engine.mihomo.runtime
 internal fun MihomoProxiesState.withDelayResult(
     result: MihomoDelayResult,
 ): MihomoProxiesState {
-    val measurements = result.measurements.filter { (id, measurement) ->
+    val measurements = result.measurements.filter { [id, measurement] ->
         val node = nodeById[id] ?: return@filter true
         val sequence = node.delayMeasurementSequence
         if (sequence != null) {

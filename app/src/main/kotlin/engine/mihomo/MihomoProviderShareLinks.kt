@@ -15,7 +15,7 @@ internal fun String.mihomoProviderShareLinkServer(nodeName: String): String? {
     val links = if ("://" in this) this else trim().decodeProviderBase64() ?: return null
     val occurrences = mutableMapOf<String, Int>()
     for (line in links.lineSequence()) {
-        for ((name, server) in line.trimEnd(' ', '\r').providerShareLinkAddresses()) {
+        for ([name, server] in line.trimEnd(' ', '\r').providerShareLinkAddresses()) {
             // Match Mihomo's name allocation before provider filters and fixed prefixes or suffixes.
             val index = occurrences[name] ?: 0
             occurrences[name] = index + 1

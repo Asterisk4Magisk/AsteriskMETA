@@ -15,7 +15,7 @@ internal fun MutableMap<String, Any?>.putCmfaRootProviderPaths() {
     MihomoProviderType.entries.forEach { type ->
         val providers = this[type.topLevelKey] as? Map<*, *> ?: return@forEach
         val updatedProviders = linkedMapOf<String, Any?>()
-        providers.forEach { (providerName, providerValue) ->
+        providers.forEach { [providerName, providerValue] ->
             val name = providerName as? String ?: return@forEach
             val provider = providerValue as? Map<*, *>
             if (provider == null) {

@@ -201,7 +201,7 @@ internal class ResourceFileUpdateCoordinator(
                     entry to job
                 }
             } ?: return@supervisorScope
-            val (entry, job) = execution
+            val [entry, job] = execution
             val result = try {
                 job.await()
                 ResourceFileUpdateResult.Success(entry)

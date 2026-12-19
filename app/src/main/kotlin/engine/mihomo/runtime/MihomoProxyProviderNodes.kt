@@ -10,7 +10,7 @@ internal fun MihomoProxiesState.withProviderNodes(
     groupSources: Map<String, MihomoProxyGroupSources>,
 ): MihomoProxiesState {
     val compatibleProviders = providers.filter { it.isCompatible }.associateBy { it.name }
-    val sourcesByGroup = groupSources.mapValues { (groupName, sources) ->
+    val sourcesByGroup = groupSources.mapValues { [groupName, sources] ->
         // Keep incomplete include-all-proxies information when the backend omits the synthetic provider.
         val compatible = compatibleProviders[groupName]
         if (sources.includeAllProxies && compatible != null) {

@@ -19,7 +19,7 @@ internal fun parseMihomoOfficialProxySnapshot(json: String): MihomoProxiesState 
         ?: error("Invalid Mihomo API proxy response: proxies is missing")
     val nodes = linkedMapOf<MihomoProxyNodeId, MihomoProxyNode>()
     val groups = mutableListOf<MihomoProxyGroup>()
-    values.forEach { (fallbackName, element) ->
+    values.forEach { [fallbackName, element] ->
         val item = element as? JsonObject ?: return@forEach
         val name = item.string("name").ifBlank { fallbackName }
         val id = MihomoProxyNodeId(name)
@@ -130,7 +130,7 @@ internal fun mihomoBridgeGroupDelayResult(
 ): MihomoDelayResult {
     val expectedIdsByName = expectedIds.groupBy(MihomoProxyNodeId::name)
     val measurements = linkedMapOf<MihomoProxyNodeId, MihomoDelayMeasurement>()
-    delays.forEach { (name, delay) ->
+    delays.forEach { [name, delay] ->
         val ids = if (expectedIds.isEmpty()) {
             listOf(MihomoProxyNodeId(name))
         } else {
@@ -162,7 +162,7 @@ internal fun parseMihomoOfficialGroupDelay(
         ?: error("Invalid Mihomo API group delay response")
     val expectedIdsByName = expectedIds.groupBy(MihomoProxyNodeId::name)
     val measurements = linkedMapOf<MihomoProxyNodeId, MihomoDelayMeasurement>()
-    root.forEach { (name, element) ->
+    root.forEach { [name, element] ->
         val delay = (element as? JsonPrimitive)?.intValue()
         val ids = if (expectedIds.isEmpty()) {
             listOf(MihomoProxyNodeId(name))

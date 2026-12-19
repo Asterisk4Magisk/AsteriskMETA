@@ -32,7 +32,7 @@ internal fun mihomoRootTunPolicy(
 }
 
 internal fun usableMihomoTunBypassRuleSets(ruleProviders: Any?): Set<String> =
-    (ruleProviders as? Map<*, *>).orEmpty().mapNotNull { (key, value) ->
+    (ruleProviders as? Map<*, *>).orEmpty().mapNotNull { [key, value] ->
         val name = key as? String ?: return@mapNotNull null
         val provider = (value as? Map<*, *>)?.normalizedProviderMap() ?: return@mapNotNull null
         if (!provider["behavior"].asProviderTextOrNull().equals("ipcidr", ignoreCase = true)) return@mapNotNull null

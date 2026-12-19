@@ -51,7 +51,7 @@ internal data class EscapedYamlContent(
         if (replacements.isEmpty()) return value
         return when (value) {
             is Map<*, *> -> linkedMapOf<Any?, Any?>().apply {
-                value.forEach { (key, childValue) ->
+                value.forEach { [key, childValue] ->
                     put(restoreParsedValue(key), restoreParsedValue(childValue))
                 }
             }

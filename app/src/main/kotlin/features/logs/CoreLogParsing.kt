@@ -53,7 +53,7 @@ internal fun parseCoreLogLine(
     }
 
     MihomoLogLineRegex.matchEntire(trimmedLine)?.let { match ->
-        val (time, level, message) = match.destructured
+        val [time, level, message] = match.destructured
         return ParsedCoreLogLine(
             timestampMillis = parseCoreLogTimestamp(time, timeZone),
             level = level,
@@ -62,7 +62,7 @@ internal fun parseCoreLogLine(
     }
 
     MihomoLogLineWithoutLevelRegex.matchEntire(trimmedLine)?.let { match ->
-        val (time, message) = match.destructured
+        val [time, message] = match.destructured
         return ParsedCoreLogLine(
             timestampMillis = parseCoreLogTimestamp(time, timeZone),
             level = defaultLevel,

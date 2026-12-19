@@ -143,13 +143,13 @@ internal suspend fun publishBatchedMihomoDelayResults(
     val pending = Channel<MihomoDelayResult>(Channel.UNLIMITED)
     val finished = CompletableDeferred<Unit>()
     val publisher = launch {
-        for ((measurements) in pending) {
+        for ([measurements] in pending) {
             // Timing out a reception can discard an element that was already taken from the channel.
             withTimeoutOrNull(DelayPublishIntervalMillis.milliseconds) { finished.await() }
             val batch = LinkedHashMap(measurements)
             while (true) {
                 val next = pending.tryReceive().getOrNull() ?: break
-                next.measurements.forEach { (id, measurement) ->
+                next.measurements.forEach { [id, measurement] ->
                     val previous = batch[id]
                     if (previous == null || measurement.sequence > previous.sequence) {
                         batch[id] = measurement

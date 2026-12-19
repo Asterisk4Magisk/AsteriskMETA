@@ -204,7 +204,7 @@ private fun SettingsContent(
         RunModeTun to stringResource(R.string.settings_run_mode_tun),
         RunModeTun2Socks to stringResource(R.string.settings_run_mode_tun2socks),
         RunModeBpf2Socks to stringResource(R.string.settings_run_mode_bpf2socks),
-    ).filter { (mode, _) -> coreCapabilities.supportsRunMode(mode) }
+    ).filter { [mode, _] -> coreCapabilities.supportsRunMode(mode) }
     val runModeOptions = runModeItems.map { item -> item.second }
     val selectedRunModeIndex = runModeItems
         .indexOfFirst { item -> item.first == appState.runMode }

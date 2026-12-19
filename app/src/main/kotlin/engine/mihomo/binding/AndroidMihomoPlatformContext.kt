@@ -120,7 +120,7 @@ internal class AndroidMihomoPlatformContext private constructor(
 
     private fun publishDns() {
         val activeNetwork = connectivity.activeNetwork
-        val snapshot = mihomoSystemDnsSnapshot(networks.map { (network, state) ->
+        val snapshot = mihomoSystemDnsSnapshot(networks.map { [network, state] ->
             state.copy(active = network == activeNetwork)
         })
         if (snapshot == lastDns) return
