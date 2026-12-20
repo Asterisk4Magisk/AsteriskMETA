@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ui.theme.AsteriskMotion
 import ui.theme.AsteriskShapeTokens
@@ -53,6 +54,7 @@ internal fun AsteriskInfoChip(
     emphasized: Boolean = false,
     tone: AsteriskChipTone = if (emphasized) AsteriskChipTone.Primary else AsteriskChipTone.Neutral,
     textStyle: TextStyle = MaterialTheme.typography.labelSmall,
+    horizontalPadding: Dp = 8.dp,
 ) {
     val containerColor = when (tone) {
         AsteriskChipTone.Neutral -> MaterialTheme.colorScheme.surfaceContainerHighest
@@ -77,7 +79,7 @@ internal fun AsteriskInfoChip(
         contentColor = contentColor,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(

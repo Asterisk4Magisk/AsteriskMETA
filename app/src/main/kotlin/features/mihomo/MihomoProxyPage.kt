@@ -352,6 +352,7 @@ internal fun MihomoProxyContent(
     }
     val proxyLayout = resolveMihomoProxyLayout(appState.mihomoProxyLayout, isWideScreen)
     val columns = resolveMihomoProxyColumns(proxyLayout)
+    val nodeLayout = remember(columns) { ProxyNodeLayout(columns) }
     var pendingSelections by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val selectionRequests = remember { mutableMapOf<String, Any>() }
     var locateRequestTrigger by remember { mutableIntStateOf(0) }
@@ -618,8 +619,8 @@ internal fun MihomoProxyContent(
                     state = gridState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = listPadding,
-                    verticalArrangement = Arrangement.spacedBy(MihomoProxyNodeGridSpacing),
-                    horizontalArrangement = Arrangement.spacedBy(MihomoProxyNodeGridSpacing),
+                    verticalArrangement = Arrangement.spacedBy(nodeLayout.rowSpacing),
+                    horizontalArrangement = Arrangement.spacedBy(nodeLayout.columnSpacing),
                 ) {
                     if (sections.isEmpty()) {
                         item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
@@ -714,7 +715,7 @@ internal fun MihomoProxyContent(
                                         selected = isMihomoProxyNodeCurrent(group, node.name, pendingSelections),
                                         selectionEnabled = isMihomoProxyGroupSelectable(group) && runtimeAvailable,
                                         delayTestEnabled = runtimeAvailable && canTestProxy(node),
-                                        compact = columns > 1,
+                                        layout = nodeLayout,
                                         testing = testingTarget == MihomoDelayTarget.Node(node.id) ||
                                             node.id in allTestingPending,
                                         onSelect = { selectProxy(group, node) },
@@ -776,8 +777,8 @@ internal fun MihomoProxyContent(
                         state = pageGridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = listPadding,
-                        verticalArrangement = Arrangement.spacedBy(MihomoProxyNodeGridSpacing),
-                        horizontalArrangement = Arrangement.spacedBy(MihomoProxyNodeGridSpacing),
+                        verticalArrangement = Arrangement.spacedBy(nodeLayout.rowSpacing),
+                        horizontalArrangement = Arrangement.spacedBy(nodeLayout.columnSpacing),
                     ) {
                         if (group == null) {
                             item(
@@ -836,7 +837,7 @@ internal fun MihomoProxyContent(
                                         ),
                                         selectionEnabled = selectionEnabled,
                                         delayTestEnabled = runtimeAvailable && canTestProxy(node),
-                                        compact = columns > 1,
+                                        layout = nodeLayout,
                                         testing = testingTarget == MihomoDelayTarget.Node(node.id) ||
                                             node.id in allTestingPending,
                                         onSelect = { selectProxy(group, node) },
@@ -1365,25 +1366,27 @@ private fun MihomoProxyNodeCard(
     selected: Boolean,
     selectionEnabled: Boolean,
     delayTestEnabled: Boolean,
-    compact: Boolean,
+    layout: ProxyNodeLayout,
     testing: Boolean,
     onSelect: () -> Unit,
     onDelayTest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val compact = layout.compact
+    val titleStyle = if (compact) {
+        MaterialTheme.typography.titleSmall.copy(
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+        )
+    } else {
+        MaterialTheme.typography.titleMedium
+    }
+    val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.toDp() }
     val content: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.fillMaxSize().padding(MihomoProxyNodeCardPadding),
+            modifier = Modifier.fillMaxSize().padding(layout.cardPadding),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            val titleStyle = if (compact) {
-                MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                )
-            } else {
-                MaterialTheme.typography.titleMedium
-            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -1399,11 +1402,10 @@ private fun MihomoProxyNodeCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (selected) {
-                    val titleLineHeight = with(LocalDensity.current) { titleStyle.lineHeight.toDp() }
                     // Center the icon on the title's first line.
                     Box(
                         modifier = Modifier
-                            .padding(end = mihomoProxyNodeSelectedIconEndInset(titleLineHeight))
+                            .padding(end = layout.selectedIconEndInset(titleLineHeight))
                             .height(titleLineHeight),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1424,13 +1426,13 @@ private fun MihomoProxyNodeCard(
                 selected = selected,
                 testing = testing,
                 enabled = delayTestEnabled,
-                compact = compact,
+                layout = layout,
                 onClick = onDelayTest,
             )
         }
     }
     val cardModifier = modifier
-        .height(if (compact) MihomoProxyNodeCompactCardHeight else MihomoProxyNodeCardHeight)
+        .height(layout.cardHeight(titleLineHeight))
         .semantics { this.selected = selected }
     AsteriskSelectionCard(
         selected = selected,
@@ -1451,9 +1453,10 @@ private fun ProtocolDelayLine(
     selected: Boolean,
     testing: Boolean,
     enabled: Boolean,
-    compact: Boolean,
+    layout: ProxyNodeLayout,
     onClick: () -> Unit,
 ) {
+    val compact = layout.compact
     val delayText = when {
         testing -> ""
         delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.mihomo_proxies_delay_timeout)
@@ -1486,6 +1489,7 @@ private fun ProtocolDelayLine(
                     text = protocol.displayMihomoProtocolName(compact = compact),
                     modifier = Modifier.weight(1f, fill = false),
                     emphasized = selected,
+                    horizontalPadding = layout.chipPadding,
                     textStyle = if (compact) {
                         MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
@@ -1507,7 +1511,7 @@ private fun ProtocolDelayLine(
                 }
             }
             Box(
-                modifier = Modifier.padding(end = 8.dp).height(24.dp),
+                modifier = Modifier.padding(end = layout.delayEndPadding).height(24.dp),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 if (testing) {
@@ -1617,23 +1621,35 @@ private fun MihomoProxyLoadingCard() {
 }
 
 private const val MihomoDelaySortRefreshMillis = 3_000L
-private val MihomoProxyNodeCardHeight = 112.dp
-
-// Compact (multi-column) cards fit a two-line title, a 2dp gap and the 28dp protocol/delay line.
-private val MihomoProxyNodeCompactCardHeight = 90.dp
-private val MihomoProxyNodeCardTopPadding = 14.dp
-private val MihomoProxyNodeCardHorizontalPadding = 10.dp
-private val MihomoProxyNodeCardPadding = PaddingValues(
-    start = MihomoProxyNodeCardHorizontalPadding,
-    top = MihomoProxyNodeCardTopPadding,
-    end = MihomoProxyNodeCardHorizontalPadding,
-    bottom = 10.dp,
-)
 private val MihomoProxyNodeSelectedIconSize = 20.dp
 
-// The selected icon is centered on the title's first line; this end inset keeps it
-// as far from the card's end edge as from its top edge.
-private fun mihomoProxyNodeSelectedIconEndInset(titleLineHeight: Dp): Dp =
-    (MihomoProxyNodeCardTopPadding - MihomoProxyNodeCardHorizontalPadding +
-        (titleLineHeight - MihomoProxyNodeSelectedIconSize) / 2).coerceAtLeast(0.dp)
-private val MihomoProxyNodeGridSpacing = 12.dp
+private class ProxyNodeLayout(columns: Int) {
+    val compact = columns > 1
+    val rowSpacing = if (compact) 10.dp else 12.dp
+    val columnSpacing = if (compact) 8.dp else 12.dp
+    private val topPadding = if (compact) 10.dp else 14.dp
+    private val endPadding = 10.dp
+    val cardPadding = PaddingValues(
+        start = if (columns == 2) 12.dp else 10.dp,
+        top = topPadding,
+        end = endPadding,
+        bottom = 10.dp,
+    )
+    val chipPadding = if (columns >= 3) 6.dp else 8.dp
+    val delayEndPadding = when (columns) {
+        1 -> 8.dp
+        2 -> 2.dp
+        else -> 0.dp
+    }
+
+    // Reserve two title lines, a 4dp gap and the 24dp footer at larger font scales.
+    fun cardHeight(titleLineHeight: Dp): Dp = if (compact) {
+        maxOf(82.dp, topPadding + titleLineHeight * 2 + 4.dp + 24.dp + 10.dp)
+    } else {
+        112.dp
+    }
+
+    fun selectedIconEndInset(titleLineHeight: Dp): Dp =
+        (topPadding - endPadding + (titleLineHeight - MihomoProxyNodeSelectedIconSize) / 2)
+            .coerceAtLeast(0.dp)
+}
