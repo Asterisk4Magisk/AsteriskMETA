@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -1499,14 +1500,16 @@ private fun ProtocolDelayLine(
     val viewConfiguration = LocalViewConfiguration.current
     val chipTouchTargetViewConfiguration = remember(viewConfiguration) {
         object : ViewConfiguration by viewConfiguration {
-            override val minimumTouchTargetSize = DpSize(24.dp, 24.dp)
+            override val minimumTouchTargetSize = DpSize.Zero
         }
     }
     CompositionLocalProvider(LocalViewConfiguration provides chipTouchTargetViewConfiguration) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(24.dp)
+                // Center the chip in the footer and limit the tap area and ripple to its height.
+                .height(layout.delaySlotHeight)
+                .wrapContentHeight()
                 .clip(ui.theme.AsteriskShapeTokens.Pill)
                 // Keep the delay hit target while testing; a second tap must never select the card.
                 .clickable(enabled = enabled, onClick = { if (!testing) onClick() }),
@@ -1543,7 +1546,7 @@ private fun ProtocolDelayLine(
                 }
             }
             Box(
-                modifier = Modifier.padding(end = layout.delayEndPadding).height(24.dp),
+                modifier = Modifier.padding(end = layout.delayEndPadding),
                 contentAlignment = Alignment.CenterEnd,
             ) {
                 if (testing) {
@@ -1667,7 +1670,8 @@ private class ProxyNodeLayout(columns: Int) {
         end = endPadding,
         bottom = if (columns >= 3) 8.dp else 10.dp,
     )
-    val chipPadding = if (columns >= 3) 6.dp else 8.dp
+    val chipPadding = if (columns >= 3) 4.dp else 6.dp
+    val delaySlotHeight = 24.dp
     val delayEndPadding = when (columns) {
         1 -> 8.dp
         2 -> 2.dp
@@ -1676,7 +1680,7 @@ private class ProxyNodeLayout(columns: Int) {
 
     // Split 14dp around the 24dp footer: 4/10dp in two columns, 6/8dp in three.
     fun cardHeight(titleLineHeight: Dp): Dp = if (compact) {
-        maxOf(82.dp, topPadding + titleLineHeight * 2 + 24.dp + 14.dp)
+        maxOf(82.dp, topPadding + titleLineHeight * 2 + delaySlotHeight + 14.dp)
     } else {
         112.dp
     }

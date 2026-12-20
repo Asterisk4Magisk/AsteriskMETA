@@ -54,7 +54,7 @@ internal fun AsteriskInfoChip(
     emphasized: Boolean = false,
     tone: AsteriskChipTone = if (emphasized) AsteriskChipTone.Primary else AsteriskChipTone.Neutral,
     textStyle: TextStyle = MaterialTheme.typography.labelSmall,
-    horizontalPadding: Dp = 8.dp,
+    horizontalPadding: Dp = 6.dp,
 ) {
     val containerColor = when (tone) {
         AsteriskChipTone.Neutral -> MaterialTheme.colorScheme.surfaceContainerHighest
@@ -73,13 +73,13 @@ internal fun AsteriskInfoChip(
     // Sized to its 11sp label so a chip next to body text does not push the line apart;
     // heightIn keeps larger font scales from clipping the label.
     Surface(
-        modifier = modifier.heightIn(min = 24.dp),
+        modifier = modifier.heightIn(min = 20.dp),
         shape = AsteriskShapeTokens.Pill,
         color = containerColor,
         contentColor = contentColor,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(

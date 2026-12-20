@@ -90,7 +90,7 @@ internal fun RulesMonitorContent(
     }
     val density = LocalDensity.current
     val measuredNumber = rememberTextMeasurer().measure(widestNumber, style = numberStyle).size.width
-    val numberWidth = with(density) { maxOf(32.dp, measuredNumber.toDp() + 16.dp) }
+    val numberWidth = with(density) { maxOf(28.dp, measuredNumber.toDp() + 12.dp) }
 
     var selectedRuleKey by rememberSaveable(stateSaver = RuleDetailKeySaver) { mutableStateOf<RuleDetailKey?>(null) }
     var lastSelectedRule by remember { mutableStateOf<RuntimeRouteRule?>(null) }
