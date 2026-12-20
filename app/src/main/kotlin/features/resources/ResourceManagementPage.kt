@@ -200,6 +200,7 @@ fun ResourceManagementPage(
             val kind = ResourceFileKind.MihomoCore
             ResourceFileCard(
                 modifier = modifier,
+                inGrid = useResourceGrid,
                 fileName = kind.displayName,
                 status = status.statusOf(kind),
                 actionsEnabled = !resourceActionRunning,
@@ -236,6 +237,7 @@ fun ResourceManagementPage(
             }
             ResourceFileCard(
                 modifier = modifier,
+                inGrid = useResourceGrid,
                 fileName = kind.displayName,
                 status = status.statusOf(kind),
                 updateState = updateQueueState.displayStateOf(

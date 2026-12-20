@@ -368,11 +368,11 @@ fun MihomoDashboardPage(
                 // Equal row weights use the tallest card's intrinsic height for all four cards.
                 Column(
                     modifier = HomeContentModifier.height(IntrinsicSize.Max),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         MonitoringEntryCard(
                             title = stringResource(R.string.home_monitor_resource),
@@ -411,7 +411,7 @@ fun MihomoDashboardPage(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         MonitoringEntryCard(
                             title = stringResource(R.string.home_monitor_traffic),
@@ -1298,7 +1298,7 @@ private fun MonitoringEntryCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             // Caption-sized title next to its glyph: the numbers below are what the tile is for.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1317,7 +1317,7 @@ private fun MonitoringEntryCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             content()
         }
     }
@@ -1514,7 +1514,7 @@ private const val NetworkActivitySlotCount = HomeNetworkSampleLimit
 // keeps rows at 2.6 dot diameters instead, which is fine enough to read a burst.
 private const val NetworkActivityVerticalPitchScale = 2.6f
 
-private val HomeMonitoringTileHeight = 132.dp
+private val HomeMonitoringTileHeight = 126.dp
 
 private val NetworkActivityChartHeight = 120.dp
 private val NetworkActivityInlineHeadingWidth = 852.dp

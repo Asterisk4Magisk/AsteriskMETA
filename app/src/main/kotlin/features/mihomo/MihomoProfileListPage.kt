@@ -35,6 +35,7 @@ import ui.components.AsteriskModalBottomSheet
 import ui.components.AsteriskCodePreviewDialog
 import ui.components.AsteriskCodeCopyButton
 import ui.components.AsteriskCodePreviewLoading
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.rememberCodePreviewDocument
 import ui.components.AsteriskScaffold
 import androidx.compose.material3.Surface
@@ -1045,9 +1046,10 @@ internal fun MihomoProfileCard(
                 }
 
                 Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Rounded.MoreVert, stringResource(R.string.mihomo_profile_actions))
-                    }
+                    AsteriskOverflowMenuButton(
+                        onClick = { menuExpanded = true },
+                        contentDescription = stringResource(R.string.mihomo_profile_actions),
+                    )
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         MihomoProfileMenuItem(stringResource(R.string.common_edit), MihomoProfileAction.Edit, onAction) { menuExpanded = false }
                         if (profile.type == MihomoProfileType.Url && profile.hasContent && !syncing) {

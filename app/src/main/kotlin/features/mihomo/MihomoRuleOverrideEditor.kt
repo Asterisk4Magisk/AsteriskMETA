@@ -67,6 +67,7 @@ import sh.calvin.reorderable.ReorderableItem
 import ui.components.AsteriskActionButton
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskCodeActionButton
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskScaffold
 import ui.components.AsteriskTopAppBar
 import ui.components.SectionCardColor
@@ -448,9 +449,10 @@ private fun RuleCard(
             modifier = Modifier.padding(start = 8.dp),
         )
         Box {
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(Icons.Rounded.MoreVert, stringResource(R.string.mihomo_rule_actions))
-            }
+            AsteriskOverflowMenuButton(
+                onClick = { menuExpanded = true },
+                contentDescription = stringResource(R.string.mihomo_rule_actions),
+            )
             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                 RuleMenuItem(moveUpLabel, Icons.Rounded.ArrowUpward, enabled = canMoveUp) {
                     menuExpanded = false

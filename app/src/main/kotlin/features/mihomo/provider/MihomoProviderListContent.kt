@@ -24,7 +24,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,6 +49,7 @@ import engine.mihomo.runtime.MihomoProxyProviderRuntimeDetail
 import engine.mihomo.runtime.MihomoRuleProviderRuntimeSummary
 import ui.components.AsteriskExpressiveCard
 import ui.components.AsteriskInfoChip
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskStatusCard
 import ui.layout.pageListPadding
 import ui.text.formatTemplate
@@ -524,12 +524,10 @@ private fun ProviderCardActions(
         )
     }
     Box {
-        IconButton(onClick = { menuExpanded = true }) {
-            Icon(
-                imageVector = Icons.Rounded.MoreVert,
-                contentDescription = stringResource(R.string.mihomo_profile_actions),
-            )
-        }
+        AsteriskOverflowMenuButton(
+            onClick = { menuExpanded = true },
+            contentDescription = stringResource(R.string.mihomo_profile_actions),
+        )
         DropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },

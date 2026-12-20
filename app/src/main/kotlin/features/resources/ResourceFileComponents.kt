@@ -61,6 +61,7 @@ import features.resources.runtime.managedByCurrentCore
 import ui.components.AsteriskChipTone
 import ui.components.AsteriskInfoChip
 import ui.components.AsteriskModalBottomSheet
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskSaveButton
 import ui.components.AsteriskStatusCard
 import ui.components.AsteriskStatusCardHeader
@@ -274,6 +275,7 @@ internal fun ResourceFileCard(
     onModify: (() -> Unit)? = null,
     description: String? = null,
     actionsEnabled: Boolean = true,
+    inGrid: Boolean = false,
 ) {
     val actions = buildList {
         onUpdate?.let { add(ResourceMenuEntry(ResourceDisplayAction.Update, it)) }
@@ -285,6 +287,7 @@ internal fun ResourceFileCard(
         fileName = fileName,
         status = status,
         modifier = modifier,
+        inGrid = inGrid,
         description = description,
         updateState = updateState,
         actionsEnabled = actionsEnabled,
@@ -304,6 +307,7 @@ private fun ResourceFileCardSurface(
     updateState: ResourceFileUpdateDisplayState,
     actionsEnabled: Boolean,
     actions: List<ResourceMenuEntry>,
+    inGrid: Boolean,
     modifier: Modifier = Modifier,
     description: String? = null,
 ) {
@@ -328,7 +332,15 @@ private fun ResourceFileCardSurface(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 84.dp)
+                .padding(
+                    start = 14.dp,
+                    end = 4.dp,
+                    top = if (inGrid) 8.dp else 12.dp,
+                    bottom = if (inGrid) 8.dp else 12.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -348,7 +360,7 @@ private fun ResourceFileCardSurface(
                     text = fileName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = if (inGrid) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!description.isNullOrBlank()) {
@@ -391,15 +403,11 @@ private fun ResourceFileCardSurface(
             )
             Box {
                 when (updateState) {
-                    ResourceFileUpdateDisplayState.Idle -> IconButton(
+                    ResourceFileUpdateDisplayState.Idle -> AsteriskOverflowMenuButton(
                         onClick = { menuExpanded = true },
+                        contentDescription = stringResource(R.string.mihomo_profile_actions),
                         enabled = actionsEnabled,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = stringResource(R.string.mihomo_profile_actions),
-                        )
-                    }
+                    )
 
                     ResourceFileUpdateDisplayState.Queued -> IconButton(
                         onClick = {},

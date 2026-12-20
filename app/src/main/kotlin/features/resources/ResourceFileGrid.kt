@@ -37,7 +37,7 @@ internal fun ResourceFileGrid(
         state = state,
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
 }

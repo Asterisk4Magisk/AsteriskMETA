@@ -3,6 +3,7 @@
 
 package features.mihomo
 
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskSearchTopAppBar
 import ui.components.AsteriskTopBarControls
 import ui.components.AsteriskDropdownMenuItem
@@ -1154,9 +1155,10 @@ private fun MihomoProxyOptionsMenu(
     val menuSizeMotion = AsteriskMotion.fastSpatial<IntSize>()
     val menuEffectsMotion = AsteriskMotion.fastEffects<Float>()
     Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Rounded.MoreVert, stringResource(R.string.mihomo_proxies_options))
-        }
+        AsteriskOverflowMenuButton(
+            onClick = { expanded = true },
+            contentDescription = stringResource(R.string.mihomo_proxies_options),
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = dismissMenu,
@@ -1633,7 +1635,7 @@ private class ProxyNodeLayout(columns: Int) {
         start = if (columns == 2) 12.dp else 10.dp,
         top = topPadding,
         end = endPadding,
-        bottom = 10.dp,
+        bottom = if (columns >= 3) 8.dp else 10.dp,
     )
     val chipPadding = if (columns >= 3) 6.dp else 8.dp
     val delayEndPadding = when (columns) {
@@ -1642,9 +1644,9 @@ private class ProxyNodeLayout(columns: Int) {
         else -> 0.dp
     }
 
-    // Reserve two title lines, a 4dp gap and the 24dp footer at larger font scales.
+    // Split 14dp around the 24dp footer: 4/10dp in two columns, 6/8dp in three.
     fun cardHeight(titleLineHeight: Dp): Dp = if (compact) {
-        maxOf(82.dp, topPadding + titleLineHeight * 2 + 4.dp + 24.dp + 10.dp)
+        maxOf(82.dp, topPadding + titleLineHeight * 2 + 24.dp + 14.dp)
     } else {
         112.dp
     }

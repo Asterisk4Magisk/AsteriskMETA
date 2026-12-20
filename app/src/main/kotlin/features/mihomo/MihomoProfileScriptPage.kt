@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskScaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -343,6 +344,7 @@ fun MihomoOverrideScriptListPage(
                 ) { script ->
                     MihomoOverrideScriptCard(
                         script = script,
+                        inGrid = useTwoColumns,
                         referenceCount = appState.mihomoProfiles.count { profile ->
                             profile.overrideScriptId == script.id
                         },
@@ -467,6 +469,7 @@ private fun MihomoOverrideScriptEmptyState() {
 @Composable
 private fun MihomoOverrideScriptCard(
     script: MihomoOverrideScriptState,
+    inGrid: Boolean,
     referenceCount: Int,
     onEdit: () -> Unit,
     onReplace: () -> Unit,
@@ -476,14 +479,24 @@ private fun MihomoOverrideScriptCard(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val lineCount = remember(script.content) { script.content.count { it == '\n' } + 1 }
+    val typography = MaterialTheme.typography
+    val minHeight = if (inGrid) {
+        with(LocalDensity.current) {
+            val textHeight = typography.titleMedium.lineHeight.toDp() * 2 + typography.bodySmall.lineHeight.toDp()
+            maxOf(84.dp, textHeight + 16.dp)
+        }
+    } else {
+        66.dp
+    }
     AsteriskExpressiveCard(
         onClick = onEdit,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 66.dp),
+        modifier = Modifier.fillMaxWidth(),
         role = ExpressiveShapeRole.ContentCard,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = minHeight)
+                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -504,7 +517,7 @@ private fun MihomoOverrideScriptCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = if (inGrid) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -527,12 +540,10 @@ private fun MihomoOverrideScriptCard(
                 )
             }
             Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(R.string.mihomo_override_script_actions),
-                    )
-                }
+                AsteriskOverflowMenuButton(
+                    onClick = { menuExpanded = true },
+                    contentDescription = stringResource(R.string.mihomo_override_script_actions),
+                )
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
