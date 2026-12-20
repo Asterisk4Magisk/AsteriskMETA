@@ -40,10 +40,10 @@ fun ProvideAppLanguage(
     val locale = remember(languageMode, systemLocale) {
         resolveAppLocale(languageMode, systemLocale)
     }
-    val configuration = remember(context, baseConfiguration, locale) { context.localizedConfiguration(locale) }
-    val localizedContext = remember(context, configuration) {
-        context.createConfigurationContext(configuration)
+    val localizedContext = remember(context, baseConfiguration, locale) {
+        context.createConfigurationContext(appConfigurationOverrides(locale))
     }
+    val configuration = remember(localizedContext) { Configuration(localizedContext.resources.configuration) }
 
     SideEffect {
         if (Locale.getDefault().toLanguageTag() != locale.toLanguageTag()) {
@@ -71,7 +71,7 @@ internal fun Context.localizedAppContext(
     colorMode: Int? = null,
 ): Context {
     val locale = resolveAppLocale(languageMode, resources.configuration.primaryLocale())
-    return createConfigurationContext(localizedConfiguration(locale, colorMode))
+    return createConfigurationContext(appConfigurationOverrides(locale, colorMode))
 }
 
 /** Localize a component that starts without the app state, from the persisted language. */
@@ -82,11 +82,12 @@ private fun Configuration.primaryLocale(): Locale {
     return locales[0] ?: Locale.getDefault()
 }
 
-private fun Context.localizedConfiguration(
+private fun appConfigurationOverrides(
     locale: Locale,
     colorMode: Int? = null,
 ): Configuration {
-    return Configuration(resources.configuration).apply {
+    // Copying the entire configuration would pin the activity's initial window bounds and rotation.
+    return Configuration().apply {
         setLocales(LocaleList(locale))
         setLayoutDirection(locale)
         colorMode?.let(::applyAppColorMode)

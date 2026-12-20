@@ -141,6 +141,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import ui.feedback.AndroidToastTipNotifier
+import ui.layout.LocalAdaptiveWindow
 import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
 import ui.theme.AsteriskMotion
@@ -351,6 +352,10 @@ internal fun MihomoProxyContent(
     } else {
         MihomoProxyGroupLayoutTabs
     }
+    val window = LocalAdaptiveWindow.current
+    val topBarGroup = selectedGroup?.takeIf {
+        groupLayout == MihomoProxyGroupLayoutTabs && window.hasSeparatingFold && window.height < 480.dp
+    }
     val proxyLayout = resolveMihomoProxyLayout(appState.mihomoProxyLayout, isWideScreen)
     val columns = resolveMihomoProxyColumns(proxyLayout)
     val nodeLayout = remember(columns) { ProxyNodeLayout(columns) }
@@ -505,6 +510,17 @@ internal fun MihomoProxyContent(
                     searchAvailable = hasProfiles,
                     title = { Text(stringResource(R.string.mihomo_proxies_title)) },
                     navigationIcon = navigationIcon,
+                    beforeSearch = {
+                        if (topBarGroup != null) {
+                            ProxyGroupActions(
+                                canLocate = (pendingSelections[topBarGroup.name] ?: topBarGroup.now).isNotBlank(),
+                                testing = topBarGroup.name in runtimeState.groupDelayTesting,
+                                delayTestEnabled = runtimeAvailable && canStartGroupTest(topBarGroup),
+                                onLocate = { locateRequestTrigger++ },
+                                onDelayTest = { testGroup(topBarGroup) },
+                            )
+                        }
+                    },
                     actions = {
                         extraActions()
                         if (hasProviders && onOpenProviders != null) {
@@ -569,7 +585,8 @@ internal fun MihomoProxyContent(
         )
         val expandable = groupLayout == MihomoProxyGroupLayoutExpandable &&
             hasProfiles && visibleProxies.groups.isNotEmpty()
-        val listPadding = pageListPadding(contentPadding, bottomExtra = if (expandable) 12.dp else 104.dp)
+        val floatingGroup = selectedGroup?.takeUnless { expandable || topBarGroup != null }
+        val listPadding = pageListPadding(contentPadding, bottomExtra = if (floatingGroup == null) 12.dp else 104.dp)
 
         Box {
             if (expandable) {
@@ -858,7 +875,7 @@ internal fun MihomoProxyContent(
                         .padding(top = contentPadding.calculateTopPadding()),
                 )
             }
-            selectedGroup?.takeIf { !expandable }?.let { group ->
+            floatingGroup?.let { group ->
                 val groupProgress = runtimeState.groupDelayTesting[group.name]
                 MihomoDelayToolbar(
                     enabled = runtimeAvailable && canStartGroupTest(group),
@@ -872,6 +889,28 @@ internal fun MihomoProxyContent(
                     modifier = Modifier
                         .align(Alignment.BottomEnd),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProxyGroupActions(
+    canLocate: Boolean,
+    testing: Boolean,
+    delayTestEnabled: Boolean,
+    onLocate: () -> Unit,
+    onDelayTest: () -> Unit,
+) {
+    IconButton(onClick = onLocate, enabled = canLocate, modifier = Modifier.size(48.dp)) {
+        Icon(Icons.Rounded.MyLocation, stringResource(R.string.mihomo_proxies_locate_selected))
+    }
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        if (testing) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        } else {
+            IconButton(onClick = onDelayTest, enabled = delayTestEnabled) {
+                Icon(Icons.Rounded.Speed, stringResource(R.string.mihomo_proxies_group_test))
             }
         }
     }
@@ -944,22 +983,13 @@ private fun MihomoProxyGroupCard(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onLocate,
-                    enabled = canLocate,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(Icons.Rounded.MyLocation, stringResource(R.string.mihomo_proxies_locate_selected))
-                }
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    if (testing) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    } else {
-                        IconButton(onClick = onDelayTest, enabled = delayTestEnabled) {
-                            Icon(Icons.Rounded.Speed, stringResource(R.string.mihomo_proxies_group_test))
-                        }
-                    }
-                }
+                ProxyGroupActions(
+                    canLocate = canLocate,
+                    testing = testing,
+                    delayTestEnabled = delayTestEnabled,
+                    onLocate = onLocate,
+                    onDelayTest = onDelayTest,
+                )
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     AsteriskExpansionIndicator(expanded = expanded)
                 }
