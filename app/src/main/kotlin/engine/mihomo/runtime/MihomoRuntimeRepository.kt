@@ -1584,6 +1584,7 @@ private fun AppState.mihomoRuntimeConfigKey(backend: MihomoRuntimeBackend): Int 
             dnsUseSystemHosts,
             dnsRespectRules,
             dnsEnhancedMode,
+            dnsStoreFakeIp,
             dnsFakeIpRange,
             dnsFakeIpFilter,
             dnsDefaultNameserver,

@@ -281,6 +281,7 @@ internal class AppSettingsPreferences(
             dnsUseSystemHosts = preferences.getBoolean(KeyDnsUseSystemHosts, defaults.dnsUseSystemHosts),
             dnsRespectRules = preferences.getBoolean(KeyDnsRespectRules, defaults.dnsRespectRules),
             dnsEnhancedMode = preferences.getInt(KeyDnsEnhancedMode, defaults.dnsEnhancedMode),
+            dnsStoreFakeIp = preferences.getBoolean(KeyDnsStoreFakeIp, defaults.dnsStoreFakeIp),
             dnsFakeIpRange = preferences.getString(KeyDnsFakeIpRange, defaults.dnsFakeIpRange)
                 ?: defaults.dnsFakeIpRange,
             dnsFakeIpFilter = preferences.getStringList(KeyDnsFakeIpFilter, defaults.dnsFakeIpFilter),
@@ -463,6 +464,7 @@ internal class AppSettingsPreferences(
             .putBoolean(KeyDnsUseSystemHosts, state.dnsUseSystemHosts)
             .putBoolean(KeyDnsRespectRules, state.dnsRespectRules)
             .putInt(KeyDnsEnhancedMode, state.dnsEnhancedMode)
+            .putBoolean(KeyDnsStoreFakeIp, state.dnsStoreFakeIp)
             .putString(KeyDnsFakeIpRange, state.dnsFakeIpRange)
             .putStringList(KeyDnsFakeIpFilter, state.dnsFakeIpFilter)
             .putStringList(KeyDnsDefaultNameserver, state.dnsDefaultNameserver)
@@ -710,6 +712,7 @@ private const val KeyDnsUseHosts = "dns_use_hosts"
 private const val KeyDnsUseSystemHosts = "dns_use_system_hosts"
 private const val KeyDnsRespectRules = "dns_respect_rules"
 private const val KeyDnsEnhancedMode = "dns_enhanced_mode"
+private const val KeyDnsStoreFakeIp = "dns_store_fake_ip"
 private const val KeyDnsFakeIpRange = "dns_fake_ip_range"
 private const val KeyDnsFakeIpFilter = "dns_fake_ip_filter"
 private const val KeyDnsDefaultNameserver = "dns_default_nameserver"

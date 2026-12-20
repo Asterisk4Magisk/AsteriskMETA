@@ -784,6 +784,8 @@
     <string name="settings_dns_domain">域名</string>
     <string name="settings_dns_domain_invalid">无效 DNS 域名规则</string>
     <string name="settings_dns_enhanced_mode">增强模式</string>
+    <string name="settings_dns_store_fake_ip">持久化 FakeIP 映射</string>
+    <string name="settings_dns_store_fake_ip_summary">重启后域名保持相同的 FakeIP 地址</string>
     <string name="settings_dns_fake_ip_filter">Fake IP 过滤</string>
     <string name="settings_dns_fake_ip_range">Fake IP 地址池</string>
     <string name="settings_dns_fallback">Fallback</string>

@@ -364,6 +364,7 @@ internal fun settingsNestedSearchEntries(
         stringResource(R.string.settings_dns_enhanced_mode),
         stringResource(R.string.settings_dns_respect_rules),
         stringResource(R.string.settings_dns_prefer_h3),
+        stringResource(R.string.settings_dns_store_fake_ip),
         stringResource(R.string.settings_dns_fake_ip_range),
         stringResource(R.string.settings_dns_fake_ip_filter),
         stringResource(R.string.settings_dns_default_nameserver),

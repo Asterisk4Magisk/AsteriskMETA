@@ -129,6 +129,7 @@ internal data class AppBackupSettings(
     val dnsUseSystemHosts: Boolean = BackupDefaults.dnsUseSystemHosts,
     val dnsRespectRules: Boolean = BackupDefaults.dnsRespectRules,
     val dnsEnhancedMode: Int = BackupDefaults.dnsEnhancedMode,
+    val dnsStoreFakeIp: Boolean = BackupDefaults.dnsStoreFakeIp,
     val dnsFakeIpRange: String = BackupDefaults.dnsFakeIpRange,
     val dnsFakeIpFilter: List<String> = BackupDefaults.dnsFakeIpFilter,
     val dnsDefaultNameserver: List<String> = BackupDefaults.dnsDefaultNameserver,

@@ -150,6 +150,13 @@ internal fun DnsSettingsBottomSheet(
                     exit = AsteriskMotion.contentExit(),
                 ) {
                     SettingsSheetSection(title = stringResource(R.string.settings_dns_section_fake_ip)) {
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_dns_store_fake_ip),
+                            icon = Icons.Rounded.Storage,
+                            summary = stringResource(R.string.settings_dns_store_fake_ip_summary),
+                            checked = draft.dnsStoreFakeIp,
+                            onCheckedChange = { onDraftChange(draft.copy(dnsStoreFakeIp = it)) },
+                        )
                         DnsInlineTextField(
                             value = draft.dnsFakeIpRange,
                             onValueChange = { onDraftChange(draft.copy(dnsFakeIpRange = it)) },

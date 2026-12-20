@@ -226,6 +226,7 @@ internal fun SettingsBottomSheetsHost(
                     dnsUseSystemHosts = draft.dnsUseSystemHosts,
                     dnsRespectRules = draft.dnsRespectRules,
                     dnsEnhancedMode = draft.dnsEnhancedMode,
+                    dnsStoreFakeIp = draft.dnsStoreFakeIp,
                     dnsFakeIpRange = draft.dnsFakeIpRange,
                     dnsFakeIpFilter = draft.dnsFakeIpFilter,
                     dnsDefaultNameserver = draft.dnsDefaultNameserver,

@@ -10,6 +10,7 @@ import app.AppState
 import app.withCompatibleProxyAppListMode
 import app.MihomoProfileState
 import app.MihomoRuleOverrideState
+import app.effectiveFakeIpEnabled
 import app.effectiveLocalDnsEnabled
 import app.modes.MihomoModeDirect
 import app.modes.MihomoModeGlobal
@@ -356,7 +357,7 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
     put("geodata-loader", appState.mihomoGeodataLoaderName())
     put("ipv6", appState.enableIpv6)
     put("geox-url", appState.toMihomoGeoXUrlYamlMap())
-    put("profile", normalizedProfileStoreSelected(this["profile"]))
+    put("profile", appState.normalizedProfile(this["profile"]))
     if (appState.overrideSniffer) {
         put("sniffer", appState.toMihomoSnifferYamlMap())
     }
@@ -675,14 +676,16 @@ private fun mergedMihomoHosts(
     return hosts
 }
 
-private fun normalizedProfileStoreSelected(value: Any?): Map<String, Any?> {
+private fun AppState.normalizedProfile(value: Any?): Map<String, Any?> {
     val profile = linkedMapOf<String, Any?>()
     (value as? Map<*, *>)?.forEach { [key, childValue] ->
         val name = key as? String ?: return@forEach
         profile[name] = normalizeYamlValue(childValue)
     }
     profile["store-selected"] = true
-    profile["store-fake-ip"] = true
+    if (overrideDns && effectiveFakeIpEnabled) {
+        profile["store-fake-ip"] = dnsStoreFakeIp
+    }
     return profile
 }
 

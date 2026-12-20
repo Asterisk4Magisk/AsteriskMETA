@@ -802,6 +802,8 @@
     <string name="settings_dns_domain">Domain</string>
     <string name="settings_dns_domain_invalid">Invalid DNS domain rule</string>
     <string name="settings_dns_enhanced_mode">Enhanced mode</string>
+    <string name="settings_dns_store_fake_ip">Persist FakeIP mappings</string>
+    <string name="settings_dns_store_fake_ip_summary">Keep the same FakeIP address for each domain after restart</string>
     <string name="settings_dns_fake_ip_filter">Fake IP filter</string>
     <string name="settings_dns_fake_ip_range">Fake IP range</string>
     <string name="settings_dns_fallback">Fallback</string>

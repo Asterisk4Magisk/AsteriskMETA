@@ -159,6 +159,7 @@ data class AppState(
     val dnsUseSystemHosts: Boolean = true,
     val dnsRespectRules: Boolean = false,
     val dnsEnhancedMode: Int = MihomoDnsModeRedirHost,
+    val dnsStoreFakeIp: Boolean = true,
     val dnsFakeIpRange: String = DefaultMihomoDnsFakeIpRange,
     val dnsFakeIpFilter: List<String> = DefaultMihomoDnsFakeIpFilter,
     val dnsDefaultNameserver: List<String> = DefaultMihomoDnsDefaultNameserver,
