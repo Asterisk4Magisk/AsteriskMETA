@@ -19,9 +19,11 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -43,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,6 +79,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.R
 import ui.layout.LocalAdaptiveWindow
+import ui.layout.LocalSheetHandlesHorizontalInsets
 import ui.layout.avoidFold
 import ui.theme.AsteriskMotion
 import ui.theme.AsteriskShapeTokens
@@ -127,7 +131,11 @@ internal fun AsteriskModalBottomSheet(
     val currentShow by rememberUpdatedState(show)
     val currentContent by rememberUpdatedState(content)
     val sheetContent = remember {
-        movableContentOf { Column(content = currentContent) }
+        movableContentOf {
+            CompositionLocalProvider(LocalSheetHandlesHorizontalInsets provides true) {
+                Column(content = currentContent)
+            }
+        }
     }
     val currentDismissEnabled by rememberUpdatedState(dismissEnabled)
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
@@ -261,11 +269,15 @@ internal fun AsteriskModalBottomSheet(
         return
     }
     val contentMotionScheme = MaterialTheme.motionScheme
+    // The space outside a centered sheet already clears part or all of a side cutout.
+    val sideMargin = (window.width - BottomSheetDefaults.SheetMaxWidth).coerceAtLeast(0.dp) / 2
     MaterialTheme(motionScheme = motionScheme) {
         ModalBottomSheet(
             onDismissRequest = onDismissRequest,
             // Keep the top inset independent of the sheet offset to avoid changing drag anchors.
-            modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+            modifier = modifier
+                .consumeWindowInsets(PaddingValues(horizontal = sideMargin))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
             sheetState = sheetState,
             sheetGesturesEnabled = dismissEnabled,
             shape = AsteriskShapeTokens.Sheet,
