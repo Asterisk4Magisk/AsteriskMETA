@@ -16,14 +16,16 @@ import engine.stats.MihomoTrafficStatsNotificationService
 import engine.stats.MihomoTrafficStatsRuntime
 import engine.stats.toMihomoTrafficStatsRuntime
 import features.logs.AndroidAppLogger
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.seconds
+
+private const val LogTag = "TrafficStatsRestore"
+private val restorationLock = Mutex()
 
 /** Boot, updates and ROOT runtime events restore only an existing proxy's notification. */
 internal fun BroadcastReceiver.restoreTrafficStats(
@@ -36,39 +38,42 @@ internal fun BroadcastReceiver.restoreTrafficStats(
     // VPN starts restore their notification through the VPN engine, without any ROOT probe.
     if (!state.runMode.isRootRunMode()) return
     if (boot && !state.enableRootBootScript) return
-    val pending = goAsync()
-    restorationScope.launch {
+    val pendingResult = goAsync()
+    application.appScope.launch(Dispatchers.IO) {
         try {
-            val finished = withTimeoutOrNull(8_000L) {
+            val finished = withTimeoutOrNull(8.seconds) {
                 restorationLock.withLock {
-                    restoreRootTrafficStatsNotification(
-                        currentState = { application.stateStore.state.value },
-                        readStatus = { application.proxyEngine.readRootStatus(it.runMode) },
-                        runtimeFor = { snapshot, runMode ->
-                            val raw = if (snapshot.usesRawMihomoConfig()) {
-                                application.loadSelectedRawConfig(snapshot)?.snapshot
-                            } else null
-                            snapshot.toMihomoTrafficStatsRuntime(application, runMode, raw)
-                        },
-                        reconcile = { MihomoTrafficStatsNotificationService.reconcile(application, it) },
-                    )
-                    if (packageUpdated) {
-                        application.proxyEngine.withLifecycleLock {
-                            val current = application.stateStore.state.value
-                            if (current.runMode.isRootRunMode() && current.enableRootBootScript) {
-                                refreshRootBootPackagePaths(application)
-                            }
-                        }
-                    }
+                    application.restoreRootTrafficStats(packageUpdated)
                 }
-                true
             }
             if (finished == null) AndroidAppLogger.warn(LogTag, "Traffic notification restore timed out")
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             AndroidAppLogger.warn(LogTag, "Traffic notification restore failed type=${error.javaClass.simpleName}")
         } finally {
-            pending.finish()
+            pendingResult.finish()
+        }
+    }
+}
+
+private suspend fun AsteriskApplication.restoreRootTrafficStats(packageUpdated: Boolean) {
+    val states = stateStore.state
+    restoreRootTrafficStatsNotification(
+        currentState = { states.value },
+        readStatus = { proxyEngine.readRootStatus(it.runMode) },
+        runtimeFor = { snapshot, runMode ->
+            val raw = if (snapshot.usesRawMihomoConfig()) loadSelectedRawConfig(snapshot)?.snapshot else null
+            snapshot.toMihomoTrafficStatsRuntime(this, runMode, raw)
+        },
+        reconcile = { MihomoTrafficStatsNotificationService.reconcile(this, it) },
+    )
+    if (!packageUpdated) return
+
+    // A start or boot script refresh can publish a new configuration while we wait.
+    proxyEngine.withLifecycleLock {
+        val current = states.value
+        if (current.runMode.isRootRunMode() && current.enableRootBootScript) {
+            refreshRootBootPackagePaths()
         }
     }
 }
@@ -87,11 +92,7 @@ internal suspend fun restoreRootTrafficStatsNotification(
     }
     val status = readStatus(snapshot)
     val runtime = if (status.running) runtimeFor(snapshot, status.runMode ?: snapshot.runMode) else null
-    // A user may stop or reconfigure the proxy while the read-only status request is pending.
+    // Discard a stale result if the user changed settings during the status request.
     if (currentState() != snapshot) return
     reconcile(runtime)
 }
-
-private val restorationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-private val restorationLock = Mutex()
-private const val LogTag = "TrafficStatsRestore"
