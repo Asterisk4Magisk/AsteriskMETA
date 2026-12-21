@@ -117,6 +117,8 @@ internal data class MihomoProxiesState(
     // Hidden groups remain part of leaf resolution even though the UI does not list them.
     val allGroups: List<MihomoProxyGroup> = groups,
     val groupSources: Map<String, MihomoProxyGroupSources> = emptyMap(),
+    // Keep the policy, not the selected member: nested selections can change between rule reads.
+    val ruleTarget: String? = null,
 ) {
     fun node(id: MihomoProxyNodeId): MihomoProxyNode {
         return nodeById[id] ?: MihomoProxyNode(id = id, type = "Proxy")
@@ -128,12 +130,11 @@ internal data class MihomoProxiesState(
 }
 
 /**
- * The node carrying traffic: the first visible group (GLOBAL in Global mode, the profile's main
- * group in Rule mode, as the snapshot orders them) followed down nested groups. The id keeps the
- * provider of the member it was selected from. Nesting is shallow, so a linear lookup per level
- * beats building a map on every snapshot; the hop limit stops a selection cycle.
+ * Follow the default rule policy when available, otherwise the snapshot's first selected group
+ * (GLOBAL first in global mode). Resolve every hop against the latest provider-aware members.
  */
 internal fun MihomoProxiesState.activeNodeId(): MihomoProxyNodeId? {
+    ruleTarget?.let { return delayTestLeaf(MihomoProxyNodeId(it)) }
     val group = groups.firstOrNull { candidate -> candidate.now.isNotBlank() } ?: return null
     val id = group.all.firstOrNull { member -> member.name == group.now } ?: MihomoProxyNodeId(group.now)
     return delayTestLeaf(id)

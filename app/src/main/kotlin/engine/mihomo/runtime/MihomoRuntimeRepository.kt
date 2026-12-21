@@ -1228,14 +1228,14 @@ internal class MihomoRuntimeRepository(
 
     private fun publishedProfileFile(): File = File(appContext.mihomoResourceFilePaths().dataDir, "config.yaml")
 
-    private suspend fun loadProxyGroupSources(useBridge: Boolean): Map<String, MihomoProxyGroupSources> {
+    private suspend fun loadProxyProfile(useBridge: Boolean): Map<String, Any?> {
         return runRuntimeRequest {
             val content = if (useBridge) {
                 AndroidMihomoRuntime.loadedProfileContent()
             } else {
                 publishedProfileFile().readText()
             }
-            content?.mihomoProxyGroupSources().orEmpty()
+            content?.loadMihomoProfileObject().orEmpty()
         }.getOrElse {
             AndroidAppLogger.warn(LogTag, "Group provider sources are unavailable")
             emptyMap()
@@ -1266,8 +1266,23 @@ internal class MihomoRuntimeRepository(
                 val configs = runRuntimeRequest { client.getConfigs(control, useBridge) }
                 val mode = configs.getOrNull()?.mode ?: state.value.configs.mode
                 val proxies = runRuntimeRequest {
-                    val groupSources = if (includeProviderNodes) loadProxyGroupSources(useBridge) else emptyMap()
-                    client.getProxies(control, useBridge, mode, includeProviderNodes, groupSources)
+                    val profile = if (includeProviderNodes) loadProxyProfile(useBridge) else null
+                    val snapshot = client.getProxies(
+                        control, useBridge, mode, includeProviderNodes, profile?.mihomoProxyGroupSources().orEmpty(),
+                    )
+                    // Keep the same policy on lightweight polls and after selections or delay tests.
+                    val previous = state.value.proxies.ruleTarget
+                    val target = when {
+                        !mode.equals("rule", ignoreCase = true) -> null
+                        !includeProviderNodes && previous != null && snapshot.hasRuleTarget(previous) -> previous
+                        useBridge -> snapshot.profileRuleTarget(profile ?: loadProxyProfile(useBridge))
+                        else -> runRuntimeRequest { snapshot.runtimeRuleTarget(client.getRules(control)) }
+                            .getOrElse {
+                                AndroidAppLogger.warn(LogTag, "Rule targets are unavailable")
+                                snapshot.profileRuleTarget(profile ?: loadProxyProfile(useBridge))
+                            }
+                    }
+                    snapshot.copy(ruleTarget = target)
                 }
                 val committed = synchronized(runtimeStateLock) {
                     if (!isRuntimeRequestCurrentLocked(generation, configKey)) {

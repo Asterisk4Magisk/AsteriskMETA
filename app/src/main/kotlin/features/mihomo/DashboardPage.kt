@@ -98,6 +98,7 @@ import app.modes.RunModeTun
 import app.modes.RunModeTun2Socks
 import app.modes.isRootRunMode
 import app.navigation.MainDestination
+import engine.mihomo.MihomoBuiltInRuleTargets
 import engine.mihomo.mihomoModeName
 import engine.mihomo.raw.MihomoRawConfigParser
 import engine.mihomo.runtime.MihomoDelayStatus
@@ -671,12 +672,22 @@ private fun HomeCurrentNodeRow(
     val activeNode = remember(runtime.proxies) { runtime.proxies.activeNodeId() }
     val testableNode = activeNode?.takeIf { id ->
         serviceEnabled && runtime.running && mihomoMode != MihomoModeDirect &&
-            !(id.providerName == null && id.name.uppercase() in HomeBuiltInOutbounds)
+            !(id.providerName == null && id.name.uppercase() in MihomoBuiltInRuleTargets)
     }
+    val title = if (mihomoMode == MihomoModeRule) {
+        runtime.proxies.ruleTarget?.takeIf { target -> runtime.proxies.allGroups.any { it.name == target } }
+            ?: stringResource(R.string.monitor_value_unknown)
+    } else {
+        stringResource(R.string.home_current_proxy)
+    }
+    val direct = mihomoMode == MihomoModeDirect || (nodeName == "DIRECT" && activeNode?.providerName == null)
     HomeChinRow(
         icon = Icons.Rounded.Dns,
-        title = stringResource(R.string.home_current_proxy),
-        value = nodeName ?: stringResource(R.string.home_no_proxy),
+        title = title,
+        value = when {
+            direct -> stringResource(R.string.mihomo_mode_direct)
+            else -> nodeName ?: stringResource(R.string.home_no_proxy)
+        },
         onClick = onOpenProxies,
     ) {
         if (testableNode != null) {
@@ -736,6 +747,7 @@ private fun HomeChinRow(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = value,
@@ -1502,9 +1514,6 @@ private data class HomeModeOption(
 private const val HomeUiSampleIntervalMillis = 1_000L
 
 private const val HomeServiceUptimePlaceholder = "--:--:--"
-
-// Mihomo's built-in outbounds; the core has no latency to report for them.
-private val HomeBuiltInOutbounds = setOf("DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE")
 
 // The x axis keeps this many fixed columns no matter how many samples are buffered; the newest
 // sample sits in the rightmost column. It mirrors the sample limit of the home traffic state.

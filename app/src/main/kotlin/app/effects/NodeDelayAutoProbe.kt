@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.modes.MihomoModeDirect
 import data.AndroidAppStateStore
+import engine.mihomo.MihomoBuiltInRuleTargets
 import engine.mihomo.runtime.MihomoProxyNodeId
 import engine.mihomo.runtime.MihomoRuntimeRepository
 import engine.mihomo.runtime.MihomoRuntimeState
@@ -66,8 +67,6 @@ internal fun MihomoRuntimeState.activeProbeNode(
     val direct = (configs.mode.toMihomoModeOrNull() ?: fallbackMode) == MihomoModeDirect
     if (!running || direct) return null
     return proxies.activeNodeId()?.takeUnless { id ->
-        id.providerName == null && id.name.uppercase() in BuiltInOutbounds
+        id.providerName == null && id.name.uppercase() in MihomoBuiltInRuleTargets
     }
 }
-
-private val BuiltInOutbounds = setOf("DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE")

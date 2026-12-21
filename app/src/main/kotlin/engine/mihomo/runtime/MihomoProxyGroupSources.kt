@@ -3,8 +3,6 @@
 
 package engine.mihomo.runtime
 
-import engine.mihomo.loadMihomoProfileObject
-
 internal data class MihomoProxyGroupSources(
     val providerNames: Set<String>,
     val proxyNames: Set<String>,
@@ -13,8 +11,8 @@ internal data class MihomoProxyGroupSources(
     val emptyFallback: String = "COMPATIBLE",
 )
 
-internal fun String.mihomoProxyGroupSources(): Map<String, MihomoProxyGroupSources> {
-    val profile = loadMihomoProfileObject() ?: return emptyMap()
+internal fun Map<String, Any?>.mihomoProxyGroupSources(): Map<String, MihomoProxyGroupSources> {
+    val profile = this
     val providerNames = (profile["proxy-providers"] as? Map<*, *>)?.keys
         ?.filterIsInstance<String>()?.toSet().orEmpty()
     return (profile["proxy-groups"] as? List<*>).orEmpty().mapNotNull { value ->
