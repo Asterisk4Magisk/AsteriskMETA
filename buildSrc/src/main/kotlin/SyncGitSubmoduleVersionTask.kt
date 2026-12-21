@@ -31,7 +31,7 @@ abstract class SyncGitSubmoduleVersionTask : DefaultTask() {
 
     init {
         group = "build setup"
-        description = "Checkout a Git submodule to its configured version."
+        description = "Checkout a Git submodule to its configured tag or commit."
         outputs.upToDateWhen { false }
     }
 
@@ -41,15 +41,21 @@ abstract class SyncGitSubmoduleVersionTask : DefaultTask() {
         val moduleDirectory = submoduleDirectory.get().asFile
         val modulePath = submodulePath.get()
         val version = submoduleVersion.get()
+        val isCommit = version.matches(Regex("[0-9a-fA-F]{40}"))
+        val revision = if (isCommit) version else "refs/tags/$version"
 
         if (!moduleDirectory.resolve(".git").exists()) {
             runGit(rootDirectory, "submodule", "update", "--init", "--recursive", modulePath)
         }
         requireClean(moduleDirectory, modulePath)
-        if (runGit(moduleDirectory, "rev-parse", "--verify", "refs/tags/$version^{commit}", ignoreExitValue = true) != 0) {
-            runGit(moduleDirectory, "fetch", "--depth", "1", "origin", "tag", version)
+        if (runGit(moduleDirectory, "rev-parse", "--verify", "$revision^{commit}", ignoreExitValue = true) != 0) {
+            if (isCommit) {
+                runGit(moduleDirectory, "fetch", "--depth", "1", "origin", version)
+            } else {
+                runGit(moduleDirectory, "fetch", "--depth", "1", "origin", "tag", version)
+            }
         }
-        runGit(moduleDirectory, "checkout", "--detach", "refs/tags/$version")
+        runGit(moduleDirectory, "checkout", "--detach", revision)
         runGit(moduleDirectory, "submodule", "update", "--init", "--recursive")
         requireClean(moduleDirectory, modulePath)
     }
