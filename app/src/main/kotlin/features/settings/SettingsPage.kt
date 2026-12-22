@@ -309,6 +309,14 @@ private fun SettingsContent(
     )
     val overrideScriptSummary = stringResource(R.string.mihomo_override_scripts_count)
         .formatTemplate("count" to appState.mihomoOverrideScripts.size)
+    val tunBypassRuleSetsSummary = appState.tunBypassRuleSetTags.joinToString().let { tags ->
+        if (tags.isEmpty()) {
+            stringResource(R.string.settings_tun_bypass_rule_sets_summary_none)
+        } else {
+            stringResource(R.string.settings_tun_bypass_rule_sets_summary_selected)
+                .formatTemplate("ruleSets" to tags)
+        }
+    }
     val tunSettingsSummary = tunSettingsSummary(
         tunStack = tunStackOptions[appState.mihomoTunStack.coerceIn(tunStackOptions.indices)],
         mtu = appState.tunMtu,
@@ -358,10 +366,9 @@ private fun SettingsContent(
             SettingsRawConfigState(enabled = selectedProfile?.disableOverrides == true)
         }
     }
-    val nestedSearchEntries = settingsNestedSearchEntries(
+    val nestedSearchEntries = if (searchQuery.isBlank()) emptyList() else settingsNestedSearchEntries(
         showTunStack = appState.showMihomoTunStackSettings,
         runMode = appState.runMode,
-        onOpenTunBypassRuleSets = { sheetState.openTunBypassRuleSets(appState) },
         onOpenDns = { sheetState.openDnsSettings(appState) },
         onOpenConnectionTest = { sheetState.openConnectionTestSettings(appState) },
         onOpenAutoSwitch = openAutoSwitch,
@@ -373,27 +380,19 @@ private fun SettingsContent(
             if (appState.runMode == RunModeTun) sheetState.openTunSharedNetwork(appState)
             else sheetState.openExternalInterfaces(appState)
         },
-        onOpenServiceControl = { sheetState.openServiceControl(appState) },
-        onOpenIgnoredInterfaces = { sheetState.openIgnoredInterfaces(appState) },
-        onOpenPrivateAddresses = { sheetState.openPrivateAddresses(appState) },
     )
-    val topLevelSearchItems = settingsTopLevelSearchItems(
+    val topLevelSearchItems = if (searchQuery.isBlank()) emptyList() else settingsTopLevelSearchItems(
         runMode = appState.runMode,
-        colorModeOptions = colorModeOptions,
-        keyColorOptions = keyColorOptions,
-        chartStyleOptions = chartStyleOptions,
-        languageOptions = languageOptions,
-        languageMode = appState.languageMode,
-        rawConfigEnabled = rawConfigState.enabled,
+        enableIpv6 = appState.enableIpv6,
+        enableRootEbpfRules = appState.enableRootEbpfRules,
+        rawState = rawConfigState,
         showAutoSwitch = showAutoSwitch,
-        coreLogLevel = appState.coreLogLevel,
-        runModeOptions = runModeOptions,
-        selectedRunModeIndex = selectedRunModeIndex,
         dnsSummary = dnsSummary,
         snifferSummary = snifferSummary,
         localProxySummary = localProxySettingsSummary,
         overrideScriptSummary = overrideScriptSummary,
         tunSummary = tunSettingsSummary,
+        tunBypassRuleSetsSummary = tunBypassRuleSetsSummary,
         externalInterfacesSummary = externalInterfacesSummary,
         ignoredInterfacesSummary = ignoredInterfacesSummary,
         privateAddressesSummary = privateAddressCidrsSummary,
@@ -401,7 +400,7 @@ private fun SettingsContent(
     val searchMatchCount = if (searchQuery.isBlank()) {
         0
     } else {
-        filterSettingsItems(topLevelSearchItems, searchQuery).size +
+        topLevelSearchItems.count { matchesSettingsQuery(it.title, it.summary, searchQuery) } +
             if (rawConfigState.enabled) 0 else filterSettingsSearchEntries(nestedSearchEntries, searchQuery).size
     }
     val searchFocusState = reduceSettingsSearchFocusState(searchQuery, searchMatchCount)
@@ -537,16 +536,10 @@ private fun SettingsContent(
                     enableRootBootScript = appState.enableRootBootScript,
                     enableRootEbpfRules = appState.enableRootEbpfRules,
                     enableRootEbpfDirectCidrBypass = appState.enableRootEbpfDirectCidrBypass,
-                    tunBypassRuleSetsSummary = appState.tunBypassRuleSetTags.joinToString().let { tags ->
-                        if (tags.isEmpty()) {
-                            stringResource(R.string.settings_tun_bypass_rule_sets_summary_none)
-                        } else {
-                            stringResource(R.string.settings_tun_bypass_rule_sets_summary_selected)
-                                .formatTemplate("ruleSets" to tags)
-                        }
-                    },
+                    tunBypassRuleSetsSummary = tunBypassRuleSetsSummary,
                     onOpenTunBypassRuleSets = { sheetState.openTunBypassRuleSets(appState) },
                     enableIpv6 = appState.enableIpv6,
+                    enableRootDeepSleep = appState.enableRootDeepSleep,
                     enableRootFakeIcmp = appState.enableRootFakeIcmp,
                     enableRootIpv6Disabler = appState.enableRootIpv6Disabler,
                     externalInterfacesSummary = externalInterfacesSummary,
@@ -650,6 +643,9 @@ private fun SettingsContent(
                     onEnableRootEbpfDirectCidrBypassChange = { enabled ->
                         updateAppState { state -> state.copy(enableRootEbpfDirectCidrBypass = enabled) }
                     },
+                    onEnableRootDeepSleepChange = { enabled ->
+                        updateAppState { state -> state.copy(enableRootDeepSleep = enabled) }
+                    },
                     onEnableRootFakeIcmpChange = { enabled ->
                         updateAppState { state -> state.copy(enableRootFakeIcmp = enabled) }
                     },
@@ -679,9 +675,6 @@ private fun SettingsContent(
                 SettingsAppSection(
                     languageOptions = languageOptions,
                     languageMode = appState.languageMode,
-                    colorModeOptions = colorModeOptions,
-                    keyColorOptions = keyColorOptions,
-                    chartStyleOptions = chartStyleOptions,
                     onLanguageModeChange = { index -> updateAppState { state -> state.copy(languageMode = index) } },
                     onOpenPersonalization = { sheetState.showPersonalizationSettings = true },
                 )

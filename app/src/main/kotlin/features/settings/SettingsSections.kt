@@ -11,6 +11,8 @@ import app.modes.RunModeVpnService
 import features.enhancement.EnhancementModulePreference
 import app.modes.supportsAppListEnhancement
 import app.modes.isRootRunMode
+import app.modes.supportsRootDeepSleep
+import app.modes.supportsRootEbpfMatcher
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Arrangement
@@ -47,9 +49,6 @@ internal fun settingsTunStackOptions() = listOf(
 internal fun SettingsAppSection(
     languageOptions: List<String>,
     languageMode: Int,
-    colorModeOptions: List<String>,
-    keyColorOptions: List<String>,
-    chartStyleOptions: List<String>,
     onLanguageModeChange: (Int) -> Unit,
     onOpenPersonalization: () -> Unit,
 ) {
@@ -69,13 +68,6 @@ internal fun SettingsAppSection(
             icon = Icons.Rounded.Palette,
             onClick = onOpenPersonalization,
             accent = IconAccent.MaskPurple,
-            // Keep every personalization option reachable from the settings
-            // search even though its controls now live behind the popup.
-            optionText = personalizationSearchTerms(
-                colorModeOptions = colorModeOptions,
-                keyColorOptions = keyColorOptions,
-                chartStyleOptions = chartStyleOptions,
-            ),
         )
     }
 }
@@ -186,7 +178,6 @@ internal fun SettingsCoreSection(
                 accent = IconAccent.MaskBlueVariant,
                 icon = Icons.Rounded.Dns,
                 summary = dnsSettingsSummary,
-                optionText = listOf(stringResource(R.string.settings_dns_summary)),
                 onClick = onOpenDnsSettings,
             )
             ArrowPreference(
@@ -376,6 +367,7 @@ internal fun SettingsProxyModeSections(
     enableRootEbpfRules: Boolean,
     enableRootEbpfDirectCidrBypass: Boolean,
     enableIpv6: Boolean,
+    enableRootDeepSleep: Boolean,
     enableRootFakeIcmp: Boolean,
     enableRootIpv6Disabler: Boolean,
     externalInterfacesSummary: String,
@@ -393,6 +385,7 @@ internal fun SettingsProxyModeSections(
     onEnableRootBootScriptChange: (Boolean) -> Unit,
     onEnableRootEbpfRulesChange: (Boolean) -> Unit,
     onEnableRootEbpfDirectCidrBypassChange: (Boolean) -> Unit,
+    onEnableRootDeepSleepChange: (Boolean) -> Unit,
     onEnableRootFakeIcmpChange: (Boolean) -> Unit,
     onEnableRootIpv6DisablerChange: (Boolean) -> Unit,
     onOpenExternalInterfaces: () -> Unit,
@@ -504,16 +497,24 @@ internal fun SettingsProxyModeSections(
                     summary = stringResource(R.string.settings_service_control_summary),
                     onClick = onOpenServiceControl,
                 )
-                if (runMode != RunModeTun) {
+                if (runMode.supportsRootDeepSleep()) {
                     SwitchPreference(
-                        title = stringResource(R.string.settings_root_fake_icmp),
-                        icon = Icons.Rounded.UTurnLeft,
-                        accent = IconAccent.MaskBlue,
-                        summary = stringResource(R.string.settings_root_fake_icmp_summary),
-                        checked = enableRootFakeIcmp,
-                        onCheckedChange = onEnableRootFakeIcmpChange,
+                        title = stringResource(R.string.settings_root_deep_sleep),
+                        icon = Icons.Rounded.Bedtime,
+                        accent = IconAccent.MaskGreen,
+                        summary = stringResource(R.string.settings_root_deep_sleep_summary),
+                        checked = enableRootDeepSleep,
+                        onCheckedChange = onEnableRootDeepSleepChange,
                     )
                 }
+                SwitchPreference(
+                    title = stringResource(R.string.settings_root_fake_icmp),
+                    icon = Icons.Rounded.UTurnLeft,
+                    accent = IconAccent.MaskBlue,
+                    summary = stringResource(R.string.settings_root_fake_icmp_summary),
+                    checked = enableRootFakeIcmp,
+                    onCheckedChange = onEnableRootFakeIcmpChange,
+                )
                 if (runMode == RunModeTun && !rawState.showsReadOnlyYamlValues) {
                     ArrowPreference(
                         title = stringResource(R.string.settings_root_ebpf_bypass_direct_cidrs),
@@ -524,7 +525,7 @@ internal fun SettingsProxyModeSections(
                     )
                 }
                 AnimatedVisibility(
-                    visible = runMode != RunModeBpf2Socks && runMode != RunModeTun,
+                    visible = runMode.supportsRootEbpfMatcher(),
                     enter = AsteriskMotion.contentEnter(),
                     exit = AsteriskMotion.contentExit(),
                 ) {

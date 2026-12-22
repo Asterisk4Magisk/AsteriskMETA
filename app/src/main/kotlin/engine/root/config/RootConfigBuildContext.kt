@@ -6,6 +6,7 @@ package engine.root.config
 import android.content.ComponentName
 import android.content.Context
 import app.AppState
+import app.modes.supportsRootDeepSleep
 import app.effectiveFakeIpEnabled
 import app.effectiveLocalDnsEnabled
 import engine.mihomo.DefaultMihomoDnsFakeIpRange
@@ -93,6 +94,7 @@ private fun AppState.toRootStartConfig(
         fakeIpIpv4Pool = rootFakeIpIpv4Pool(),
         enableBoot = enableRootBootScript,
         serviceControl = serviceControl,
+        deepSleep = enableRootDeepSleep && runMode.supportsRootDeepSleep(),
         runtimeEventReceiver = runtimeEventReceiver,
         manageProviders = selectedMihomoProfileOrNull()?.disableOverrides != true,
     )

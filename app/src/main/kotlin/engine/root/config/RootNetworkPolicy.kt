@@ -34,6 +34,12 @@ internal data class RootIptablesConfig(
     val proxyApplicationUids: List<Int> = emptyList(),
 )
 
+internal fun AppState.coreManagedNetworkPolicy(): RootIptablesConfig =
+    RootIptablesConfig(
+        enableFakeIcmp = enableRootFakeIcmp,
+        externalInterfacePrefixes = tunSharedNetworkInterfaces.toTrimmedNonEmptyDistinctList().filterNot { it == "lo" },
+    )
+
 internal fun RootIptablesConfig.withAppSettings(
     context: Context,
     appState: AppState,

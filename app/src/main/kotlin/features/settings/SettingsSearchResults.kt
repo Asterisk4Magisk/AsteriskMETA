@@ -8,6 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import app.R
+import app.modes.RunModeBpf2Socks
+import app.modes.RunModeTun
+import app.modes.RunModeTun2Socks
+import app.modes.RunModeVpnService
+import app.modes.isRootRunMode
+import app.modes.supportsRootDeepSleep
+import app.modes.supportsRootEbpfMatcher
 import system.AndroidLauncherIcon
 import ui.components.IconAccent
 import ui.icons.AsteriskIcons as Icons
@@ -23,69 +30,33 @@ internal data class SettingsSearchEntry(
 internal fun filterSettingsSearchEntries(
     entries: List<SettingsSearchEntry>,
     query: String,
-): List<SettingsSearchEntry> {
-    val normalizedQuery = query.trim()
-    if (normalizedQuery.isEmpty()) return entries
-    return entries.filter { entry ->
-        entry.title.contains(normalizedQuery, ignoreCase = true) ||
-            entry.parent.contains(normalizedQuery, ignoreCase = true)
-    }
-}
+): List<SettingsSearchEntry> = entries.filter { matchesSettingsQuery(it.title, it.parent, query) }
 
-/**
- * Terms the 个性化 entry must match in settings search. Shared by the entry row
- * and the search index so the two lists can never drift apart.
- */
-@Composable
-internal fun personalizationSearchTerms(
-    colorModeOptions: List<String>,
-    keyColorOptions: List<String>,
-    chartStyleOptions: List<String>,
-): List<String> = listOf(
-    stringResource(R.string.settings_color_mode),
-    stringResource(R.string.settings_theme_color),
-    stringResource(R.string.settings_network_activity_style),
-    stringResource(R.string.settings_navigation_bar_style),
-    stringResource(R.string.option_nav_bar_classic),
-    stringResource(R.string.option_nav_bar_compact),
-    stringResource(R.string.settings_main_switch_location),
-    stringResource(R.string.option_main_switch_navigation_bar),
-    stringResource(R.string.option_main_switch_home_card),
-    stringResource(R.string.settings_auto_hide_navigation_bar),
-    stringResource(R.string.settings_auto_hide_navigation_bar_summary),
-) + colorModeOptions + keyColorOptions + chartStyleOptions
+private fun Int.showsTunSettings(): Boolean =
+    this == RunModeVpnService || this == RunModeTun || this == RunModeTun2Socks
 
 @Composable
 internal fun settingsTopLevelSearchItems(
     runMode: Int,
-    colorModeOptions: List<String>,
-    keyColorOptions: List<String>,
-    chartStyleOptions: List<String>,
-    languageOptions: List<String>,
-    languageMode: Int,
-    rawConfigEnabled: Boolean,
+    enableIpv6: Boolean,
+    enableRootEbpfRules: Boolean,
+    rawState: SettingsRawConfigState,
     showAutoSwitch: Boolean,
-    coreLogLevel: Int,
-    runModeOptions: List<String>,
-    selectedRunModeIndex: Int,
     dnsSummary: String,
     snifferSummary: String,
     localProxySummary: String,
     overrideScriptSummary: String,
     tunSummary: String,
+    tunBypassRuleSetsSummary: String,
     externalInterfacesSummary: String,
     ignoredInterfacesSummary: String,
     privateAddressesSummary: String,
 ): List<SettingsSearchItem> {
-    fun optionValue(options: List<String>, index: Int): String =
-        options.getOrNull(index).orEmpty()
+    val rawConfigEnabled = rawState.showsReadOnlyYamlValues
+    val raw = rawState.snapshot
+    fun rawSummary(path: String?, fallback: String = ""): String =
+        if (rawConfigEnabled) path ?: rawState.unavailableReason.orEmpty() else fallback
 
-    val obsoleteTunTitles = setOf(
-        stringResource(R.string.settings_root_ebpf_matcher),
-        stringResource(R.string.settings_root_ebpf_bypass_direct_cidrs),
-        stringResource(R.string.settings_ignored_interfaces),
-        stringResource(R.string.settings_private_addresses),
-    )
     return listOfNotNull(
         SettingsSearchItem(
             SettingsSectionId.Privacy,
@@ -110,19 +81,10 @@ internal fun settingsTopLevelSearchItems(
             SettingsSectionId.Apps,
             stringResource(R.string.settings_personalization),
             stringResource(R.string.settings_personalization_summary),
-            // The personalization controls live in a popup; expose their
-            // labels and choices so search still finds them.
-            optionText = personalizationSearchTerms(
-                colorModeOptions = colorModeOptions,
-                keyColorOptions = keyColorOptions,
-                chartStyleOptions = chartStyleOptions,
-            ),
         ),
         SettingsSearchItem(
             SettingsSectionId.Apps,
             stringResource(R.string.settings_language),
-            value = optionValue(languageOptions, languageMode),
-            optionText = languageOptions,
         ),
         SettingsSearchItem(
             SettingsSectionId.Core,
@@ -137,10 +99,13 @@ internal fun settingsTopLevelSearchItems(
         SettingsSearchItem(
             SettingsSectionId.Core,
             stringResource(R.string.settings_dns),
-            dnsSummary,
-            optionText = listOf(stringResource(R.string.settings_dns_summary)),
+            rawSummary(raw?.let { "DNS hijack · ${it.dnsHijack.path}" }, dnsSummary),
         ),
-        SettingsSearchItem(SettingsSectionId.Core, stringResource(R.string.settings_sniffer), snifferSummary),
+        SettingsSearchItem(
+            SettingsSectionId.Core,
+            stringResource(R.string.settings_sniffer),
+            rawSummary(raw?.snifferEnabled?.path, snifferSummary),
+        ),
         SettingsSearchItem(SettingsSectionId.Core, stringResource(R.string.connection_test_settings_title), stringResource(R.string.connection_test_settings_summary)),
         if (showAutoSwitch) {
             SettingsSearchItem(
@@ -154,7 +119,7 @@ internal fun settingsTopLevelSearchItems(
             SettingsSearchItem(
                 SettingsSectionId.Core,
                 stringResource(R.string.settings_geodata_mode),
-                stringResource(R.string.settings_geodata_mode_summary),
+                rawSummary(raw?.geodataMode?.path),
             )
         } else {
             null
@@ -163,7 +128,7 @@ internal fun settingsTopLevelSearchItems(
             SettingsSearchItem(
                 SettingsSectionId.Core,
                 stringResource(R.string.settings_geodata_loader),
-                stringResource(R.string.settings_geodata_loader_summary),
+                rawSummary(raw?.geodataLoader?.path),
             )
         } else {
             SettingsSearchItem(
@@ -175,39 +140,44 @@ internal fun settingsTopLevelSearchItems(
         SettingsSearchItem(
             SettingsSectionId.Core,
             stringResource(R.string.settings_log_level),
-            value = optionValue(SettingsLogLevelOptions, coreLogLevel),
-            optionText = SettingsLogLevelOptions,
+            rawSummary(raw?.logLevel?.path),
         ),
         SettingsSearchItem(
             SettingsSectionId.Advanced,
             stringResource(R.string.settings_broadcast_control),
             stringResource(R.string.settings_broadcast_control_summary),
         ),
-        SettingsSearchItem(SettingsSectionId.Advanced, "IPv6", stringResource(R.string.settings_ipv6_summary)),
         SettingsSearchItem(
+            SettingsSectionId.Advanced,
+            "IPv6",
+            rawSummary(raw?.ipv6?.path, stringResource(R.string.settings_ipv6_summary)),
+        ),
+        if (enableIpv6 && !rawConfigEnabled) SettingsSearchItem(
             SettingsSectionId.Advanced,
             stringResource(R.string.settings_ipv6_prefer),
             stringResource(R.string.settings_ipv6_prefer_summary),
-        ),
+        ) else null,
         SettingsSearchItem(
             SettingsSectionId.Advanced,
             stringResource(R.string.mihomo_profile_override_script),
-            overrideScriptSummary,
+            if (rawConfigEnabled) "" else overrideScriptSummary,
         ),
         SettingsSearchItem(
             SettingsSectionId.Advanced,
             stringResource(R.string.settings_run_mode),
-            value = optionValue(runModeOptions, selectedRunModeIndex),
-            optionText = runModeOptions,
         ),
-        SettingsSearchItem(SettingsSectionId.Vpn, stringResource(R.string.settings_local_proxy), localProxySummary),
+        SettingsSearchItem(
+            SettingsSectionId.Proxy,
+            stringResource(R.string.settings_local_proxy),
+            rawSummary(raw?.socksInbound?.path, localProxySummary),
+        ),
         SettingsSearchItem(
             SettingsSectionId.Vpn,
             stringResource(R.string.settings_start_on_boot),
             stringResource(R.string.settings_auto_connect_summary),
         ),
         SettingsSearchItem(
-            SettingsSectionId.Vpn,
+            SettingsSectionId.Proxy,
             stringResource(R.string.settings_traffic_stats_notification),
             stringResource(R.string.settings_traffic_stats_notification_summary),
         ),
@@ -230,7 +200,11 @@ internal fun settingsTopLevelSearchItems(
             stringResource(R.string.settings_vpn_hev_tun),
             stringResource(R.string.settings_vpn_hev_tun_summary),
         ),
-        SettingsSearchItem(SettingsSectionId.Vpn, stringResource(R.string.settings_tun), tunSummary),
+        SettingsSearchItem(
+            SettingsSectionId.Tun,
+            stringResource(R.string.settings_tun),
+            if (runMode == RunModeTun) rawSummary(raw?.tunInbound?.path, tunSummary) else tunSummary,
+        ),
         SettingsSearchItem(
             SettingsSectionId.Tproxy,
             stringResource(R.string.settings_start_on_boot),
@@ -238,22 +212,59 @@ internal fun settingsTopLevelSearchItems(
         ),
         SettingsSearchItem(
             SettingsSectionId.Tproxy,
-            stringResource(R.string.settings_root_ebpf_matcher),
-            stringResource(R.string.settings_root_ebpf_matcher_summary),
+            stringResource(R.string.settings_service_control),
+            stringResource(R.string.settings_service_control_summary),
         ),
+        if (runMode.supportsRootDeepSleep()) SettingsSearchItem(
+            SettingsSectionId.Tproxy,
+            stringResource(R.string.settings_root_deep_sleep),
+            stringResource(R.string.settings_root_deep_sleep_summary),
+        ) else null,
         SettingsSearchItem(
             SettingsSectionId.Tproxy,
-            stringResource(R.string.settings_root_ebpf_bypass_direct_cidrs),
-            stringResource(R.string.settings_root_ebpf_bypass_direct_cidrs_summary),
+            stringResource(R.string.settings_root_fake_icmp),
+            stringResource(R.string.settings_root_fake_icmp_summary),
         ),
-        SettingsSearchItem(
+        if (runMode.supportsRootEbpfMatcher()) SettingsSearchItem(
+            SettingsSectionId.Tproxy,
+            stringResource(R.string.settings_root_ebpf_matcher),
+            stringResource(R.string.settings_root_ebpf_matcher_summary),
+        ) else null,
+        if (runMode == RunModeTun && !rawConfigEnabled) {
+            SettingsSearchItem(
+                SettingsSectionId.Tproxy,
+                stringResource(R.string.settings_root_ebpf_bypass_direct_cidrs),
+                tunBypassRuleSetsSummary,
+            )
+        } else if (runMode != RunModeTun && (enableRootEbpfRules || runMode == RunModeBpf2Socks)) {
+            SettingsSearchItem(
+                SettingsSectionId.Tproxy,
+                stringResource(R.string.settings_root_ebpf_bypass_direct_cidrs),
+                stringResource(R.string.settings_root_ebpf_bypass_direct_cidrs_summary),
+            )
+        } else null,
+        if (!enableIpv6) SettingsSearchItem(
             SettingsSectionId.Tproxy,
             stringResource(R.string.settings_root_ipv6_disabler),
             stringResource(R.string.settings_root_ipv6_disabler_summary),
+        ) else null,
+        SettingsSearchItem(
+            SettingsSectionId.Tproxy,
+            stringResource(
+                if (runMode == RunModeTun) R.string.settings_tun_shared_network else R.string.settings_external_interfaces,
+            ),
+            externalInterfacesSummary,
         ),
-        SettingsSearchItem(SettingsSectionId.Tproxy, stringResource(if (runMode == app.modes.RunModeTun) R.string.settings_tun_shared_network else R.string.settings_external_interfaces), externalInterfacesSummary),
-        SettingsSearchItem(SettingsSectionId.Tproxy, stringResource(R.string.settings_ignored_interfaces), ignoredInterfacesSummary),
-        SettingsSearchItem(SettingsSectionId.Tproxy, stringResource(R.string.settings_private_addresses), privateAddressesSummary),
+        if (runMode != RunModeTun) SettingsSearchItem(
+            SettingsSectionId.Tproxy,
+            stringResource(R.string.settings_ignored_interfaces),
+            ignoredInterfacesSummary,
+        ) else null,
+        if (runMode != RunModeTun) SettingsSearchItem(
+            SettingsSectionId.Tproxy,
+            stringResource(R.string.settings_private_addresses),
+            privateAddressesSummary,
+        ) else null,
         SettingsSearchItem(SettingsSectionId.Logs, stringResource(R.string.core_logs_title)),
         SettingsSearchItem(SettingsSectionId.Logs, stringResource(R.string.settings_logcat)),
         SettingsSearchItem(
@@ -268,12 +279,14 @@ internal fun settingsTopLevelSearchItems(
         ),
         SettingsSearchItem(SettingsSectionId.About, stringResource(R.string.settings_about_project)),
         SettingsSearchItem(SettingsSectionId.About, stringResource(R.string.settings_open_source_licenses)),
-        SettingsSearchItem(
-            SettingsSectionId.Advanced,
-            title = "Boolean",
-            optionText = listOf("true", "false"),
-        ),
-    ).filterNot { runMode == app.modes.RunModeTun && it.title in obsoleteTunTitles }
+    ).filter { item ->
+        when (item.section) {
+            SettingsSectionId.Vpn -> runMode == RunModeVpnService
+            SettingsSectionId.Tproxy -> runMode.isRootRunMode()
+            SettingsSectionId.Tun -> runMode.showsTunSettings()
+            else -> true
+        }
+    }
 }
 
 @Composable
@@ -301,7 +314,6 @@ internal fun SettingsNestedSearchResults(
 internal fun settingsNestedSearchEntries(
     runMode: Int,
     showTunStack: Boolean,
-    onOpenTunBypassRuleSets: () -> Unit,
     onOpenDns: () -> Unit,
     onOpenSniffer: () -> Unit,
     onOpenOther: () -> Unit,
@@ -310,9 +322,6 @@ internal fun settingsNestedSearchEntries(
     onOpenLocalProxy: () -> Unit,
     onOpenTun: () -> Unit,
     onOpenExternalInterfaces: () -> Unit,
-    onOpenServiceControl: () -> Unit,
-    onOpenIgnoredInterfaces: () -> Unit,
-    onOpenPrivateAddresses: () -> Unit,
 ): List<SettingsSearchEntry> {
     val dns = stringResource(R.string.settings_dns)
     val sniffer = stringResource(R.string.settings_sniffer)
@@ -355,9 +364,6 @@ internal fun settingsNestedSearchEntries(
     val localProxy = stringResource(R.string.settings_local_proxy)
     val tun = stringResource(R.string.settings_tun)
     val externalInterfaces = stringResource(R.string.settings_external_interfaces)
-    val ignoredInterfaces = stringResource(R.string.settings_ignored_interfaces)
-    val serviceControl = stringResource(R.string.settings_service_control)
-    val privateAddresses = stringResource(R.string.settings_private_addresses)
 
     val dnsItems = listOf(
         stringResource(R.string.settings_dns_override),
@@ -428,21 +434,15 @@ internal fun settingsNestedSearchEntries(
         dnsItems.forEach { add(SettingsSearchEntry(it, dns, Icons.Rounded.Dns, IconAccent.MaskBlueVariant, onOpenDns)) }
         snifferItems.forEach { add(SettingsSearchEntry(it, sniffer, Icons.Rounded.TravelExplore, IconAccent.MaskGreen, onOpenSniffer)) }
         otherItems.forEach { add(SettingsSearchEntry(it, other, Icons.Rounded.Widgets, IconAccent.MaskGrey, onOpenOther)) }
-        if (runMode != app.modes.RunModeVpnService) {
+        if (runMode != RunModeVpnService) {
             otherExternalControlItems.forEach { add(SettingsSearchEntry(it, other, Icons.Rounded.Widgets, IconAccent.MaskGrey, onOpenOther)) }
         }
         localProxyItems.forEach { add(SettingsSearchEntry(it, localProxy, Icons.Rounded.Router, IconAccent.MaskBlue, onOpenLocalProxy)) }
-        tunItems.forEach { add(SettingsSearchEntry(it, tun, Icons.Rounded.SettingsInputComponent, IconAccent.MaskBlueVariant, onOpenTun)) }
-        if (runMode == app.modes.RunModeTun) {
-            add(SettingsSearchEntry(stringResource(R.string.settings_tun_shared_network), tun, Icons.Rounded.Cable, IconAccent.MaskGrey, onOpenExternalInterfaces))
-            add(SettingsSearchEntry(stringResource(R.string.settings_root_ebpf_bypass_direct_cidrs), tun, Icons.Rounded.Route, IconAccent.MaskGreen, onOpenTunBypassRuleSets))
-        } else {
-            externalItems.forEach { add(SettingsSearchEntry(it, externalInterfaces, Icons.Rounded.Cable, IconAccent.MaskGrey, onOpenExternalInterfaces)) }
+        if (runMode.showsTunSettings()) {
+            tunItems.forEach { add(SettingsSearchEntry(it, tun, Icons.Rounded.SettingsInputComponent, IconAccent.MaskBlueVariant, onOpenTun)) }
         }
-        add(SettingsSearchEntry(serviceControl, serviceControl, Icons.Rounded.PowerSettingsNew, IconAccent.MaskPink, onOpenServiceControl))
-        if (runMode != app.modes.RunModeTun) {
-            add(SettingsSearchEntry(ignoredInterfaces, ignoredInterfaces, Icons.Rounded.Block, IconAccent.MaskRed, onOpenIgnoredInterfaces))
-            add(SettingsSearchEntry(privateAddresses, privateAddresses, Icons.Rounded.HomeWork, IconAccent.MaskOrange, onOpenPrivateAddresses))
+        if (runMode.isRootRunMode() && runMode != RunModeTun) {
+            externalItems.forEach { add(SettingsSearchEntry(it, externalInterfaces, Icons.Rounded.Cable, IconAccent.MaskGrey, onOpenExternalInterfaces)) }
         }
     }
 }
