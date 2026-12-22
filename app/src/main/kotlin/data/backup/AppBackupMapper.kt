@@ -8,6 +8,7 @@ import features.settings.withNormalizedConnectionTestSettings
 import features.settings.ConnectionTestDefaultsVersion
 import app.AppState
 import app.modes.normalizeMainSwitchLocation
+import app.modes.normalizeQuickSettingsTileLongPress
 import app.modes.normalizeNavigationBarStyle
 import app.modes.normalizeNetworkActivityStyle
 import features.settings.AutoSwitchSettings
@@ -83,6 +84,7 @@ private fun AppState.toBackupSettings(): AppBackupSettings =
         autoHideNavigationBar = autoHideNavigationBar,
         navigationBarStyle = navigationBarStyle,
         mainSwitchLocation = mainSwitchLocation,
+        quickSettingsTileLongPress = quickSettingsTileLongPress,
         mihomoMode = mihomoMode,
         mihomoProxyInterruptConnections = mihomoProxyInterruptConnections,
         mihomoProxyExcludeNotSelectable = mihomoProxyExcludeNotSelectable,
@@ -323,6 +325,7 @@ private fun AppBackupData.toAppState(): AppState {
         autoHideNavigationBar = settings.autoHideNavigationBar,
         navigationBarStyle = normalizeNavigationBarStyle(settings.navigationBarStyle),
         mainSwitchLocation = normalizeMainSwitchLocation(settings.mainSwitchLocation),
+        quickSettingsTileLongPress = normalizeQuickSettingsTileLongPress(settings.quickSettingsTileLongPress),
         mihomoProfiles = restoredProfiles,
         nextMihomoProfileId = nextId(defaults.nextMihomoProfileId, restoredProfiles.map(MihomoProfileState::id)),
         selectedMihomoProfileId = restoredSelectedProfileId,

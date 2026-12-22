@@ -1284,6 +1284,9 @@
     <string name="settings_main_switch_location">主开关位置</string>
     <string name="option_main_switch_navigation_bar">导航栏</string>
     <string name="option_main_switch_home_card">首页卡片</string>
+    <string name="settings_quick_settings_tile_long_press">长按控制中心磁贴</string>
+    <string name="option_quick_settings_tile_open_app">打开应用</string>
+    <string name="option_quick_settings_tile_switch_proxy">切换代理</string>
     <string name="settings_auto_hide_navigation_bar">自动隐藏导航栏</string>
     <string name="settings_auto_hide_navigation_bar_summary">开启后上滑页面自动隐藏底部导航栏</string>
     <string name="theme_color_blue">默认蓝</string>

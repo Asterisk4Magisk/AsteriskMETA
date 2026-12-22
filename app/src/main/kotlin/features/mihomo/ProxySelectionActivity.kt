@@ -14,15 +14,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.AppState
 import app.AsteriskApplication
@@ -33,6 +41,7 @@ import app.collectAppChromeState
 import app.collectAppState
 import app.effects.MihomoRuntimeSynchronizer
 import app.effects.ProxyStatusSynchronizer
+import app.modes.QuickSettingsTileLongPressOpenApp
 import app.observeScreenshotProtection
 import data.AppSettingsPreferences
 import features.quicksettings.ProxyQuickSettingsTileService
@@ -43,11 +52,13 @@ import system.currentSystemUiSnapshot
 import system.setRecentTasksHidden
 import ui.AppTheme
 import ui.components.AsteriskModalBottomSheet
+import ui.components.LocalSheetDragHandleModifier
 import ui.feedback.AndroidToastTipNotifier
 import ui.icons.AsteriskIcons as Icons
 import ui.keyColorFor
 import ui.layout.LocalAdaptiveWindow
 import ui.layout.rememberAdaptiveWindow
+import ui.theme.AsteriskShapeTokens
 
 class ProxySelectionActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -79,8 +90,11 @@ class ProxySelectionActivity : ComponentActivity() {
         if (shouldOpenMain(intent)) openMain()
     }
 
-    private fun shouldOpenMain(intent: Intent): Boolean =
-        intent.action == TileService.ACTION_QS_TILE_PREFERENCES && !ProxyQuickSettingsTileService.isTileActive
+    private fun shouldOpenMain(intent: Intent): Boolean {
+        if (intent.action != TileService.ACTION_QS_TILE_PREFERENCES) return false
+        val action = (application as AsteriskApplication).stateStore.state.value.quickSettingsTileLongPress
+        return action == QuickSettingsTileLongPressOpenApp || !ProxyQuickSettingsTileService.isTileActive
+    }
 
     private fun openMain() {
         startActivity(AndroidLauncherIcon.launchIntent(this))
@@ -127,13 +141,24 @@ private fun ProxySelectionSheet(
                 LocalIsWideScreen provides false,
             ) {
                 val sheetColor = MaterialTheme.colorScheme.surface
+                val sheetHeightFraction = if (window.width > window.height) {
+                    ProxySelectionLandscapeHeightFraction
+                } else {
+                    ProxySelectionPortraitHeightFraction
+                }
                 AsteriskModalBottomSheet(
                     show = true,
                     onDismissRequest = onDismiss,
                     containerColor = sheetColor,
                     foldedDismissGestures = true,
+                    showDragHandle = false,
                 ) {
-                    Box(Modifier.fillMaxWidth().height(window.height * 0.85f)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(window.height * sheetHeightFraction)
+                            .clip(AsteriskShapeTokens.Sheet),
+                    ) {
                         MihomoProxyContent(
                             padding = PaddingValues(0.dp),
                             appState = appState,
@@ -145,10 +170,11 @@ private fun ProxySelectionSheet(
                             onOpenProviders = null,
                             onOpenConfigurations = onOpenMain,
                             containerColor = sheetColor,
-                            navigationIcon = {
-                                IconButton(onClick = onDismiss) {
-                                    Icon(Icons.Rounded.Close, stringResource(R.string.common_close))
-                                }
+                            topBarHeader = {
+                                CompactSheetDragHandle(
+                                    onDismiss = onDismiss,
+                                    modifier = LocalSheetDragHandleModifier.current,
+                                )
                             },
                             extraActions = {
                                 IconButton(onClick = onOpenMain) {
@@ -162,6 +188,37 @@ private fun ProxySelectionSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+private const val ProxySelectionPortraitHeightFraction = 0.75f
+private const val ProxySelectionLandscapeHeightFraction = 0.85f
+
+@Composable
+private fun CompactSheetDragHandle(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val closeLabel = stringResource(R.string.common_close)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = closeLabel
+                dismiss(label = closeLabel) {
+                    onDismiss()
+                    true
+                }
+            }
+            .padding(top = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+            shape = MaterialTheme.shapes.extraLarge,
+        ) {
+            Box(Modifier.size(width = 32.dp, height = 4.dp))
         }
     }
 }

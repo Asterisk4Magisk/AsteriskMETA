@@ -333,6 +333,9 @@ internal fun DialogSystemBarAppearance() {
     val window = (view.parent as? DialogWindowProvider)?.window ?: return
     val isDark = isInDarkTheme()
     SideEffect {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         WindowCompat.getInsetsController(window, view).apply {
             isAppearanceLightStatusBars = !isDark
             isAppearanceLightNavigationBars = !isDark

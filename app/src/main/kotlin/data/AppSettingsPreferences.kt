@@ -19,6 +19,7 @@ import features.settings.servicecontrol.ServiceControlWifi
 import features.settings.servicecontrol.ServiceControlWifiRule
 import app.modes.normalizeColorMode
 import app.modes.normalizeMainSwitchLocation
+import app.modes.normalizeQuickSettingsTileLongPress
 import app.modes.normalizeNavigationBarStyle
 import app.modes.normalizeNetworkActivityStyle
 import androidx.core.content.edit
@@ -82,6 +83,9 @@ internal class AppSettingsPreferences(
             ),
             mainSwitchLocation = normalizeMainSwitchLocation(
                 preferences.getInt(KeyMainSwitchLocation, defaults.mainSwitchLocation),
+            ),
+            quickSettingsTileLongPress = normalizeQuickSettingsTileLongPress(
+                preferences.getInt(KeyQuickSettingsTileLongPress, defaults.quickSettingsTileLongPress),
             ),
             nextMihomoProfileId = preferences.getInt(KeyNextMihomoProfileId, defaults.nextMihomoProfileId),
             nextMihomoOverrideScriptId = preferences.getInt(
@@ -380,6 +384,7 @@ internal class AppSettingsPreferences(
             .putBoolean(KeyAutoHideNavigationBar, state.autoHideNavigationBar)
             .putInt(KeyNavigationBarStyle, state.navigationBarStyle)
             .putInt(KeyMainSwitchLocation, state.mainSwitchLocation)
+            .putInt(KeyQuickSettingsTileLongPress, state.quickSettingsTileLongPress)
             .putInt(KeyNextMihomoProfileId, state.nextMihomoProfileId)
             .putInt(KeyNextMihomoOverrideScriptId, state.nextMihomoOverrideScriptId)
             .putInt(KeySelectedMihomoProfileId, state.selectedMihomoProfileId)
@@ -633,6 +638,7 @@ private const val KeyHideLauncherIcon = "hide_launcher_icon"
 private const val KeyAutoHideNavigationBar = "auto_hide_navigation_bar"
 private const val KeyNavigationBarStyle = "navigation_bar_style"
 private const val KeyMainSwitchLocation = "main_switch_location"
+private const val KeyQuickSettingsTileLongPress = "quick_settings_tile_long_press"
 private const val KeyNextMihomoProfileId = "next_mihomo_profile_id"
 private const val KeyNextMihomoOverrideScriptId = "next_mihomo_override_script_id"
 private const val KeySelectedMihomoProfileId = "selected_mihomo_profile_id"

@@ -123,6 +123,7 @@ import ui.components.AsteriskCodeSearchHost
 import ui.components.rememberAsteriskCodeSearchState
 import ui.components.AsteriskExpansionIndicator
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskNoWrapTextField
 import ui.layout.pageContentPaddingWithCutout
 import ui.theme.AsteriskMotion
@@ -1160,6 +1161,7 @@ private fun FileProfilePropertiesSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
         ) {

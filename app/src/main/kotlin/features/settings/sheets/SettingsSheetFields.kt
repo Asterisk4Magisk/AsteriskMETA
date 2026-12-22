@@ -28,6 +28,7 @@ import engine.network.toPortOrNull
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import ui.components.StringListStatusText
+import ui.components.sheetBottomInsetPadding
 
 private val SettingsSheetHorizontalPadding = 16.dp
 
@@ -40,6 +41,7 @@ internal fun SettingsSheetContent(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .sheetBottomInsetPadding()
             .padding(bottom = 24.dp),
         content = content,
     )

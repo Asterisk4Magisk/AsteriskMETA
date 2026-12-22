@@ -38,6 +38,8 @@ import app.modes.MainSwitchLocationHomeCard
 import app.modes.MainSwitchLocationNavigationBar
 import app.modes.NavigationBarStyleClassic
 import app.modes.NavigationBarStyleCompact
+import app.modes.QuickSettingsTileLongPressOpenApp
+import app.modes.QuickSettingsTileLongPressSwitchProxy
 import ui.KeyColors
 import ui.components.AsteriskSegmentItem
 import ui.components.AsteriskSegmentedControl
@@ -66,12 +68,14 @@ internal fun PersonalizationSettingsContent(
     networkActivityStyle: Int,
     navigationBarStyle: Int,
     mainSwitchLocation: Int,
+    quickSettingsTileLongPress: Int,
     autoHideNavigationBar: Boolean,
     onColorModeChange: (Int) -> Unit,
     onSeedIndexChange: (Int) -> Unit,
     onNetworkActivityStyleChange: (Int) -> Unit,
     onNavigationBarStyleChange: (Int) -> Unit,
     onMainSwitchLocationChange: (Int) -> Unit,
+    onQuickSettingsTileLongPressChange: (Int) -> Unit,
     onAutoHideNavigationBarChange: (Boolean) -> Unit,
 ) {
     SettingsSegmentedRow(
@@ -112,6 +116,16 @@ internal fun PersonalizationSettingsContent(
         values = listOf(MainSwitchLocationNavigationBar, MainSwitchLocationHomeCard),
         selectedIndex = mainSwitchLocation,
         onSelectedIndexChange = onMainSwitchLocationChange,
+    )
+    SettingsSegmentedRow(
+        title = stringResource(R.string.settings_quick_settings_tile_long_press),
+        options = listOf(
+            stringResource(R.string.option_quick_settings_tile_open_app),
+            stringResource(R.string.option_quick_settings_tile_switch_proxy),
+        ),
+        values = listOf(QuickSettingsTileLongPressOpenApp, QuickSettingsTileLongPressSwitchProxy),
+        selectedIndex = quickSettingsTileLongPress,
+        onSelectedIndexChange = onQuickSettingsTileLongPressChange,
     )
     SwitchPreference(
         title = stringResource(R.string.settings_auto_hide_navigation_bar),

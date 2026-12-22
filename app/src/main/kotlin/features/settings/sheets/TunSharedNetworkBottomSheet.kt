@@ -3,8 +3,9 @@
 
 package features.settings.sheets
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import app.R
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.components.StringListEditor
+import ui.components.sheetBottomInsetPadding
 import ui.text.formatTemplate
 import utils.toTrimmedNonEmptyDistinctList
 
@@ -64,9 +66,7 @@ internal fun TunSharedNetworkBottomSheet(
         onDismissRequest = onDismissRequest,
     ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             item {
                 StringListEditor(
@@ -81,6 +81,9 @@ internal fun TunSharedNetworkBottomSheet(
                     validateInput = { value -> if (isMihomoTunSharedInterface(value)) null else invalidMessage },
                     onPendingChange = { editorPending = it },
                 )
+            }
+            item {
+                Spacer(Modifier.sheetBottomInsetPadding().height(24.dp))
             }
         }
     }

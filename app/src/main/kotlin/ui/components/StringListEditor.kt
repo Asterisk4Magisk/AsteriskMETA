@@ -430,7 +430,13 @@ private fun StringListBulkEditorSheet(
             )
         },
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .sheetBottomInsetPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp),
+        ) {
             AsteriskNoWrapTextField(
                 value = value,
                 onValueChange = onValueChange,

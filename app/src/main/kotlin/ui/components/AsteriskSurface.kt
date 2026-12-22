@@ -12,6 +12,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.OverscrollEffect
+import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -47,6 +50,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +70,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -78,6 +83,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.R
+import ui.DialogSystemBarAppearance
 import ui.layout.LocalAdaptiveWindow
 import ui.layout.LocalSheetHandlesHorizontalInsets
 import ui.layout.avoidFold
@@ -110,6 +116,8 @@ internal fun AsteriskPageCard(
     )
 }
 
+internal val LocalSheetDragHandleModifier = compositionLocalOf<Modifier> { Modifier }
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun AsteriskModalBottomSheet(
@@ -119,6 +127,7 @@ internal fun AsteriskModalBottomSheet(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     dismissEnabled: Boolean = true,
     foldedDismissGestures: Boolean = false,
+    showDragHandle: Boolean = true,
     title: String? = null,
     startAction: @Composable () -> Unit = EmptySheetAction,
     endAction: @Composable () -> Unit = EmptySheetAction,
@@ -196,6 +205,7 @@ internal fun AsteriskModalBottomSheet(
                 dismissOnClickOutside = false,
             ),
         ) {
+            DialogSystemBarAppearance()
             Box(Modifier.fillMaxSize()) {
                 if (canDismiss && foldedDismissGestures) {
                     Box(
@@ -222,44 +232,59 @@ internal fun AsteriskModalBottomSheet(
                             shape = AsteriskShapeTokens.Sheet,
                             color = containerColor,
                         ) {
+                            val foldedDragModifier = if (canDismiss && foldedDismissGestures) {
+                                Modifier.pointerInput(dismissDistance) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = { dragging = true },
+                                        onDragCancel = {
+                                            dragging = false
+                                            dragOffset = 0f
+                                        },
+                                        onDragEnd = {
+                                            dragging = false
+                                            if (dragOffset >= dismissDistance &&
+                                                currentShow && currentDismissEnabled
+                                            ) {
+                                                currentOnDismiss()
+                                                scope.launch {
+                                                    withFrameNanos { }
+                                                    if (currentShow) dragOffset = 0f
+                                                }
+                                            } else {
+                                                dragOffset = 0f
+                                            }
+                                        },
+                                        onVerticalDrag = { _, delta ->
+                                            dragOffset = (dragOffset + delta).coerceAtLeast(0f)
+                                        },
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            }
                             Column {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().then(
-                                        if (canDismiss && foldedDismissGestures) {
-                                            Modifier.pointerInput(dismissDistance) {
-                                                detectVerticalDragGestures(
-                                                    onDragStart = { dragging = true },
-                                                    onDragCancel = {
-                                                        dragging = false
-                                                        dragOffset = 0f
-                                                    },
-                                                    onDragEnd = {
-                                                        dragging = false
-                                                        if (dragOffset >= dismissDistance &&
-                                                            currentShow && currentDismissEnabled
-                                                        ) {
-                                                            currentOnDismiss()
-                                                            scope.launch {
-                                                                withFrameNanos { }
-                                                                if (currentShow) dragOffset = 0f
-                                                            }
-                                                        } else {
-                                                            dragOffset = 0f
-                                                        }
-                                                    },
-                                                    onVerticalDrag = { _, delta ->
-                                                        dragOffset = (dragOffset + delta).coerceAtLeast(0f)
-                                                    },
-                                                )
-                                            }
-                                        } else Modifier,
+                                        if (showDragHandle) foldedDragModifier else Modifier,
                                     ),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    if (dismissEnabled && foldedDismissGestures) BottomSheetDefaults.DragHandle()
+                                    if (showDragHandle && dismissEnabled && foldedDismissGestures) {
+                                        BottomSheetDefaults.DragHandle()
+                                    }
                                     AsteriskSheetHeader(title, startAction, endAction, compact = true)
                                 }
-                                Box(Modifier.weight(1f, fill = false)) { sheetContent() }
+                                Box(Modifier.weight(1f, fill = false)) {
+                                    CompositionLocalProvider(
+                                        LocalSheetDragHandleModifier provides if (showDragHandle) {
+                                            Modifier
+                                        } else {
+                                            foldedDragModifier
+                                        },
+                                    ) {
+                                        sheetContent()
+                                    }
+                                }
                             }
                         }
                     }
@@ -282,29 +307,40 @@ internal fun AsteriskModalBottomSheet(
             sheetGesturesEnabled = dismissEnabled,
             shape = AsteriskShapeTokens.Sheet,
             containerColor = containerColor,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
+            dragHandle = if (showDragHandle) {
+                { BottomSheetDefaults.DragHandle() }
+            } else {
+                null
+            },
             contentWindowInsets = {
                 WindowInsets.safeDrawing
-                    .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                    .only(WindowInsetsSides.Horizontal)
                     .union(WindowInsets.ime)
             },
         ) {
+            DialogSystemBarAppearance()
             MaterialTheme(motionScheme = contentMotionScheme) {
-                Column(
-                    modifier = Modifier
-                        .nestedScroll(contentScrollConnection)
-                        .pointerInput(contentScrollConnection) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                contentScrollConnection.startGesture()
-                                do {
-                                    val event = awaitPointerEvent()
-                                } while (event.changes.any { change -> change.pressed })
-                            }
-                        },
-                ) {
-                    AsteriskSheetHeader(title, startAction, endAction)
-                    sheetContent()
+                val baseOverscrollFactory = LocalOverscrollFactory.current
+                val sheetOverscrollFactory = remember(baseOverscrollFactory) {
+                    baseOverscrollFactory?.let(::SheetSafeOverscrollFactory)
+                }
+                CompositionLocalProvider(LocalOverscrollFactory provides sheetOverscrollFactory) {
+                    Column(
+                        modifier = Modifier
+                            .nestedScroll(contentScrollConnection)
+                            .pointerInput(contentScrollConnection) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    contentScrollConnection.startGesture()
+                                    do {
+                                        val event = awaitPointerEvent()
+                                    } while (event.changes.any { change -> change.pressed })
+                                }
+                            },
+                    ) {
+                        AsteriskSheetHeader(title, startAction, endAction)
+                        sheetContent()
+                    }
                 }
             }
         }
@@ -424,5 +460,68 @@ private class SheetContentNestedScrollConnection : NestedScrollConnection {
         }
     }
 }
+
+// Material 3's ModalBottomSheet onPostFling returns the child's consumed.x as if
+// the sheet also consumed it, causing ScrollingLogic to double-count horizontal
+// fling velocity and trigger a reverse EdgeEffect stretch mid-list. Clamp the
+// reported horizontal consumption to the available velocity supplied to the fling.
+private class SheetSafeOverscrollFactory(
+    private val delegate: OverscrollFactory,
+) : OverscrollFactory {
+    override fun createOverscrollEffect(): OverscrollEffect =
+        SheetSafeOverscrollEffect(delegate.createOverscrollEffect())
+
+    override fun equals(other: Any?): Boolean =
+        this === other || (other is SheetSafeOverscrollFactory && delegate == other.delegate)
+
+    override fun hashCode(): Int = delegate.hashCode()
+}
+
+private class SheetSafeOverscrollEffect(
+    private val delegate: OverscrollEffect,
+) : OverscrollEffect {
+    override fun applyToScroll(
+        delta: Offset,
+        source: NestedScrollSource,
+        performScroll: (Offset) -> Offset,
+    ): Offset = delegate.applyToScroll(delta, source, performScroll)
+
+    override suspend fun applyToFling(
+        velocity: Velocity,
+        performFling: suspend (Velocity) -> Velocity,
+    ) {
+        delegate.applyToFling(velocity) { available ->
+            val consumed = performFling(available)
+            clampConsumedHorizontalVelocity(available, consumed)
+        }
+    }
+
+    override val isInProgress: Boolean
+        get() = delegate.isInProgress
+
+    override val node: DelegatableNode
+        get() = delegate.node
+}
+
+internal fun clampConsumedHorizontalVelocity(
+    available: Velocity,
+    consumed: Velocity,
+): Velocity {
+    val clampedX = when {
+        available.x > 0f -> consumed.x.coerceIn(0f, available.x)
+        available.x < 0f -> consumed.x.coerceIn(available.x, 0f)
+        else -> 0f
+    }
+    return Velocity(x = clampedX, y = consumed.y)
+}
+
+/**
+ * Applies the unconsumed bottom [WindowInsets.safeDrawing] inset for content inside
+ * [AsteriskModalBottomSheet], which leaves bottom safe-drawing insets to its content so
+ * scrollable sheets can draw edge-to-edge behind the gesture bar.
+ */
+@Composable
+internal fun Modifier.sheetBottomInsetPadding(): Modifier =
+    windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
 
 private val EmptySheetAction: @Composable () -> Unit = {}

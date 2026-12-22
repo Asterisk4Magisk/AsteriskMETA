@@ -109,6 +109,7 @@ import ui.components.AsteriskExpressiveCard
 import ui.components.AsteriskFilterChip
 import ui.components.AsteriskInfoChip
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskPageCard
 import ui.components.AsteriskSelectionCard
 import ui.components.AsteriskTonalButton
@@ -223,6 +224,7 @@ internal fun MihomoProxyContent(
     isWideScreen: Boolean,
     onOpenProviders: (() -> Unit)?,
     onOpenConfigurations: () -> Unit,
+    topBarHeader: @Composable () -> Unit = {},
     navigationIcon: @Composable () -> Unit = {},
     extraActions: @Composable () -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.background,
@@ -504,6 +506,7 @@ internal fun MihomoProxyContent(
         containerColor = containerColor,
         topBar = {
             Column {
+                topBarHeader()
                 AsteriskSearchTopAppBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
@@ -1104,6 +1107,7 @@ private fun ProxyGroupTabs(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

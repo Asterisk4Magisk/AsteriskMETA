@@ -61,6 +61,7 @@ import ui.components.AsteriskActionButton
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskCodeActionButton
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskScaffold
 import ui.components.AsteriskTopAppBar
 import ui.icons.AsteriskIcons as Icons
@@ -98,7 +99,11 @@ internal fun MihomoOverrideScriptAddSheet(
 ) {
     AsteriskModalBottomSheet(show = show, onDismissRequest = onDismiss) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetBottomInsetPadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
