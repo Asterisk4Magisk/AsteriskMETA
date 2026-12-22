@@ -9,7 +9,6 @@ import app.AppState
 import app.MihomoProfileState
 import app.modes.isRootRunMode
 import data.AndroidAppStateStore
-import engine.proxy.withResolvedDynamicLocalProxyPort
 import features.logs.AndroidAppLogger
 import features.settings.usecase.RootBootScriptResult
 import features.settings.usecase.RootBootScriptUseCase
@@ -28,13 +27,7 @@ internal fun RootBootScriptSynchronizer(
             .distinctUntilChanged { previous, next -> previous.signature == next.signature }
             .conflate()
             .collect { refresh ->
-                val state = refresh.appState.withResolvedDynamicLocalProxyPort()
-                if (state != refresh.appState) {
-                    stateStore.update { currentState ->
-                        if (currentState == refresh.appState) state else currentState
-                    }
-                    return@collect
-                }
+                val state = refresh.appState
                 if (!state.enableRootBootScript || !state.runMode.isRootRunMode()) {
                     return@collect
                 }

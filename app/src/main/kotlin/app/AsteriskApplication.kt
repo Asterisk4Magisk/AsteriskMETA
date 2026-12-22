@@ -307,6 +307,19 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
         mihomoRuntime.bindSupervisedRestart { state ->
             val status = proxyEngine.restart(ProxyEngineStartRequest(state))
             check(status.running) { "ROOT restart did not start the core" }
+            val resolved = status.appState ?: return@bindSupervisedRestart
+            stateStore.update { current ->
+                if (current.runMode != state.runMode) return@update current
+                // Keep any port the user changed or fixed while the core was restarting.
+                val updateLocal = current.enableDynamicLocalProxyPort &&
+                    current.localProxyPort == state.localProxyPort
+                val updateControl = !current.mihomoControlPortFixed &&
+                    current.mihomoControlPort == state.mihomoControlPort
+                current.copy(
+                    localProxyPort = if (updateLocal) resolved.localProxyPort else current.localProxyPort,
+                    mihomoControlPort = if (updateControl) resolved.mihomoControlPort else current.mihomoControlPort,
+                )
+            }
         }
         AndroidLogcatRepository.initialize(applicationContext)
         AndroidCoreLogRepository.initialize(applicationContext)
