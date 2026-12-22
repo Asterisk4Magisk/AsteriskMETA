@@ -67,6 +67,7 @@ import app.requiresGlobalProxyAppMode
 import features.proxy.app.model.ProxyAppListItem
 import features.proxy.app.model.ProxyAppListUserSpaceTabUi
 import features.proxy.app.model.name
+import features.proxy.app.model.selectionKey
 import features.proxy.app.usecase.ProxyAppListClipboardData
 import features.proxy.app.usecase.applyProxyAppListClipboardImport
 import features.proxy.app.usecase.decodeProxyAppListFromClipboard
@@ -281,7 +282,7 @@ fun ProxyAppListPage(
                                         tipNotifier.show(scanSkippedGlobalMessage)
                                     }
                                 } else {
-                                    val snapshot = pageState.appPackages.toList()
+                                    val snapshot = pageState.appPackages.chinaAppScanCandidates()
                                     if (snapshot.isEmpty()) {
                                         scope.launch {
                                             tipNotifier.show(scanNoMatchTemplate.formatTemplate("scanned" to 0))
@@ -301,7 +302,7 @@ fun ProxyAppListPage(
                                                         ensureActive()
                                                         if (AppScanner.isChinaApp(entry.packageName, packageManager)) {
                                                             val label = entry.name
-                                                            val key = "${entry.userId ?: 0}:${entry.packageName}"
+                                                            val key = entry.selectionKey()
                                                             synchronized(matchedEntries) {
                                                                 matchedEntries[key] = MatchedApp(key, entry.packageName, label)
                                                             }
@@ -321,9 +322,6 @@ fun ProxyAppListPage(
                                                 }
                                                 val finalMatched = matchedEntries.values.toList()
                                                 val finalKeys = expandSelectionToSharedUids(finalMatched.map { it.key }, appSelectionKeyGroups)
-                                                val allKeys = snapshot.map { entry ->
-                                                    "${entry.userId ?: 0}:${entry.packageName}"
-                                                }
                                                 updateAppState { state ->
                                                     if (state.proxyAppListMode != currentMode) return@updateAppState state
                                                     val nextSelection = when (currentMode) {
@@ -331,9 +329,10 @@ fun ProxyAppListPage(
                                                             current = state.proxyAppListSelectedApps,
                                                             matched = finalKeys,
                                                         )
-                                                        ProxyAppListModeWhitelist -> invertSelectionForScan(
+                                                        ProxyAppListModeWhitelist -> whitelistSelectionForScan(
+                                                            current = state.proxyAppListSelectedApps,
+                                                            scanned = snapshot,
                                                             matched = finalKeys,
-                                                            allKeys = allKeys,
                                                         )
                                                         else -> state.proxyAppListSelectedApps
                                                     }
