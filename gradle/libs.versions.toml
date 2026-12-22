@@ -1,4 +1,5 @@
 [versions]
+junit = "4.13.2"
 agp = "9.5.3"
 androidx-activity-compose = "1.13.1"
 androidx-lifecycle = "2.11.1"
@@ -26,6 +27,7 @@ sora-editor = "0.24.7"
 zxing-android-embedded = "4.3.0"
 
 [libraries]
+junit = { module = "junit:junit", version.ref = "junit" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity-compose" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "androidx-navigation3" }

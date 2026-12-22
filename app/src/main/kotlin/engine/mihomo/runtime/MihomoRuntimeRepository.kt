@@ -213,24 +213,27 @@ internal class MihomoRuntimeRepository(
         }
         refreshConnectivity()
         monitorJob = appScope.launch(Dispatchers.IO) {
-            runCatching { ensureInteractiveRuntime(appState, backend) }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    reportRuntimeError("Mihomo runtime preparation", error)
-                    mutableState.update { current ->
-                        current.copy(
-                            running = false,
-                            traffic = current.traffic.copy(connected = false),
-                            lastError = DiagnosticRedaction.startFailureMessage(error),
-                        )
-                    }
-                    return@launch
+            val interactiveBackend = runCatching {
+                val resolved = resolveInteractiveBackend(appState, control)
+                ensureInteractiveRuntime(appState, resolved)
+                resolved
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                reportRuntimeError("Mihomo runtime preparation", error)
+                mutableState.update { current ->
+                    current.copy(
+                        running = false,
+                        traffic = current.traffic.copy(connected = false),
+                        lastError = DiagnosticRedaction.startFailureMessage(error),
+                    )
                 }
+                return@launch
+            }
             if (trafficEnabled) {
                 launch {
                     collectTraffic(
                         control = control,
-                        useBridge = backend.useBridge(),
+                        useBridge = interactiveBackend.useBridge(),
                         generation = generation,
                         configKey = signature.runtimeConfigKey,
                     )
@@ -241,7 +244,7 @@ internal class MihomoRuntimeRepository(
                     if (enabled) {
                         pollRuntime(
                             control = control,
-                            useBridge = backend.useBridge(),
+                            useBridge = interactiveBackend.useBridge(),
                             generation = generation,
                             configKey = signature.runtimeConfigKey,
                         )
@@ -1003,7 +1006,7 @@ internal class MihomoRuntimeRepository(
             ?: error(snapshot.api.problem ?: "Mihomo API is not configured in YAML")
     }
 
-    private fun resolveInteractiveBackend(
+    private suspend fun resolveInteractiveBackend(
         appState: AppState,
         control: MihomoControlConfig,
     ): MihomoRuntimeBackend {
@@ -1011,14 +1014,8 @@ internal class MihomoRuntimeRepository(
             require(appState.proxyRunning) { "Raw configuration API is available only while the proxy service is running" }
             return MihomoRuntimeBackend.Api
         }
-        val backend = appState.mihomoRuntimeBackend(appContext)
-        if (backend == MihomoRuntimeBackend.Api) {
-            return backend
-        }
-        return if (appState.runMode.isRootRunMode() && client.isApiAvailable(control)) {
-            MihomoRuntimeBackend.Api
-        } else {
-            backend
+        return resolveMihomoInteractiveBackend(appState.runMode, appState.mihomoRuntimeBackend(appContext)) {
+            client.isApiAvailable(control)
         }
     }
 
@@ -1507,11 +1504,6 @@ internal suspend fun closeMihomoConnectionsForGroup(
             }
         }.awaitAll()
     results.firstOrNull { it.isFailure }?.getOrThrow()
-}
-
-private enum class MihomoRuntimeBackend {
-    Bridge,
-    Api,
 }
 
 private fun MihomoRuntimeBackend.useBridge(): Boolean {
