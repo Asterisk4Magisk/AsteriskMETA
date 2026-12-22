@@ -8,6 +8,8 @@ import android.os.SystemClock
 import app.modes.RunModeVpnService
 import app.modes.isRootRunMode
 import data.AndroidAppStateStore
+import engine.mihomo.BundledCore
+import engine.mihomo.MihomoCoreId
 import engine.mihomo.raw.loadSelectedRawConfig
 import engine.mihomo.raw.usesRawMihomoConfig
 import engine.mihomo.runtime.MihomoConnection
@@ -129,18 +131,7 @@ internal class MonitoringRepository(
                     if (plan.refreshLocalNetworkOnEnter) refreshLocalNetworkSnapshot()
                     coroutineScope {
                         if (plan.observeRuntimeSummary) {
-                            launch {
-                                mihomoRuntime.state
-                                    .map { runtime -> runtime.running }
-                                    .distinctUntilChanged()
-                                    .collect(::refreshRuntimeSummary)
-                            }
-                        }
-                        plan.resourceIntervalMillis?.let { interval ->
-                            launch { collectResourceStats(interval, plan.recordResourceHistory) }
-                        }
-                        plan.connectionIntervalMillis?.let { interval ->
-                            launch { collectConnections(interval, plan.collectConnectionDetails) }
+                            launch { collectRuntimeStats(plan) }
                         }
                         plan.ruleIntervalMillis?.let { interval ->
                             launch {
@@ -267,102 +258,121 @@ internal class MonitoringRepository(
             }
     }
 
-    private fun refreshRuntimeSummary(running: Boolean) {
-        mutableState.update { current -> current.copy(serviceRunning = running) }
-    }
-
-    private suspend fun collectResourceStats(
-        intervalMillis: Long,
-        recordHistory: Boolean,
-    ) = coroutineScope {
-        launch { collectProcessStats(intervalMillis, recordHistory) }
-        launch { collectMemoryStats(maxOf(intervalMillis, MemoryMonitoringIntervalMillis)) }
+    private suspend fun collectRuntimeStats(plan: MonitoringPlan) {
+        // The first home frame can precede service discovery. Sample as soon as it completes.
+        stateStore.state
+            .map { state -> state.runMode.takeIf { state.proxyRunning } }
+            .distinctUntilChanged()
+            .collectLatest { runMode ->
+                if (runMode == null) {
+                    previousProcessSnapshot = null
+                    previousProcessSource = null
+                    mutableState.update { current ->
+                        current.copy(
+                            serviceRunning = false,
+                            resource = MonitoringResourceSummary(
+                                fifteenMinuteSamples = current.resource.fifteenMinuteSamples,
+                                oneHourSamples = current.resource.oneHourSamples,
+                            ),
+                            connections = MonitoringConnectionsSummary(),
+                        )
+                    }
+                    return@collectLatest
+                }
+                mutableState.update { it.copy(serviceRunning = true) }
+                coroutineScope {
+                    plan.resourceIntervalMillis?.let { interval ->
+                        launch { collectProcessStats(runMode, interval, plan.recordResourceHistory) }
+                    }
+                    plan.connectionIntervalMillis?.let { interval ->
+                        launch { collectConnections(interval, plan.collectConnectionDetails) }
+                    }
+                }
+            }
     }
 
     private suspend fun collectProcessStats(
+        runMode: Int,
         intervalMillis: Long,
         recordHistory: Boolean,
-    ) {
-        while (currentCoroutineContext().isActive) {
+    ) = coroutineScope {
+        // Bundled Mihomo reports the same RSS via /memory, but its first streamed sample is zero.
+        val useCoreRss = runMode.isRootRunMode() && BundledCore.id == MihomoCoreId &&
+            mihomoRuntime.usesBundledCore(runMode)
+        val needsMemoryApi = MutableStateFlow(!useCoreRss)
+        if (runMode.isRootRunMode()) {
+            launch {
+                needsMemoryApi.collectLatest { needed ->
+                    if (needed) collectMemoryStats(maxOf(intervalMillis, MemoryMonitoringIntervalMillis))
+                }
+            }
+        }
+        while (isActive) {
             val appState = stateStore.state.value
-            if (!appState.proxyRunning) {
-                previousProcessSnapshot = null
-                previousProcessSource = null
-                mutableState.update { current ->
-                    current.copy(
-                        resource = current.resource.copy(
-                            cpuPercent = null,
-                            source = null,
-                            uptimeMillis = null,
-                            uptimeMeasuredAtElapsedMillis = 0L,
-                            processId = null,
-                        ),
-                    )
+            if (!appState.proxyRunning || appState.runMode != runMode) return@coroutineScope
+            val reading = processStatsSource.read(appState, useCoreRss)
+            if (useCoreRss) needsMemoryApi.value = reading?.memoryBytes == null
+            val isVpnMode = appState.runMode == RunModeVpnService
+            val baseline = previousProcessSnapshot.takeIf {
+                previousProcessSource == reading?.source
+            }
+            val sameProcess = baseline != null && reading != null &&
+                baseline.pid == reading.snapshot.pid &&
+                baseline.startTimeTicks == reading.snapshot.startTimeTicks
+            val cpuPercent = reading?.let { current ->
+                calculateProcessCpuPercent(
+                    previous = baseline,
+                    current = current.snapshot,
+                    uptimeMillis = current.uptimeMillis,
+                )
+            }
+            if (reading != null || isVpnMode) {
+                previousProcessSnapshot = reading?.snapshot
+                previousProcessSource = reading?.source
+            }
+            val timestampMillis = System.currentTimeMillis()
+            mutableState.update { current ->
+                val latestAppState = stateStore.state.value
+                if (!latestAppState.proxyRunning || latestAppState.runMode != appState.runMode) {
+                    return@update current
                 }
-            } else {
-                val reading = processStatsSource.read(appState)
-                val isVpnMode = appState.runMode == RunModeVpnService
-                val baseline = previousProcessSnapshot.takeIf {
-                    previousProcessSource == reading?.source
+                val fallbackResource = current.resource.takeUnless { isVpnMode }
+                val memoryBytes = reading?.memoryBytes ?: fallbackResource?.memoryBytes
+                val sample = ProcessStatsSample(
+                    timestampMillis = timestampMillis,
+                    cpuPercent = cpuPercent,
+                    memoryBytes = memoryBytes,
+                )
+                val history = if (recordHistory) {
+                    val previousSamples = current.resource.oneHourSamples.takeIf {
+                        reading == null || current.resource.source == reading.source
+                    }.orEmpty()
+                    appendProcessStatsSample(previousSamples, sample)
+                } else {
+                    null
                 }
-                val sameProcess = baseline != null && reading != null &&
-                    baseline.pid == reading.snapshot.pid &&
-                    baseline.startTimeTicks == reading.snapshot.startTimeTicks
-                val cpuPercent = reading?.let { current ->
-                    calculateProcessCpuPercent(
-                        previous = baseline,
-                        current = current.snapshot,
-                        uptimeMillis = current.uptimeMillis,
-                    )
-                }
-                if (reading != null || isVpnMode) {
-                    previousProcessSnapshot = reading?.snapshot
-                    previousProcessSource = reading?.source
-                }
-                val timestampMillis = System.currentTimeMillis()
-                mutableState.update { current ->
-                    val latestAppState = stateStore.state.value
-                    if (!latestAppState.proxyRunning || latestAppState.runMode != appState.runMode) {
-                        return@update current
-                    }
-                    val fallbackResource = current.resource.takeUnless { isVpnMode }
-                    val memoryBytes = if (isVpnMode) reading?.memoryBytes else current.resource.memoryBytes
-                    val sample = ProcessStatsSample(
-                        timestampMillis = timestampMillis,
-                        cpuPercent = cpuPercent,
+                current.copy(
+                    resource = current.resource.copy(
+                        cpuPercent = when {
+                            cpuPercent != null -> cpuPercent
+                            reading == null || sameProcess -> fallbackResource?.cpuPercent
+                            else -> null
+                        },
                         memoryBytes = memoryBytes,
-                    )
-                    val history = if (recordHistory) {
-                        val previousSamples = current.resource.oneHourSamples.takeIf {
-                            reading == null || current.resource.source == reading.source
-                        }.orEmpty()
-                        appendProcessStatsSample(previousSamples, sample)
-                    } else {
-                        null
-                    }
-                    current.copy(
-                        resource = current.resource.copy(
-                            cpuPercent = when {
-                                cpuPercent != null -> cpuPercent
-                                reading == null || sameProcess -> fallbackResource?.cpuPercent
-                                else -> null
-                            },
-                            memoryBytes = memoryBytes,
-                            memoryLimitBytes = if (isVpnMode) null else current.resource.memoryLimitBytes,
-                            source = reading?.source ?: fallbackResource?.source,
-                            uptimeMillis = reading?.uptimeMillis ?: fallbackResource?.uptimeMillis,
-                            uptimeMeasuredAtElapsedMillis = if (reading?.uptimeMillis != null) {
-                                SystemClock.elapsedRealtime()
-                            } else {
-                                fallbackResource?.uptimeMeasuredAtElapsedMillis ?: 0L
-                            },
-                            processId = reading?.snapshot?.pid ?: fallbackResource?.processId,
-                            sampleIntervalMillis = intervalMillis,
-                            fifteenMinuteSamples = history?.fifteenMinutes.orEmpty(),
-                            oneHourSamples = history?.oneHour.orEmpty(),
-                        ),
-                    )
-                }
+                        memoryLimitBytes = if (isVpnMode || reading?.memoryBytes != null) null else current.resource.memoryLimitBytes,
+                        source = reading?.source ?: fallbackResource?.source,
+                        uptimeMillis = reading?.uptimeMillis ?: fallbackResource?.uptimeMillis,
+                        uptimeMeasuredAtElapsedMillis = if (reading?.uptimeMillis != null) {
+                            SystemClock.elapsedRealtime()
+                        } else {
+                            fallbackResource?.uptimeMeasuredAtElapsedMillis ?: 0L
+                        },
+                        processId = reading?.snapshot?.pid ?: fallbackResource?.processId,
+                        sampleIntervalMillis = intervalMillis,
+                        fifteenMinuteSamples = history?.fifteenMinutes.orEmpty(),
+                        oneHourSamples = history?.oneHour.orEmpty(),
+                    ),
+                )
             }
             delay(intervalMillis.milliseconds)
         }
@@ -371,30 +381,20 @@ internal class MonitoringRepository(
     private suspend fun collectMemoryStats(intervalMillis: Long) {
         while (currentCoroutineContext().isActive) {
             val appState = stateStore.state.value
-            if (!appState.proxyRunning) {
-                mutableState.update { current ->
-                    current.copy(
-                        resource = current.resource.copy(
-                            memoryBytes = null,
-                            memoryLimitBytes = null,
-                        ),
-                    )
+            if (!appState.proxyRunning || !appState.runMode.isRootRunMode()) return
+            val memory = mihomoRuntime.refreshMemoryNow(appState)
+            currentCoroutineContext().ensureActive()
+            mutableState.update { current ->
+                val latestAppState = stateStore.state.value
+                if (!latestAppState.proxyRunning || latestAppState.runMode != appState.runMode) {
+                    return@update current
                 }
-            } else if (appState.runMode.isRootRunMode()) {
-                val memoryBytes = mihomoRuntime.refreshMemoryNow(appState)
-                val memoryLimitBytes = mihomoRuntime.state.value.memory.osLimitBytes.takeIf { it > 0L }
-                mutableState.update { current ->
-                    val latestAppState = stateStore.state.value
-                    if (!latestAppState.proxyRunning || latestAppState.runMode != appState.runMode) {
-                        return@update current
-                    }
-                    current.copy(
-                        resource = current.resource.copy(
-                            memoryBytes = memoryBytes ?: current.resource.memoryBytes,
-                            memoryLimitBytes = memoryLimitBytes ?: current.resource.memoryLimitBytes,
-                        ),
-                    )
-                }
+                current.copy(
+                    resource = current.resource.copy(
+                        memoryBytes = memory?.inUseBytes?.takeIf { it > 0L } ?: current.resource.memoryBytes,
+                        memoryLimitBytes = memory?.osLimitBytes?.takeIf { it > 0L } ?: current.resource.memoryLimitBytes,
+                    ),
+                )
             }
             delay(intervalMillis.milliseconds)
         }

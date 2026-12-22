@@ -187,7 +187,6 @@ internal data class MihomoRuntimeState(
     val runtimeEpoch: Long = 0L,
     val control: MihomoControlConfig = MihomoControlConfig(),
     val traffic: MihomoTrafficState = MihomoTrafficState(),
-    val memory: MihomoMemoryState = MihomoMemoryState(),
     val configs: MihomoConfigsState = MihomoConfigsState(),
     val proxies: MihomoProxiesState = MihomoProxiesState(),
     val proxiesRefreshing: Boolean = false,

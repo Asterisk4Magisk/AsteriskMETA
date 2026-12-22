@@ -833,12 +833,19 @@ internal class MihomoControlClient(
 
     private suspend fun requestMemoryJsonObject(
         config: MihomoControlConfig,
-    ): JsonObject {
-        val connection = openConnection(
-            config = config,
-            path = "/memory",
-            readTimeoutMillis = MemoryReadTimeoutMillis,
-        )
+    ): JsonObject = suspendCancellableCoroutine { continuation ->
+        Dispatchers.IO.dispatch(continuation.context, Runnable {
+            if (!continuation.isActive) return@Runnable
+            continuation.resumeWith(runCatching {
+                val connection = openConnection(config, "/memory", readTimeoutMillis = MemoryReadTimeoutMillis)
+                continuation.invokeOnCancellation { connection.disconnect() }
+                if (!continuation.isActive) throw CancellationException()
+                readMemoryResponse(connection)
+            })
+        })
+    }
+
+    private fun readMemoryResponse(connection: HttpURLConnection): JsonObject {
         var latest: JsonObject? = null
         try {
             val status = connection.responseCode
@@ -864,7 +871,7 @@ internal class MihomoControlClient(
             }
             return latest ?: EmptyMemoryJson
         } catch (error: IOException) {
-            if (!error.isExpectedMihomoStreamEnd()) {
+            if (!error.isStreamEnd()) {
                 throw error
             }
             return latest ?: EmptyMemoryJson
@@ -978,7 +985,11 @@ internal fun Iterable<Provider>.queryMihomoRuleProviderSummaries(
 }
 
 private suspend fun IOException.isExpectedMihomoStreamEnd(): Boolean {
-    return currentCoroutineContext().isActive && when (this) {
+    return currentCoroutineContext().isActive && isStreamEnd()
+}
+
+private fun IOException.isStreamEnd(): Boolean {
+    return when (this) {
         is EOFException,
         is SocketTimeoutException -> true
         is SocketException -> message.isExpectedStreamCloseMessage()

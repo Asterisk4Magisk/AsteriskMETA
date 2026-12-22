@@ -712,14 +712,15 @@ internal class MihomoRuntimeRepository(
         }
     }
 
-    suspend fun refreshMemoryNow(appState: AppState): Long? {
-        return runCatching { refreshMemoryState(appState) }
-            .onFailure { error ->
-                if (error is CancellationException) throw error
-                reportRuntimeError("Mihomo memory refresh", error)
-                mutableState.update { current -> current.copy(lastError = error.message.orEmpty()) }
-            }
-            .getOrNull()
+    suspend fun refreshMemoryNow(appState: AppState): MihomoMemoryState? {
+        if (!appState.hasUsableMihomoProfile()) return null
+        return runRuntimeRequest {
+            val control = resolveMihomoControlConfig(appState)
+            val backend = resolveInteractiveBackend(appState, control)
+            ensureInteractiveRuntime(appState, backend)
+            val generation = currentRuntimeGeneration()
+            client.getMemory(control, backend.useBridge()).takeIf { generation == currentRuntimeGeneration() }
+        }.onFailure { reportRuntimeError("Mihomo memory refresh", it) }.getOrNull()
     }
 
     fun focusDelayTestGroup(groupName: String?) {
@@ -1097,25 +1098,6 @@ internal class MihomoRuntimeRepository(
         }
     }
 
-    private suspend fun refreshMemoryState(appState: AppState): Long? {
-        if (!appState.hasUsableMihomoProfile()) {
-            mutableState.update { current -> current.copy(memory = MihomoMemoryState()) }
-            return null
-        }
-        val control = resolveMihomoControlConfig(appState)
-        val backend = resolveInteractiveBackend(appState, control)
-        ensureInteractiveRuntime(appState, backend)
-        val memory = runRuntimeRequest { client.getMemory(control, backend.useBridge()) }
-        memory.exceptionOrNull()?.let { error -> reportRuntimeError("Mihomo API /memory", error) }
-        mutableState.update { current ->
-            current.copy(
-                memory = memory.getOrNull() ?: current.memory,
-                lastError = memory.exceptionOrNull()?.message.orEmpty(),
-            )
-        }
-        return memory.getOrNull()?.inUseBytes?.takeIf { bytes -> bytes > 0L }
-    }
-
     private suspend fun collectTraffic(
         control: MihomoControlConfig,
         useBridge: Boolean,
@@ -1178,15 +1160,6 @@ internal class MihomoRuntimeRepository(
         refreshProxySnapshot(
             control, useBridge, generation, configKey, includeProviderNodes = true,
         )
-        if (!isRuntimeRequestCurrent(generation, configKey)) return
-        val memory = runRuntimeRequest { client.getMemory(control, useBridge) }
-        memory.exceptionOrNull()?.let { error -> reportRuntimeError("Mihomo API /memory", error) }
-        updateRuntimeStateIfCurrent(generation, configKey) { current ->
-            current.copy(
-                memory = memory.getOrNull() ?: current.memory,
-                lastError = memory.exceptionOrNull()?.message ?: current.lastError,
-            )
-        }
     }
 
     private fun publishedProfileFile(): File = File(appContext.mihomoResourceFilePaths().dataDir, "config.yaml")

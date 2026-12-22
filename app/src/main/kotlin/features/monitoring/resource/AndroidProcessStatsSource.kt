@@ -36,9 +36,9 @@ internal class AndroidProcessStatsSource(
 ) {
     private val rootSupervisor = RootSupervisorController(context, rootAccess)
 
-    suspend fun read(appState: AppState): ProcessStatsReading? = withContext(Dispatchers.IO) {
+    suspend fun read(appState: AppState, includeCoreRss: Boolean): ProcessStatsReading? = withContext(Dispatchers.IO) {
         if (!appState.proxyRunning) return@withContext null
-        if (appState.runMode.isRootRunMode()) readRootProcess() else readVpnProcess()
+        if (appState.runMode.isRootRunMode()) readRootProcess(includeCoreRss) else readVpnProcess()
     }
 
     private suspend fun readVpnProcess(): ProcessStatsReading? {
@@ -50,41 +50,41 @@ internal class AndroidProcessStatsSource(
             processorCount = Runtime.getRuntime().availableProcessors().coerceAtLeast(1),
             processStartElapsedRealtimeMillis = stats.startElapsedRealtimeMillis,
         ) ?: return null
-        val memoryBytes = stats.procStatm?.let { procStatm ->
-            runCatching {
-                parseProcessResidentMemoryBytes(
-                    procStatm = procStatm,
-                    pageSizeBytes = Os.sysconf(OsConstants._SC_PAGESIZE),
-                )
-            }.getOrNull()
-        }
         return ProcessStatsReading(
             snapshot = snapshot,
             source = ProcessStatsSourceKind.VpnProcess,
             uptimeMillis = (stats.elapsedRealtimeMillis - stats.startElapsedRealtimeMillis).coerceAtLeast(0L),
-            memoryBytes = memoryBytes,
+            memoryBytes = stats.procStatm?.let(::residentMemoryBytes),
         )
     }
 
-    private suspend fun readRootProcess(): ProcessStatsReading? {
+    private fun residentMemoryBytes(procStatm: String): Long? = runCatching {
+        parseProcessResidentMemoryBytes(procStatm, Os.sysconf(OsConstants._SC_PAGESIZE))
+    }.getOrNull()
+
+    private suspend fun readRootProcess(includeCoreRss: Boolean): ProcessStatsReading? {
         val pid = runCatching { rootSupervisor.runningCorePid() }.getOrNull() ?: return null
+        val readStatm = if (includeCoreRss) "IFS= read -r statm < /proc/$pid/statm || statm=-" else "statm=-"
         val command = $$"""
             pid=$${pid.toString().shellQuote()}
             [ -r "/proc/$pid/stat" ] || exit 4
             IFS= read -r cpu_line < /proc/stat || exit 5
-            printf '%s\n' "$cpu_line"
+            $${readStatm}
+            printf '%s\n%s\n' "$cpu_line" "$statm"
             cat "/proc/$pid/stat"
         """.trimIndent()
         val result = runCatching {
             rootAccess.exec(command, ShellExecOptions(logFailure = false))
         }.getOrNull() ?: return null
         if (result.errno != 0) return null
-        val lines = result.stdout.lineSequence().filter(String::isNotBlank).toList()
-        if (lines.size < 2) return null
+        // Keep stat last: its process name can contain newlines.
+        val lines = result.stdout.split('\n', limit = 3)
+        if (lines.size < 3) return null
         return buildReading(
-            aggregateStat = lines.first(),
-            processStat = lines.drop(1).joinToString("\n"),
+            aggregateStat = lines[0],
+            processStat = lines[2],
             source = ProcessStatsSourceKind.CoreProcess,
+            memoryBytes = if (includeCoreRss) residentMemoryBytes(lines[1])?.takeIf { it > 0L } else null,
         )
     }
 
@@ -92,6 +92,7 @@ internal class AndroidProcessStatsSource(
         aggregateStat: String,
         processStat: String,
         source: ProcessStatsSourceKind,
+        memoryBytes: Long?,
     ): ProcessStatsReading? {
         val totalTicks = parseTotalCpuTicks(aggregateStat) ?: return null
         val process = parseProcessStat(processStat) ?: return null
@@ -110,6 +111,7 @@ internal class AndroidProcessStatsSource(
         return ProcessStatsReading(
             snapshot = snapshot,
             source = source,
+            memoryBytes = memoryBytes,
             uptimeMillis = clockTicksPerSecond?.let { processUptimeMillis(process.startTimeTicks, it) },
         )
     }

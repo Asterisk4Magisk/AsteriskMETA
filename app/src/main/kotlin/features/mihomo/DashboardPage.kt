@@ -145,6 +145,7 @@ import features.monitoring.resource.ProcessStatsSourceKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
@@ -219,7 +220,6 @@ fun MihomoDashboardPage(
         services.monitoring.state
             .map(::buildHomeMonitoringOverviewState)
             .distinctUntilChanged()
-            .sample(HomeUiSampleIntervalMillis.milliseconds)
     }.collectAsState(initial = services.homeMonitoringOverviewSnapshot())
     val navigator = LocalNavigator.current
     val isWideScreen = LocalIsWideScreen.current
@@ -1566,6 +1566,9 @@ private fun rememberServiceUptimeText(): String? {
             ProcessStatsSourceKind.CoreProcess
         } else {
             ProcessStatsSourceKind.VpnProcess
+        }
+        services.monitoring.state.first { state ->
+            state.resource.source == expectedSource && state.resource.uptimeMillis != null
         }
         while (true) {
             val resource = services.monitoring.state.value.resource
