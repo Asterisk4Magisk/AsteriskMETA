@@ -224,6 +224,7 @@ internal fun MihomoProxyContent(
     isWideScreen: Boolean,
     onOpenProviders: (() -> Unit)?,
     onOpenConfigurations: () -> Unit,
+    topBarHeader: @Composable () -> Unit = {},
     navigationIcon: @Composable () -> Unit = {},
     extraActions: @Composable () -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.background,
@@ -505,6 +506,7 @@ internal fun MihomoProxyContent(
         containerColor = containerColor,
         topBar = {
             Column {
+                topBarHeader()
                 AsteriskSearchTopAppBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },

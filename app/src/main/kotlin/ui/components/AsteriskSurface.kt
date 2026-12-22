@@ -50,6 +50,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -115,6 +116,8 @@ internal fun AsteriskPageCard(
     )
 }
 
+internal val LocalSheetDragHandleModifier = compositionLocalOf<Modifier> { Modifier }
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun AsteriskModalBottomSheet(
@@ -124,6 +127,7 @@ internal fun AsteriskModalBottomSheet(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     dismissEnabled: Boolean = true,
     foldedDismissGestures: Boolean = false,
+    showDragHandle: Boolean = true,
     title: String? = null,
     startAction: @Composable () -> Unit = EmptySheetAction,
     endAction: @Composable () -> Unit = EmptySheetAction,
@@ -228,44 +232,59 @@ internal fun AsteriskModalBottomSheet(
                             shape = AsteriskShapeTokens.Sheet,
                             color = containerColor,
                         ) {
+                            val foldedDragModifier = if (canDismiss && foldedDismissGestures) {
+                                Modifier.pointerInput(dismissDistance) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = { dragging = true },
+                                        onDragCancel = {
+                                            dragging = false
+                                            dragOffset = 0f
+                                        },
+                                        onDragEnd = {
+                                            dragging = false
+                                            if (dragOffset >= dismissDistance &&
+                                                currentShow && currentDismissEnabled
+                                            ) {
+                                                currentOnDismiss()
+                                                scope.launch {
+                                                    withFrameNanos { }
+                                                    if (currentShow) dragOffset = 0f
+                                                }
+                                            } else {
+                                                dragOffset = 0f
+                                            }
+                                        },
+                                        onVerticalDrag = { _, delta ->
+                                            dragOffset = (dragOffset + delta).coerceAtLeast(0f)
+                                        },
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            }
                             Column {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().then(
-                                        if (canDismiss && foldedDismissGestures) {
-                                            Modifier.pointerInput(dismissDistance) {
-                                                detectVerticalDragGestures(
-                                                    onDragStart = { dragging = true },
-                                                    onDragCancel = {
-                                                        dragging = false
-                                                        dragOffset = 0f
-                                                    },
-                                                    onDragEnd = {
-                                                        dragging = false
-                                                        if (dragOffset >= dismissDistance &&
-                                                            currentShow && currentDismissEnabled
-                                                        ) {
-                                                            currentOnDismiss()
-                                                            scope.launch {
-                                                                withFrameNanos { }
-                                                                if (currentShow) dragOffset = 0f
-                                                            }
-                                                        } else {
-                                                            dragOffset = 0f
-                                                        }
-                                                    },
-                                                    onVerticalDrag = { _, delta ->
-                                                        dragOffset = (dragOffset + delta).coerceAtLeast(0f)
-                                                    },
-                                                )
-                                            }
-                                        } else Modifier,
+                                        if (showDragHandle) foldedDragModifier else Modifier,
                                     ),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
-                                    if (dismissEnabled && foldedDismissGestures) BottomSheetDefaults.DragHandle()
+                                    if (showDragHandle && dismissEnabled && foldedDismissGestures) {
+                                        BottomSheetDefaults.DragHandle()
+                                    }
                                     AsteriskSheetHeader(title, startAction, endAction, compact = true)
                                 }
-                                Box(Modifier.weight(1f, fill = false)) { sheetContent() }
+                                Box(Modifier.weight(1f, fill = false)) {
+                                    CompositionLocalProvider(
+                                        LocalSheetDragHandleModifier provides if (showDragHandle) {
+                                            Modifier
+                                        } else {
+                                            foldedDragModifier
+                                        },
+                                    ) {
+                                        sheetContent()
+                                    }
+                                }
                             }
                         }
                     }
@@ -288,7 +307,11 @@ internal fun AsteriskModalBottomSheet(
             sheetGesturesEnabled = dismissEnabled,
             shape = AsteriskShapeTokens.Sheet,
             containerColor = containerColor,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
+            dragHandle = if (showDragHandle) {
+                { BottomSheetDefaults.DragHandle() }
+            } else {
+                null
+            },
             contentWindowInsets = {
                 WindowInsets.safeDrawing
                     .only(WindowInsetsSides.Horizontal)
