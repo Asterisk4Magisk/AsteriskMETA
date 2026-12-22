@@ -49,3 +49,11 @@ fun normalizeMainSwitchLocation(value: Int): Int = when (value) {
     else -> MainSwitchLocationNavigationBar
 }
 
+const val QuickSettingsTileLongPressOpenApp = 0
+const val QuickSettingsTileLongPressSwitchProxy = 1
+
+fun normalizeQuickSettingsTileLongPress(value: Int): Int = when (value) {
+    QuickSettingsTileLongPressOpenApp, QuickSettingsTileLongPressSwitchProxy -> value
+    else -> QuickSettingsTileLongPressOpenApp
+}
+

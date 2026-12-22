@@ -41,6 +41,7 @@ import app.collectAppChromeState
 import app.collectAppState
 import app.effects.MihomoRuntimeSynchronizer
 import app.effects.ProxyStatusSynchronizer
+import app.modes.QuickSettingsTileLongPressOpenApp
 import app.observeScreenshotProtection
 import data.AppSettingsPreferences
 import features.quicksettings.ProxyQuickSettingsTileService
@@ -89,8 +90,11 @@ class ProxySelectionActivity : ComponentActivity() {
         if (shouldOpenMain(intent)) openMain()
     }
 
-    private fun shouldOpenMain(intent: Intent): Boolean =
-        intent.action == TileService.ACTION_QS_TILE_PREFERENCES && !ProxyQuickSettingsTileService.isTileActive
+    private fun shouldOpenMain(intent: Intent): Boolean {
+        if (intent.action != TileService.ACTION_QS_TILE_PREFERENCES) return false
+        val action = (application as AsteriskApplication).stateStore.state.value.quickSettingsTileLongPress
+        return action == QuickSettingsTileLongPressOpenApp || !ProxyQuickSettingsTileService.isTileActive
+    }
 
     private fun openMain() {
         startActivity(AndroidLauncherIcon.launchIntent(this))
