@@ -10,6 +10,7 @@ internal enum class SettingsSectionId {
     Privacy,
     Core,
     Advanced,
+    Proxy,
     Vpn,
     Tproxy,
     Tun,
@@ -24,8 +25,6 @@ internal data class SettingsSearchItem(
     val section: SettingsSectionId,
     val title: String,
     val summary: String = "",
-    val value: String = "",
-    val optionText: List<String> = emptyList(),
 )
 
 internal enum class SettingsSearchFocusStatus {
@@ -60,14 +59,9 @@ internal data class SettingsRawConfigState(
         get() = parseError?.takeIf { enabled && snapshot == null }
 }
 
-internal fun SettingsSearchItem.matchesSettingsQuery(query: String): Boolean {
-    val normalized = query.trim()
-    return normalized.isEmpty() || sequenceOf(title, summary, value).plus(optionText.asSequence()).any { candidate ->
-        candidate.contains(normalized, ignoreCase = true)
-    }
+internal fun matchesSettingsQuery(title: String, summary: String, query: String): Boolean {
+    val term = query.trim()
+    return term.isEmpty() ||
+        title.contains(term, ignoreCase = true) ||
+        summary.contains(term, ignoreCase = true)
 }
-
-internal fun filterSettingsItems(
-    items: List<SettingsSearchItem>,
-    query: String,
-): List<SettingsSearchItem> = items.filter { item -> item.matchesSettingsQuery(query) }

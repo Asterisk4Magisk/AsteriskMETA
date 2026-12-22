@@ -38,7 +38,6 @@ internal fun RootStartConfig.buildAsteriskdConfig(
         null
     }
     val useDirectCidrs =
-        mode != AsteriskdMode.Ebpf &&
         iptablesConfig.enableEbpfDirectCidrBypass &&
         (matcher != null || mode == AsteriskdMode.Bpf2Socks)
     return AsteriskdConfig(
@@ -55,22 +54,17 @@ internal fun RootStartConfig.buildAsteriskdConfig(
             readinessTimeoutMilliseconds = 15000,
             ageSecretKey = ageSecretKey,
         ),
-        network = if (mode == AsteriskdMode.Tun || mode == AsteriskdMode.Ebpf) {
+        network = if (mode == AsteriskdMode.Tun) {
             AsteriskdNetworkConfig(
                 enableIpv6 = enableIpv6,
                 disableSystemIpv6 = disableSystemIpv6,
-                enableFakeIcmp = false,
+                enableFakeIcmp = iptablesConfig.enableFakeIcmp,
                 enableLocalDns = false,
                 enableFakeDns = false,
                 fakeDnsIpv4Pool = null,
                 ignoredInterfaces = emptyList(),
                 virtualInterfaces = emptyList(),
-                // Shared interfaces are used only for Android offload preparation.
-                hotspotInterfaces = if (mode == AsteriskdMode.Tun) {
-                    iptablesConfig.externalInterfacePrefixes.distinct()
-                } else {
-                    emptyList()
-                },
+                hotspotInterfaces = iptablesConfig.externalInterfacePrefixes,
                 proxyPrivateCidrs = emptyList(),
                 bypassPrivateCidrs = emptyList(),
                 appPolicy = AsteriskdAppPolicy(
@@ -120,6 +114,7 @@ internal fun RootStartConfig.buildAsteriskdConfig(
         matcher = matcher,
         helper = helper,
         serviceControl = serviceControl.toAsteriskdServiceControlConfig(),
+        deepSleep = deepSleep,
         dnsEnhancement = rootDnsEnhancementConfig(enableAppListEnhancement, mode, enableLocalDns, mihomoProfileBytes),
         runtimeEventReceiver = runtimeEventReceiver,
     )

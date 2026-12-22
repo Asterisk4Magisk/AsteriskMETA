@@ -48,12 +48,10 @@ internal object AsteriskdConfigValidator {
                 require(helper == null && matcher == null)
             }
         }
-        if (mode == AsteriskdMode.Tun || mode == AsteriskdMode.Ebpf) {
-            require(!network.enableFakeIcmp)
+        if (mode == AsteriskdMode.Tun) {
             require(!network.enableLocalDns && !network.enableFakeDns && network.fakeDnsIpv4Pool == null)
             require(network.ignoredInterfaces.isEmpty())
             require(network.virtualInterfaces.isEmpty())
-            if (mode == AsteriskdMode.Ebpf) require(network.hotspotInterfaces.isEmpty())
             require(network.proxyPrivateCidrs.isEmpty() && network.bypassPrivateCidrs.isEmpty())
             require(network.appPolicy == AsteriskdAppPolicy(
                 mode = AsteriskdAppPolicyMode.Global,
