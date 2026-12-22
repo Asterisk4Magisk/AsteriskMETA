@@ -61,6 +61,7 @@ import features.resources.runtime.managedByCurrentCore
 import ui.components.AsteriskChipTone
 import ui.components.AsteriskInfoChip
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskSaveButton
 import ui.components.AsteriskStatusCard
@@ -224,6 +225,7 @@ internal fun CustomResourceSourceEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
         ) {

@@ -109,6 +109,7 @@ import ui.components.AsteriskExpressiveCard
 import ui.components.AsteriskFilterChip
 import ui.components.AsteriskInfoChip
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskPageCard
 import ui.components.AsteriskSelectionCard
 import ui.components.AsteriskTonalButton
@@ -1104,6 +1105,7 @@ private fun ProxyGroupTabs(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),

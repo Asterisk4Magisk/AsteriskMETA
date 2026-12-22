@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import app.R
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskSaveButton
 import ui.theme.AsteriskShapeTokens
 
@@ -63,6 +64,7 @@ internal fun ResourceAutoUpdateSheet(
         Column(
             modifier = Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),

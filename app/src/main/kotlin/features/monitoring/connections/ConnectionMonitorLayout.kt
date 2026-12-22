@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import app.R
 import ui.components.AsteriskExpressiveCard
 import ui.components.AsteriskModalBottomSheet
+import ui.components.sheetBottomInsetPadding
 import features.monitoring.MonitoringValueRow
 import ui.icons.AsteriskIcons as Icons
 import ui.layout.LocalAdaptiveWindow
@@ -179,7 +180,11 @@ private fun <T : Any> MonitoringDetailsSheet(
         if (selection != null) SideEffect { lastSelection = selection }
         (selection ?: lastSelection)?.let { item ->
             val scrollState = key(selectionKey(item)) { rememberScrollState() }
-            MonitoringDetailContent(Modifier.verticalScroll(scrollState)) { details(item) }
+            MonitoringDetailContent(
+                modifier = Modifier
+                    .verticalScroll(scrollState)
+                    .sheetBottomInsetPadding(),
+            ) { details(item) }
         }
     }
 }
@@ -187,7 +192,9 @@ private fun <T : Any> MonitoringDetailsSheet(
 @Composable
 private fun MonitoringDetailContent(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         content()
