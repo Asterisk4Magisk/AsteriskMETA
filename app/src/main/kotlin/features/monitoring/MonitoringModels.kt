@@ -100,7 +100,6 @@ internal data class MonitoringTrafficSummary(
 )
 
 internal data class MonitoringNetworkSummary(
-    val proxyConnected: Boolean = false,
     val local: LocalNetworkSnapshot = LocalNetworkSnapshot(),
     val publicProbe: PublicNetworkProbeState = PublicNetworkProbeState(),
 )

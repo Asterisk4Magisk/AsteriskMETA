@@ -6,7 +6,6 @@ package features.resources
 import android.content.Context
 import android.net.Uri
 import app.ResourceFileKind
-import app.ResourceFileUpdateSource
 import app.ResourceFilesStatus
 import features.resources.runtime.AndroidResourceFileRepository
 import system.AndroidRootShellGateway
@@ -38,21 +37,6 @@ class ResourceFileUseCase(
 
     suspend fun restoreBundledDefaults(resourceFileSource: Int): ResourceFilesStatus {
         return repository.restoreBundledDefaults(resourceFileSource)
-    }
-
-    suspend fun update(
-        source: ResourceFileUpdateSource,
-        options: ResourceFileUpdateOptions = ResourceFileUpdateOptions(),
-    ): ResourceFilesStatus {
-        return repository.update(source, options)
-    }
-
-    suspend fun update(
-        kind: ResourceFileKind,
-        source: ResourceFileUpdateSource,
-        options: ResourceFileUpdateOptions = ResourceFileUpdateOptions(),
-    ): ResourceFilesStatus {
-        return repository.update(kind, source, options)
     }
 
     suspend fun replace(

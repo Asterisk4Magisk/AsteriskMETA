@@ -26,15 +26,6 @@ internal data class MihomoMemoryState(
     val osLimitBytes: Long = 0L,
 )
 
-internal data class MihomoDeviceState(
-    val intranetIp: String = "",
-    val updatedAtMillis: Long = 0L,
-)
-
-internal data class MihomoVersionState(
-    val version: String = "",
-)
-
 internal data class MihomoConfigsState(
     val mode: String = "",
     val mixedPort: Int? = null,
@@ -197,8 +188,6 @@ internal data class MihomoRuntimeState(
     val control: MihomoControlConfig = MihomoControlConfig(),
     val traffic: MihomoTrafficState = MihomoTrafficState(),
     val memory: MihomoMemoryState = MihomoMemoryState(),
-    val device: MihomoDeviceState = MihomoDeviceState(),
-    val version: MihomoVersionState = MihomoVersionState(),
     val configs: MihomoConfigsState = MihomoConfigsState(),
     val proxies: MihomoProxiesState = MihomoProxiesState(),
     val proxiesRefreshing: Boolean = false,

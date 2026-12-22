@@ -15,8 +15,6 @@ internal enum class ExpressiveShapeRole {
     Pill,
 }
 
-internal enum class ExpressiveInteractionState { Rest, Selected, Expanded, Disabled }
-
 internal fun focusShapeRole(density: FocusDensity): ExpressiveShapeRole = when (density) {
     FocusDensity.Large -> ExpressiveShapeRole.FocusLarge
     FocusDensity.Medium -> ExpressiveShapeRole.FocusMedium

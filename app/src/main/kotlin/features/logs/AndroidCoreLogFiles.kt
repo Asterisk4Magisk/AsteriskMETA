@@ -6,10 +6,6 @@ package features.logs
 import android.content.Context
 import java.io.File
 
-internal fun Context.androidMihomoErrorLog(): CoreLogFile {
-    return CoreLogFile(path = androidCoreLogErrorFile().absolutePath, defaultLevel = "error")
-}
-
 internal fun Context.androidCoreLogErrorFile(): File {
     return File(androidClashLogDirectory(), "error.log")
 }

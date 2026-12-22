@@ -50,9 +50,7 @@ internal data class AsteriskSpacing(
     val small: Dp = 8.dp,
     val medium: Dp = 12.dp,
     val large: Dp = 16.dp,
-    val largePlus: Dp = 20.dp,
     val extraLarge: Dp = 24.dp,
-    val huge: Dp = 32.dp,
 )
 
 internal val LocalSpacing = staticCompositionLocalOf { AsteriskSpacing() }

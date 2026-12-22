@@ -301,10 +301,8 @@ internal class AndroidProxyEngine(
         request: ProxyEngineStartRequest,
         explicitRestart: Boolean = false,
     ): ProxyEngineStatus = withContext(Dispatchers.Default) {
-        val raw = appContext.requireStartableRawConfig(request.appState)
         val validatedRequest = request.copy(
-            rawConfig = raw?.first,
-            rawConfigCheck = raw?.second,
+            rawConfig = appContext.requireStartableRawConfig(request.appState),
         )
         val requestedEngine = validatedRequest.appState.runMode.engine()
         val hasOtherActiveEngine = activeEngine.let { active -> active != null && active !== requestedEngine }

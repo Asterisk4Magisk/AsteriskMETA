@@ -8,16 +8,10 @@ import app.MihomoProfileType
 import features.subscription.SubscriptionSchedule
 import features.subscription.parseSubscriptionSchedule
 
-internal enum class SubscriptionExistingWorkPolicy {
-    UPDATE,
-}
-
 internal data class SubscriptionWorkSpec(
     val profileId: Int,
     val uniqueName: String,
     val repeatIntervalMillis: Long,
-    val requiresConnectedNetwork: Boolean,
-    val policy: SubscriptionExistingWorkPolicy,
     val backoffMillis: Long,
 )
 
@@ -49,8 +43,6 @@ internal class SubscriptionScheduler(
                     profileId = profile.id,
                     uniqueName = subscriptionWorkName(profile.id),
                     repeatIntervalMillis = schedule.repeatIntervalMillis,
-                    requiresConnectedNetwork = true,
-                    policy = SubscriptionExistingWorkPolicy.UPDATE,
                     backoffMillis = MinimumSubscriptionBackoffMillis,
                 )
             }

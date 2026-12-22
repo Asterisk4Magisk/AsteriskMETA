@@ -130,12 +130,6 @@ internal class MihomoRuntimeRepository(
         trafficHistory.snapshot(limit)
     }
 
-    init {
-        appScope.launch(Dispatchers.IO) {
-            refreshConnectivityState()
-        }
-    }
-
     fun start(appState: AppState) {
         if (!appState.hasUsableMihomoProfile()) {
             val shouldStopCore = activeSignature != null || AndroidMihomoRuntime.isLoaded()
@@ -146,10 +140,7 @@ internal class MihomoRuntimeRepository(
                         .onFailure { error ->
                             AndroidAppLogger.warn(LogTag, "Failed to stop Mihomo runtime without configuration", error)
                         }
-                    refreshConnectivityState()
                 }
-            } else {
-                refreshConnectivity()
             }
             return
         }
@@ -157,7 +148,6 @@ internal class MihomoRuntimeRepository(
             stopMonitor(resetSnapshots = false)
             appScope.launch(Dispatchers.IO) {
                 val _ = runCatching { AndroidMihomoRuntime.stop(resetCore = true) }
-                refreshConnectivityState()
             }
             return
         }
@@ -171,7 +161,6 @@ internal class MihomoRuntimeRepository(
                         lastError = error.message.orEmpty(),
                     )
                 }
-                refreshConnectivity()
                 return
             }
         } else {
@@ -211,7 +200,6 @@ internal class MihomoRuntimeRepository(
             }
             runtimeGeneration
         }
-        refreshConnectivity()
         monitorJob = appScope.launch(Dispatchers.IO) {
             val interactiveBackend = runCatching {
                 val resolved = resolveInteractiveBackend(appState, control, backend)
@@ -259,7 +247,6 @@ internal class MihomoRuntimeRepository(
         appScope.launch(Dispatchers.IO) {
             runCatching { AndroidMihomoRuntime.stop(resetCore = true) }
                 .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to stop standby Mihomo runtime", error) }
-            refreshConnectivityState()
         }
     }
 
@@ -276,10 +263,7 @@ internal class MihomoRuntimeRepository(
             if (resetSnapshots) proxySnapshotConfigKey = null
             mutableState.update { current ->
                 if (resetSnapshots) {
-                    MihomoRuntimeState(
-                        runtimeEpoch = current.runtimeEpoch,
-                        device = current.device,
-                    )
+                    MihomoRuntimeState(runtimeEpoch = current.runtimeEpoch)
                 } else {
                     current.copy(
                         running = false,
@@ -348,10 +332,7 @@ internal class MihomoRuntimeRepository(
         if (releaseStandby) {
             appScope.launch(Dispatchers.IO) {
                 AndroidMihomoRuntime.releaseStandby()
-                refreshConnectivityState()
             }
-        } else {
-            refreshConnectivity()
         }
     }
 
@@ -650,13 +631,6 @@ internal class MihomoRuntimeRepository(
             appScope.launch(Dispatchers.IO) {
                 refreshProxySnapshot(control, useBridge, generation, configKey)
             }
-            refreshConnectivity()
-        }
-    }
-
-    fun refreshConnectivity() {
-        appScope.launch(Dispatchers.IO) {
-            refreshConnectivityState()
         }
     }
 
@@ -1123,15 +1097,6 @@ internal class MihomoRuntimeRepository(
         }
     }
 
-    private fun refreshDeviceState() {
-        val device = collectMihomoDeviceState()
-        mutableState.update { current -> current.copy(device = device) }
-    }
-
-    private fun refreshConnectivityState() {
-        refreshDeviceState()
-    }
-
     private suspend fun refreshMemoryState(appState: AppState): Long? {
         if (!appState.hasUsableMihomoProfile()) {
             mutableState.update { current -> current.copy(memory = MihomoMemoryState()) }
@@ -1215,12 +1180,10 @@ internal class MihomoRuntimeRepository(
         )
         if (!isRuntimeRequestCurrent(generation, configKey)) return
         val memory = runRuntimeRequest { client.getMemory(control, useBridge) }
-        val version = runRuntimeRequest { client.getVersion(control, useBridge) }
         memory.exceptionOrNull()?.let { error -> reportRuntimeError("Mihomo API /memory", error) }
         updateRuntimeStateIfCurrent(generation, configKey) { current ->
             current.copy(
                 memory = memory.getOrNull() ?: current.memory,
-                version = version.getOrNull() ?: current.version,
                 lastError = memory.exceptionOrNull()?.message ?: current.lastError,
             )
         }

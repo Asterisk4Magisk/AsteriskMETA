@@ -30,7 +30,7 @@ internal class MihomoRawConfigStartupException(message: String) : IllegalStateEx
 
 internal fun Context.requireStartableRawConfig(
     appState: AppState,
-): Pair<MihomoRawConfigSnapshot, MihomoRawConfigCheckResult>? {
+): MihomoRawConfigSnapshot? {
     val parsed = loadSelectedRawConfig(appState) ?: return null
     val snapshot = parsed.snapshot ?: throw MihomoRawConfigStartupException(
         "${appState.selectedMihomoProfileOrNull()?.name.orEmpty()}: ${parsed.error.orEmpty()}",
@@ -48,5 +48,5 @@ internal fun Context.requireStartableRawConfig(
             "${appState.selectedMihomoProfileOrNull()?.name.orEmpty()} (${appState.runMode}): $details",
         )
     }
-    return snapshot to check
+    return snapshot
 }

@@ -5,37 +5,18 @@ package features.logs
 
 import android.content.Context
 import engine.proxy.DiagnosticRedaction
-import engine.root.runtime.rootAsteriskdLogPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal object AndroidCoreLogRepository : AndroidMihomoLogRepository(
-    logFile = { context -> context.androidMihomoErrorLog() },
-    logTag = "AndroidCoreLogRepository",
-)
-
-internal object AndroidAsteriskdLogRepository : AndroidMihomoLogRepository(
-    logFile = { context ->
-        CoreLogFile(
-            path = context.rootAsteriskdLogPath(),
-            defaultLevel = "info",
-        )
-    },
-    logTag = "AndroidAsteriskdLogRepository",
-)
-
-internal abstract class AndroidMihomoLogRepository(
-    private val logFile: (Context) -> CoreLogFile,
-    private val logTag: String,
-) : InMemoryCoreLogRepository() {
+internal object AndroidCoreLogRepository : InMemoryCoreLogRepository() {
+    private const val LogTag = "AndroidCoreLogRepository"
     private val restoredPreviousLogs = AtomicBoolean(false)
     private var appContext: Context? = null
     private val fileStore = BoundedLogFileStore(
-        file = { appContext?.let(logFile)?.let { File(it.path) } },
-        logTag = logTag,
-        onFailure = { message, error -> AndroidAppLogger.warn(logTag, message, error) },
+        file = { appContext?.androidCoreLogErrorFile() },
+        logTag = LogTag,
+        onFailure = { message, error -> AndroidAppLogger.warn(LogTag, message, error) },
     )
 
     fun initialize(context: Context) {
@@ -57,27 +38,26 @@ internal abstract class AndroidMihomoLogRepository(
     }
 
     override suspend fun refresh() {
-        val context = appContext ?: return
+        if (appContext == null) return
         val restoredEntries = withContext(Dispatchers.IO) {
-            readRestoredEntries(context)
+            readRestoredEntries()
         }
         replaceEntries(restoredEntries)
     }
 
     private fun restorePreviousLogs() {
-        val context = appContext ?: return
+        if (appContext == null) return
         if (!restoredPreviousLogs.compareAndSet(false, true) || entries.value.isNotEmpty()) {
             return
         }
 
-        replaceEntries(readRestoredEntries(context))
+        replaceEntries(readRestoredEntries())
     }
 
-    private fun readRestoredEntries(context: Context): List<CoreLogEntry> {
-        val file = logFile(context)
+    private fun readRestoredEntries(): List<CoreLogEntry> {
         return restoredCoreLogEntries(
             lines = fileStore.readLastLines(),
-            defaultLevel = file.defaultLevel,
+            defaultLevel = "error",
         )
     }
 }

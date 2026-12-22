@@ -10,11 +10,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.TimeZone
 
-internal data class CoreLogFile(
-    val path: String,
-    val defaultLevel: String,
-)
-
 internal data class ParsedCoreLogLine(
     val timestampMillis: Long?,
     val level: String,

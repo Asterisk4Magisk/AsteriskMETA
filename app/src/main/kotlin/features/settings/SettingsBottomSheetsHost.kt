@@ -389,37 +389,40 @@ internal fun SettingsBottomSheetsHost(
     // network activity chart style and the auto-hide navigation bar switch.
     PersonalizationSettingsBottomSheet(
         show = sheetState.showPersonalizationSettings,
-        colorModeOptions = colorModeOptions,
-        colorMode = appState.colorMode,
-        keyColorOptions = keyColorOptions,
-        seedIndex = appState.seedIndex,
-        chartStyleOptions = chartStyleOptions,
-        networkActivityStyle = appState.networkActivityStyle,
-        navigationBarStyle = appState.navigationBarStyle,
-        mainSwitchLocation = appState.mainSwitchLocation,
-        quickSettingsTileLongPress = appState.quickSettingsTileLongPress,
-        autoHideNavigationBar = appState.autoHideNavigationBar,
-        onColorModeChange = { index ->
-            updateAppState { state -> state.copy(colorMode = index) }
-        },
-        onSeedIndexChange = { index ->
-            updateAppState { state -> state.copy(seedIndex = index) }
-        },
-        onNetworkActivityStyleChange = { index ->
-            updateAppState { state -> state.copy(networkActivityStyle = index) }
-        },
-        onNavigationBarStyleChange = { style ->
-            updateAppState { state -> state.copy(navigationBarStyle = style) }
-        },
-        onMainSwitchLocationChange = { location ->
-            updateAppState { state -> state.copy(mainSwitchLocation = location) }
-        },
-        onQuickSettingsTileLongPressChange = { action ->
-            updateAppState { state -> state.copy(quickSettingsTileLongPress = action) }
-        },
-        onAutoHideNavigationBarChange = { enabled ->
-            updateAppState { state -> state.copy(autoHideNavigationBar = enabled) }
-        },
         onDismissRequest = { sheetState.showPersonalizationSettings = false },
-    )
+    ) {
+        PersonalizationSettingsContent(
+            colorModeOptions = colorModeOptions,
+            colorMode = appState.colorMode,
+            keyColorOptions = keyColorOptions,
+            seedIndex = appState.seedIndex,
+            chartStyleOptions = chartStyleOptions,
+            networkActivityStyle = appState.networkActivityStyle,
+            navigationBarStyle = appState.navigationBarStyle,
+            mainSwitchLocation = appState.mainSwitchLocation,
+            quickSettingsTileLongPress = appState.quickSettingsTileLongPress,
+            autoHideNavigationBar = appState.autoHideNavigationBar,
+            onColorModeChange = { index ->
+                updateAppState { state -> state.copy(colorMode = index) }
+            },
+            onSeedIndexChange = { index ->
+                updateAppState { state -> state.copy(seedIndex = index) }
+            },
+            onNetworkActivityStyleChange = { index ->
+                updateAppState { state -> state.copy(networkActivityStyle = index) }
+            },
+            onNavigationBarStyleChange = { style ->
+                updateAppState { state -> state.copy(navigationBarStyle = style) }
+            },
+            onMainSwitchLocationChange = { location ->
+                updateAppState { state -> state.copy(mainSwitchLocation = location) }
+            },
+            onQuickSettingsTileLongPressChange = { action ->
+                updateAppState { state -> state.copy(quickSettingsTileLongPress = action) }
+            },
+            onAutoHideNavigationBarChange = { enabled ->
+                updateAppState { state -> state.copy(autoHideNavigationBar = enabled) }
+            },
+        )
+    }
 }

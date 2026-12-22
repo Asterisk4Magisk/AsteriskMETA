@@ -939,7 +939,6 @@ private fun MihomoProxyGroupCard(
         if (expanded) R.string.mihomo_proxies_group_expanded else R.string.mihomo_proxies_group_collapsed,
     )
     AsteriskExpressiveCard(
-        expanded = expanded,
         selected = expanded,
         onClick = onToggle,
         modifier = modifier.fillMaxWidth().semantics {

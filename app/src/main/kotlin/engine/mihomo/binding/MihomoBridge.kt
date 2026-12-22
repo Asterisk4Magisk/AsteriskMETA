@@ -44,11 +44,6 @@ internal object MihomoBridge {
 
     private fun ensureInitialized() { check(initialized) }
 
-    fun coreVersion(): String {
-        ensureInitialized()
-        return Libclash.coreVersion()
-    }
-
     fun capabilities(): String {
         ensureInitialized()
         return Libclash.capabilities()

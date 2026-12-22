@@ -171,19 +171,6 @@ internal class MihomoControlClient(
         )
     }
 
-    fun getVersion(config: MihomoControlConfig, useBridge: Boolean): MihomoVersionState {
-        if (useBridge) {
-            return MihomoVersionState(version = Clash.coreVersion())
-        }
-        val root = requestJsonObject(config, "/version")
-        return MihomoVersionState(
-            version = root.stringValue("version")
-                ?: root.stringValue("premium")
-                ?: root.stringValue("meta")
-                ?: "",
-        )
-    }
-
     suspend fun getMemory(config: MihomoControlConfig, useBridge: Boolean): MihomoMemoryState {
         if (useBridge) {
             return MihomoMemoryState(inUseBytes = Clash.queryMemory())

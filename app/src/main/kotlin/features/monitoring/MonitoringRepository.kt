@@ -268,12 +268,7 @@ internal class MonitoringRepository(
     }
 
     private fun refreshRuntimeSummary(running: Boolean) {
-        mutableState.update { current ->
-            current.copy(
-                serviceRunning = running,
-                network = current.network.copy(proxyConnected = running),
-            )
-        }
+        mutableState.update { current -> current.copy(serviceRunning = running) }
     }
 
     private suspend fun collectResourceStats(

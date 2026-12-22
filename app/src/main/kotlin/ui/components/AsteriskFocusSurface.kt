@@ -31,8 +31,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ui.theme.ExpressiveInteractionState
 import ui.theme.FocusDensity
+import ui.theme.expressiveShape
 import ui.theme.focusShapeRole
 
 private const val PrimaryActionStackFontScale = 1.3f
@@ -88,10 +88,7 @@ internal fun AsteriskFocusSurface(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    val shape = shapeOverride ?: rememberExpressiveShape(
-        role = focusShapeRole(density),
-        state = ExpressiveInteractionState.Rest,
-    )
+    val shape = shapeOverride ?: expressiveShape(focusShapeRole(density))
     val stackPrimaryAction = forcePrimaryActionStacked ||
         LocalDensity.current.fontScale >= PrimaryActionStackFontScale
     val horizontalPadding = when (density) {

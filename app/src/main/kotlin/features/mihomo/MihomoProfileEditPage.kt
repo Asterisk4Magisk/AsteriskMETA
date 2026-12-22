@@ -417,7 +417,8 @@ fun MihomoProfileEditPage(
             targetProfile.requestHeaders != storedRequestHeaders ||
             targetProfile.ageSecretKey != cleanAgeSecretKey ||
             targetProfile.updateViaProxy != updateViaProxy
-        val desiredProfile = targetProfile?.copy(
+        val baseProfile = targetProfile ?: MihomoProfileState(id = DefaultMihomoProfileId, name = cleanName)
+        val desiredProfile = baseProfile.copy(
             name = cleanName,
             type = MihomoProfileType.Url,
             url = trimmedUrl,
@@ -430,20 +431,6 @@ fun MihomoProfileEditPage(
             disableOverrides = disableOverrides,
             ruleOverride = ruleOverrideDraft,
         )
-            ?: MihomoProfileState(
-                id = DefaultMihomoProfileId,
-                name = cleanName,
-                type = MihomoProfileType.Url,
-                url = trimmedUrl,
-                userAgent = cleanUserAgent,
-                requestHeaders = storedRequestHeaders,
-                updateInterval = cleanInterval,
-                updateViaProxy = updateViaProxy,
-                ageSecretKey = cleanAgeSecretKey,
-                overrideScriptId = cleanOverrideScriptId,
-                disableOverrides = disableOverrides,
-                ruleOverride = ruleOverrideDraft,
-            )
         launchSave(
             MihomoProfileSaveDraft(
                 desiredProfile = desiredProfile,
@@ -489,17 +476,11 @@ fun MihomoProfileEditPage(
         val contentText = contentEditorState.snapshotText()
         val cleanOverrideScriptId = selectedOverrideScriptId()
         val contentChanged = targetProfile == null || targetProfile.contentSha256 != contentText.sha256Hex()
-        val desiredProfile = targetProfile?.copy(
+        val baseProfile = targetProfile ?: MihomoProfileState(id = DefaultMihomoProfileId, name = cleanName)
+        val desiredProfile = baseProfile.copy(
             name = cleanName,
             type = MihomoProfileType.File,
             url = "",
-            overrideScriptId = cleanOverrideScriptId,
-            disableOverrides = disableOverrides,
-            ruleOverride = ruleOverrideDraft,
-        ) ?: MihomoProfileState(
-            id = DefaultMihomoProfileId,
-            name = cleanName,
-            type = MihomoProfileType.File,
             overrideScriptId = cleanOverrideScriptId,
             disableOverrides = disableOverrides,
             ruleOverride = ruleOverrideDraft,

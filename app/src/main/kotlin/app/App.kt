@@ -25,13 +25,11 @@ import app.effects.RootBootScriptSynchronizer
 import app.effects.TrafficStatsNotificationSynchronizer
 import engine.proxy.VpnPermissionRequester
 import engine.proxy.ProxyServiceUseCase
-import features.logs.AndroidAsteriskdLogRepository
 import features.logs.AndroidCoreLogRepository
 import features.logs.AndroidLogcatRepository
 import features.resources.ResourceFileUseCase
 import features.settings.locale.ProvideAppLanguage
 import features.settings.usecase.RootBootScriptUseCase
-import features.settings.usecase.RootEbpfProbeUseCase
 import features.settings.usecase.SwitchRunModeUseCase
 import features.settings.usecase.ApplyServiceControlUseCase
 import features.subscription.runtime.AndroidMihomoProviderFetcher
@@ -103,7 +101,7 @@ fun App(
     val mihomoRuntime = application.mihomoRuntime
     val mihomoProviderUsage = application.mihomoProviderUsage
     val monitoring = application.monitoring
-    val proxyEngine = remember(application) { application.proxyEngine }
+    val proxyEngine = application.proxyEngine
     val enhancementModuleCoordinator = remember(appContext) {
         EnhancementModuleCoordinator { AndroidEnhancementModuleBackend(appContext) }
     }
@@ -112,12 +110,6 @@ fun App(
             context = appContext,
             rootAccess = rootAccess,
             lifecycleLock = proxyEngine,
-        )
-    }
-    val rootEbpfProbeUseCase = remember(appContext, rootAccess) {
-        RootEbpfProbeUseCase(
-            context = appContext,
-            rootAccess = rootAccess,
         )
     }
     val switchRunModeUseCase = remember(proxyEngine, rootAccess, rootBootScriptUseCase) {
@@ -158,7 +150,6 @@ fun App(
         switchRunModeUseCase,
         applyServiceControlUseCase,
         rootBootScriptUseCase,
-        rootEbpfProbeUseCase,
         enhancementModuleCoordinator,
         tipNotifier,
         logFileCreator,
@@ -167,7 +158,6 @@ fun App(
             appScope = appScope,
             homeServiceOperationState = application.homeServiceOperationState,
             proxyEngine = proxyEngine,
-            rootAccess = rootAccess,
             userSpaces = userSpaces,
             packageCatalog = packageCatalog,
             resourceFileUseCase = resourceFileUseCase,
@@ -188,12 +178,11 @@ fun App(
             switchRunModeUseCase = switchRunModeUseCase,
             applyServiceControlUseCase = applyServiceControlUseCase,
             rootBootScriptUseCase = rootBootScriptUseCase,
-            rootEbpfProbeUseCase = rootEbpfProbeUseCase,
+            hasRootAccess = rootAccess::hasRootAccess,
             enhancementModuleCoordinator = enhancementModuleCoordinator,
             tipNotifier = tipNotifier,
             logFileCreator = logFileCreator,
             coreLogRepository = AndroidCoreLogRepository,
-            rootLogRepository = AndroidAsteriskdLogRepository,
             logcatRepository = AndroidLogcatRepository,
         )
     }

@@ -1,15 +1,12 @@
 package engine.mihomo.binding.model
 
-import android.os.Parcel
-import android.os.Parcelable
-import engine.mihomo.binding.util.Parcelizer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class TunnelState(
     val mode: Mode,
-) : Parcelable {
+) {
     @Serializable
     enum class Mode {
         @SerialName("direct")
@@ -23,23 +20,5 @@ data class TunnelState(
 
         @SerialName("script")
         Script,
-    }
-
-    override fun writeToParcel(parcel: Parcel, flags: Int) {
-        Parcelizer.encodeToParcel(serializer(), parcel, this)
-    }
-
-    override fun describeContents(): Int {
-        return 0
-    }
-
-    companion object CREATOR : Parcelable.Creator<TunnelState> {
-        override fun createFromParcel(parcel: Parcel): TunnelState {
-            return Parcelizer.decodeFromParcel(serializer(), parcel)
-        }
-
-        override fun newArray(size: Int): Array<TunnelState?> {
-            return arrayOfNulls(size)
-        }
     }
 }

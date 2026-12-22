@@ -5,7 +5,7 @@ package app
 
 import features.resources.runtime.ResourceAutoUpdateScheduler
 import features.resources.resourceAutoUpdateIntervalMillis
-import features.resources.ResourceFileUseCase
+import features.resources.runtime.AndroidResourceFileRepository
 import features.resources.ResourceFileUpdateCoordinator
 import features.resources.ResourceFileUpdateRequest
 import features.resources.runtime.AndroidResourceFileDownloadCancellation
@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import ui.feedback.AndroidToastTipNotifier
 import features.logs.AndroidCoreLogRepository
-import features.logs.AndroidAsteriskdLogRepository
 import features.logs.AndroidLogcatRepository
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -113,10 +112,9 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
 
     private lateinit var foregroundTracker: AppActivityForegroundTracker
 
-    private val resourceFileUseCase by lazy {
-        ResourceFileUseCase(
+    private val resourceFileRepository by lazy {
+        AndroidResourceFileRepository(
             context = this,
-            resourceFilePicker = { null },
             currentRunMode = { stateStore.state.value.runMode },
         )
     }
@@ -125,12 +123,12 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
             scope = appScope,
             execute = { request ->
                 when (request) {
-                    is ResourceFileUpdateRequest.BuiltIn -> resourceFileUseCase.update(
+                    is ResourceFileUpdateRequest.BuiltIn -> resourceFileRepository.update(
                         kind = request.kind,
                         source = request.source,
                         options = request.options,
                     )
-                    is ResourceFileUpdateRequest.All -> resourceFileUseCase.update(
+                    is ResourceFileUpdateRequest.All -> resourceFileRepository.update(
                         source = request.source,
                         options = request.options,
                     )
@@ -323,7 +321,6 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
         }
         AndroidLogcatRepository.initialize(applicationContext)
         AndroidCoreLogRepository.initialize(applicationContext)
-        AndroidAsteriskdLogRepository.initialize(applicationContext)
         appScope.launch {
             stateStore.state
                 .map { state ->

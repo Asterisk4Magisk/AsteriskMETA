@@ -594,45 +594,12 @@ internal object MihomoZstd {
                 extraBits = extraBits,
             )
         }
-        val tableSize = 1 shl tableLog
-        val lastSymbol = minOf(maxSymbol, counts.size - 1)
-        val symbol = ByteArray(tableSize)
-        val symbolNext = IntArray(lastSymbol + 1)
-        var highThreshold = tableSize - 1
-        for (value in 0..lastSymbol) {
-            if (counts[value] == -1) {
-                symbol[highThreshold--] = value.toByte()
-                symbolNext[value] = 1
-            } else {
-                symbolNext[value] = counts[value]
-            }
-        }
-        val step = (tableSize shr 1) + (tableSize shr 3) + 3
-        val mask = tableSize - 1
-        var position = 0
-        for (value in 0..lastSymbol) {
-            var placed = 0
-            while (placed < counts[value]) {
-                symbol[position] = value.toByte()
-                position = (position + step) and mask
-                while (position > highThreshold) position = (position + step) and mask
-                placed++
-            }
-        }
-        require(position == 0) { "Invalid FSE distribution" }
-        val nbBits = ByteArray(tableSize)
-        val newState = IntArray(tableSize)
-        for (state in 0 until tableSize) {
-            val next = symbolNext[symbol[state].toInt()]++
-            val bits = tableLog - highBit(next)
-            nbBits[state] = bits.toByte()
-            newState[state] = (next shl bits) - tableSize
-        }
+        val table = buildSymbolTable(counts, maxSymbol, tableLog)
         return SequenceTable(
-            tableLog = tableLog,
-            symbol = symbol,
-            nbBits = nbBits,
-            newState = newState,
+            tableLog = table.tableLog,
+            symbol = table.symbol,
+            nbBits = table.nbBits,
+            newState = table.newState,
             base = base,
             extraBits = extraBits,
         )
@@ -755,7 +722,7 @@ internal object MihomoZstd {
         val step = (tableSize shr 1) + (tableSize shr 3) + 3
         val mask = tableSize - 1
         var position = 0
-        for (value in 0..maxSymbol) {
+        for (value in 0..lastSymbol) {
             var placed = 0
             while (placed < counts[value]) {
                 symbol[position] = value.toByte()

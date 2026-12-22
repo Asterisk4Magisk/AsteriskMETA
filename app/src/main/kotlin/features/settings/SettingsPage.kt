@@ -63,7 +63,6 @@ import features.settings.sheets.snifferSettingsSummary
 import features.settings.sheets.tunSettingsSummary
 import features.settings.sheets.tunSharedNetworkInterfacesSummary
 import features.settings.usecase.RootBootScriptResult
-import features.settings.usecase.RootEbpfProbeResult
 import features.settings.usecase.SwitchRunModeResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -149,7 +148,6 @@ private fun SettingsContent(
     val context = LocalContext.current
     val switchRunModeUseCase = services.switchRunModeUseCase
     val rootBootScriptUseCase = services.rootBootScriptUseCase
-    val rootEbpfProbeUseCase = services.rootEbpfProbeUseCase
     val appBackupUseCase = services.appBackupUseCase
     val proxyServiceUseCase = services.proxyServiceUseCase
     val tipNotifier = services.tipNotifier
@@ -619,21 +617,17 @@ private fun SettingsContent(
                         }
                         if (!rootEbpfSwitchInProgress) {
                             rootEbpfSwitchInProgress = true
-                            val stateSnapshot = appState
-                            val probeJob = services.appScope.launch {
-                                when (rootEbpfProbeUseCase.probe(stateSnapshot)) {
-                                    is RootEbpfProbeResult.Success -> {
-                                        updateAppState { state -> state.copy(enableRootEbpfRules = true) }
-                                    }
-
-                                    RootEbpfProbeResult.RootUnavailable -> {
-                                        tipNotifier.show(rootRequiredMessage)
-                                    }
+                            val permissionJob = services.appScope.launch {
+                                // asteriskd verifies matcher support at startup.
+                                if (services.hasRootAccess()) {
+                                    updateAppState { state -> state.copy(enableRootEbpfRules = true) }
+                                } else {
+                                    tipNotifier.show(rootRequiredMessage)
                                 }
                             }
                             scope.launch {
                                 try {
-                                    probeJob.join()
+                                    permissionJob.join()
                                 } finally {
                                     rootEbpfSwitchInProgress = false
                                 }

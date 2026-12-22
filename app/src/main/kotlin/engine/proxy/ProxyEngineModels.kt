@@ -7,7 +7,6 @@ import android.content.Intent
 import app.AppState
 import engine.root.runtime.model.RootRuntimeOwner
 import engine.root.runtime.model.RootRuntimeSnapshot
-import engine.mihomo.raw.MihomoRawConfigCheckResult
 import engine.mihomo.raw.MihomoRawConfigSnapshot
 import engine.mihomo.raw.usesRawMihomoConfig
 
@@ -20,7 +19,6 @@ val DenyVpnPermission: VpnPermissionRequester = { false }
 internal data class ProxyEngineStartRequest(
     val appState: AppState,
     val rawConfig: MihomoRawConfigSnapshot? = null,
-    val rawConfigCheck: MihomoRawConfigCheckResult? = null,
     val preparedMihomoProfileBytes: ByteArray? = null,
 )
 
