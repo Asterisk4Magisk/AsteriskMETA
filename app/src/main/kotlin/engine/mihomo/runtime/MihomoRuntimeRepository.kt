@@ -177,7 +177,7 @@ internal class MihomoRuntimeRepository(
         } else {
             resolveMihomoControlConfig(appState)
         }
-        val backend = appState.mihomoRuntimeBackend(appContext)
+        val backend = appState.mihomoRuntimeBackend(control)
         val trafficEnabled = appState.proxyRunning
         val signature = MihomoRuntimeSignature(
             control = control,
@@ -214,7 +214,7 @@ internal class MihomoRuntimeRepository(
         refreshConnectivity()
         monitorJob = appScope.launch(Dispatchers.IO) {
             val interactiveBackend = runCatching {
-                val resolved = resolveInteractiveBackend(appState, control)
+                val resolved = resolveInteractiveBackend(appState, control, backend)
                 ensureInteractiveRuntime(appState, resolved)
                 resolved
             }.getOrElse { error ->
@@ -302,7 +302,7 @@ internal class MihomoRuntimeRepository(
             val generation = currentRuntimeGeneration()
             val control = resolveMihomoControlConfig(appState)
             val backend = resolveInteractiveBackend(appState, control)
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
             withContext(Dispatchers.IO) {
                 ensureInteractiveRuntime(appState, backend)
                 refreshRuntime(control, backend.useBridge(), generation, configKey)
@@ -316,7 +316,7 @@ internal class MihomoRuntimeRepository(
             val generation = currentRuntimeGeneration()
             val control = resolveMihomoControlConfig(appState)
             val backend = resolveInteractiveBackend(appState, control)
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
             withContext(Dispatchers.IO) {
                 ensureInteractiveRuntime(appState, backend)
                 refreshProxySnapshot(
@@ -540,7 +540,7 @@ internal class MihomoRuntimeRepository(
             val control = resolveMihomoControlConfig(appState)
             val backend = resolveInteractiveBackend(appState, control)
             val generation = currentRuntimeGeneration()
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
             withContext(Dispatchers.IO) {
                 ensureInteractiveRuntime(appState, backend)
                 appContext.withRootDnsMutation(appState) {
@@ -587,7 +587,7 @@ internal class MihomoRuntimeRepository(
             val control = resolveMihomoControlConfig(appState)
             val backend = resolveInteractiveBackend(appState, control)
             val generation = currentRuntimeGeneration()
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
             withContext(Dispatchers.IO) {
                 ensureInteractiveRuntime(appState, backend)
                 appContext.withRootDnsMutation(appState) {
@@ -626,27 +626,29 @@ internal class MihomoRuntimeRepository(
     ): Result<Unit> {
         return runCatching {
             val control = resolveMihomoControlConfig(appState)
-            val backend = resolveInteractiveBackend(appState, control)
+            val initialBackend = appState.mihomoRuntimeBackend(control)
             val generation = currentRuntimeGeneration()
-            val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+            val configKey = appState.mihomoRuntimeConfigKey(initialBackend)
             synchronized(runtimeStateLock) {
                 mutableState.update { current ->
                     current.copy(proxySelectionRevision = current.proxySelectionRevision + 1L)
                 }
             }
-            // Acquire on the caller's dispatcher so rapid taps keep their submission order.
-            proxySelectionMutex.withLock {
+            // Queue taps before the API probe can suspend and reorder them.
+            val useBridge = proxySelectionMutex.withLock {
                 withContext(Dispatchers.IO) {
+                    val backend = resolveInteractiveBackend(appState, control, initialBackend)
                     ensureInteractiveRuntime(appState, backend)
                     check(isRuntimeRequestCurrent(generation, configKey)) { "Mihomo runtime changed before selection" }
                     appContext.withRootDnsMutation(appState) {
                         client.selectProxy(control, groupName, proxyName, backend.useBridge())
                     }
                     applySelectedProxy(groupName, proxyName, generation, configKey)
+                    backend.useBridge()
                 }
             }
             appScope.launch(Dispatchers.IO) {
-                refreshProxySnapshot(control, backend.useBridge(), generation, configKey)
+                refreshProxySnapshot(control, useBridge, generation, configKey)
             }
             refreshConnectivity()
         }
@@ -1009,12 +1011,13 @@ internal class MihomoRuntimeRepository(
     private suspend fun resolveInteractiveBackend(
         appState: AppState,
         control: MihomoControlConfig,
+        backend: MihomoRuntimeBackend = appState.mihomoRuntimeBackend(control),
     ): MihomoRuntimeBackend {
         if (appState.usesRawMihomoConfig()) {
             require(appState.proxyRunning) { "Raw configuration API is available only while the proxy service is running" }
             return MihomoRuntimeBackend.Api
         }
-        return resolveMihomoInteractiveBackend(appState.runMode, appState.mihomoRuntimeBackend(appContext)) {
+        return resolveMihomoInteractiveBackend(appState.runMode, backend) {
             client.isApiAvailable(control)
         }
     }
@@ -1077,7 +1080,7 @@ internal class MihomoRuntimeRepository(
         val control = resolveMihomoControlConfig(appState)
         val backend = resolveInteractiveBackend(appState, control)
         val generation = currentRuntimeGeneration()
-        val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(appContext))
+        val configKey = appState.mihomoRuntimeConfigKey(appState.mihomoRuntimeBackend(control))
         return withContext(Dispatchers.IO) {
             ensureInteractiveRuntime(appState, backend)
             currentCoroutineContext().ensureActive()
@@ -1521,10 +1524,11 @@ private fun Throwable.isTransientControlConnectionFailure(): Boolean {
     return false
 }
 
-private fun AppState.mihomoRuntimeBackend(context: Context): MihomoRuntimeBackend {
+private fun AppState.mihomoRuntimeBackend(control: MihomoControlConfig): MihomoRuntimeBackend {
+    // The managed VPN endpoint already records the session state when the address was resolved.
     return if (
         usesRawMihomoConfig() || proxyRunning && runMode.isRootRunMode() ||
-        runMode == RunModeVpnService && VpnSession.isRunning(context)
+        runMode == RunModeVpnService && control.unixSocketPath != null
     ) {
         MihomoRuntimeBackend.Api
     } else {
