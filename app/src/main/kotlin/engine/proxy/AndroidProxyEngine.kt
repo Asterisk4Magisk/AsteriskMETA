@@ -459,17 +459,20 @@ internal class AndroidProxyEngine(
         }
 
     private suspend fun findEngineToStop(preferredRunMode: Int?): AndroidModeProxyEngine? {
-        val preferredEngine = preferredRunMode?.engine()
-        return activeEngine
-            ?: preferredEngine?.takeIf { it.status().running }
-            ?: preferredEngine?.takeIf { it.ownsRootRuntime() }
-            ?: withRootRuntimeProbe(preferredRunMode) {
-                rootEngines.firstOrNull { engine -> engine.status().running }
-            }
-            ?: vpnMihomoEngine.takeIf { it.status().running }
-            ?: withRootRuntimeProbe(preferredRunMode) {
-                rootEngines.firstOrNull { engine -> engine.ownsRuntime() }
-            }
+        activeEngine?.let { return it }
+        // All ROOT modes share one supervisor. Keep this snapshot local to the lookup.
+        val snapshot = withRootRuntimeProbe(preferredRunMode) {
+            rootEngines.first().readStatus().rootSnapshot
+        }
+        if (snapshot?.owner != RootRuntimeOwner.AsteriskMeta) {
+            return vpnMihomoEngine.takeIf { it.status().running }
+        }
+        preferredRunMode?.let(rootEnginesByRunMode::get)?.let { return it }
+        // With no preferred mode, a live VPN takes precedence over an idle monitor.
+        if (!snapshot.running && vpnMihomoEngine.status().running) {
+            return vpnMihomoEngine
+        }
+        return rootRunMode(snapshot.mode)?.let(rootEnginesByRunMode::get) ?: rootEngines.first()
     }
 
     private suspend fun statusUnlocked(
@@ -540,10 +543,6 @@ internal class AndroidProxyEngine(
 
     private fun Int.engine(): AndroidModeProxyEngine {
         return rootEnginesByRunMode[this] ?: vpnMihomoEngine
-    }
-
-    private suspend fun AndroidModeProxyEngine.ownsRootRuntime(): Boolean {
-        return this is RootModeEngine && ownsRuntime()
     }
 
     /**
