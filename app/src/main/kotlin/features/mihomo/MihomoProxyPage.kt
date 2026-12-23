@@ -12,7 +12,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,7 +54,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,7 +61,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -142,34 +139,22 @@ import engine.mihomo.runtime.canStartSharedProxyDelayTest
 import engine.mihomo.runtime.canShareProxyDelay
 import engine.mihomo.runtime.delayTestingNodeIds
 import engine.mihomo.runtime.individualDelayTests
+import features.proxy.ProxyGroupLocator
+import features.proxy.ProxySearchTypes
+import features.proxy.proxyNodeTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import ui.feedback.AndroidToastTipNotifier
 import ui.layout.LocalAdaptiveWindow
 import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
 import ui.theme.AsteriskMotion
-
-private data class MihomoProxyLocateRequest(
-    val id: Long,
-    val groupName: String,
-    val pulseOnArrival: Boolean = false,
-    val initialSearchQuery: String = "",
-)
-
-private data class MihomoProxyPulseHighlight(
-    val id: Long,
-    val groupName: String,
-    val nodeName: String? = null,
-)
 
 private data class MihomoProxyPageRuntimeState(
     val proxies: MihomoProxiesState,
@@ -384,15 +369,9 @@ internal fun MihomoProxyContent(
         }
     }
     val sortProxies = if (refreshDelaySort) delaySortSnapshot ?: proxies else proxies
-    val visibleSortProxies = remember(sortProxies, appState.mihomoProxyExcludeNotSelectable) {
-        filterMihomoProxyGroups(sortProxies, excludeNotSelectable = appState.mihomoProxyExcludeNotSelectable)
-    }
-    val sortOrderKey: Any = if (delaySortEnabled) visibleSortProxies else Unit
+    val sortOrderKey: Any = if (delaySortEnabled) sortProxies else Unit
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val latestSearchQuery = rememberUpdatedState(searchQuery)
-    val latestVisibleProxies = rememberUpdatedState(visibleProxies)
-    val latestVisibleGroupsByName = rememberUpdatedState(visibleGroupsByName)
-    val selectedGroup = visibleProxies.groups.firstOrNull { group -> group.name == resolvedSelectedGroupName }
+    val selectedGroup = visibleGroupsByName[resolvedSelectedGroupName]
     val groupLayout = if (appState.mihomoProxyGroupLayout == MihomoProxyGroupLayoutExpandable) {
         MihomoProxyGroupLayoutExpandable
     } else {
@@ -406,11 +385,9 @@ internal fun MihomoProxyContent(
     val columns = resolveMihomoProxyColumns(proxyLayout)
     val nodeLayout = remember(columns) { ProxyNodeLayout(columns) }
     var pendingSelections by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    val latestPendingSelections = rememberUpdatedState(pendingSelections)
     val selectionRequests = remember { mutableMapOf<String, Any>() }
-    var locateRequestSequence by remember { mutableLongStateOf(0L) }
-    var pendingLocateRequest by remember { mutableStateOf<MihomoProxyLocateRequest?>(null) }
-    var pulseHighlight by remember { mutableStateOf<MihomoProxyPulseHighlight?>(null) }
+    val locator = remember(appState.selectedMihomoProfileId, groupLayout) { ProxyGroupLocator() }
+    locator.ObserveGroups(groupNames)
     var searchResetTrigger by remember { mutableIntStateOf(0) }
     var expandedGroupNames by rememberSaveable(appState.selectedMihomoProfileId) {
         mutableStateOf<Set<String>>(emptySet())
@@ -420,9 +397,8 @@ internal fun MihomoProxyContent(
     val visibleSearchMetadataKey: Any = if (keyword.isEmpty()) {
         Unit
     } else {
-        remember(visibleProxies.nodes) {
-            visibleProxies.nodes.associate { node -> node.id to node.type }
-        }
+        val types = remember { ProxySearchTypes<MihomoProxyNodeId, MihomoProxyNode>(MihomoProxyNode::type) }
+        remember(visibleProxies.nodeById) { types.snapshot(visibleProxies.nodeById) }
     }
     var searchCollapsedGroupNames by remember(appState.selectedMihomoProfileId, keyword) {
         mutableStateOf<Set<String>>(emptySet())
@@ -439,25 +415,9 @@ internal fun MihomoProxyContent(
         runtime.focusDelayTestGroup(resolvedSelectedGroupName.takeIf(String::isNotBlank))
     }
 
-    LaunchedEffect(appState.selectedMihomoProfileId, groupLayout) {
-        pendingLocateRequest = null
-        pulseHighlight = null
-    }
-
-    LaunchedEffect(pulseHighlight?.id) {
-        val active = pulseHighlight ?: return@LaunchedEffect
-        delay(MihomoProxyPulseHighlightTotalDurationMillis)
-        if (pulseHighlight?.id == active.id) {
-            pulseHighlight = null
-        }
-    }
-
     LaunchedEffect(groupNames) {
         pendingSelections = pendingSelections.filterKeys { groupName -> groupName in groupNames }
         expandedGroupNames = expandedGroupNames.filter { groupName -> groupName in groupNames }.toSet()
-        if (pendingLocateRequest != null && pendingLocateRequest?.groupName !in groupNames) {
-            pendingLocateRequest = null
-        }
         if (selectedGroupName !in groupNames) {
             selectedGroupName = groupNames.firstOrNull().orEmpty()
         }
@@ -573,75 +533,25 @@ internal fun MihomoProxyContent(
         }
     }
 
-    fun requestLocateCurrentProxy(groupName: String) {
-        if (groupName.isBlank()) return
-        val nextId = locateRequestSequence + 1L
-        locateRequestSequence = nextId
-        pendingLocateRequest = MihomoProxyLocateRequest(
-            id = nextId,
-            groupName = groupName,
-            pulseOnArrival = false,
-        )
-    }
-
-    fun jumpToProxyGroup(targetGroup: MihomoProxyGroup) {
-        val liveTargetGroup = visibleGroupsByName[targetGroup.name] ?: targetGroup
-        val targetNodeName = (pendingSelections[liveTargetGroup.name] ?: liveTargetGroup.now)
-            .takeIf(String::isNotBlank)
-        if (
-            shouldClearSearchForProxyGroupJump(
-                groupLayout = groupLayout,
-                query = searchQuery,
-                targetGroup = liveTargetGroup,
-                targetNodeName = targetNodeName,
-                visibleProxies = visibleProxies,
-            )
-        ) {
-            searchQuery = ""
-            searchResetTrigger++
+    fun clearSearchForJump(name: String): Boolean {
+        val group = visibleGroupsByName[name] ?: return false
+        val current = (pendingSelections[name] ?: group.now).takeIf(String::isNotBlank)
+        if (!shouldClearSearchForProxyGroupJump(groupLayout, searchQuery, group, current, visibleProxies)) {
+            return false
         }
-        selectedGroupName = liveTargetGroup.name
-        if (groupLayout == MihomoProxyGroupLayoutExpandable) {
-            expandedGroupNames = expandedGroupNames + liveTargetGroup.name
-            searchCollapsedGroupNames = searchCollapsedGroupNames - liveTargetGroup.name
-        }
-        val nextId = locateRequestSequence + 1L
-        locateRequestSequence = nextId
-        pulseHighlight = null
-        pendingLocateRequest = MihomoProxyLocateRequest(
-            id = nextId,
-            groupName = liveTargetGroup.name,
-            pulseOnArrival = true,
-            initialSearchQuery = searchQuery,
-        )
-    }
-
-    fun clearSearchForActiveJumpIfNeeded(request: MihomoProxyLocateRequest): Boolean {
-        if (!request.pulseOnArrival) return false
-        val activeQuery = latestSearchQuery.value
-        if (activeQuery.isBlank() || activeQuery != request.initialSearchQuery) return false
-        val liveGroup = latestVisibleGroupsByName.value[request.groupName] ?: return false
-        val liveNodeName = (latestPendingSelections.value[liveGroup.name] ?: liveGroup.now)
-            .takeIf(String::isNotBlank)
-        val shouldClear = shouldClearSearchForProxyGroupJump(
-            groupLayout = groupLayout,
-            query = activeQuery,
-            targetGroup = liveGroup,
-            targetNodeName = liveNodeName,
-            visibleProxies = latestVisibleProxies.value,
-        )
-        if (!shouldClear) return false
         searchQuery = ""
         searchResetTrigger++
         return true
     }
 
-    fun triggerPulseHighlight(requestId: Long, groupName: String, nodeName: String?) {
-        pulseHighlight = MihomoProxyPulseHighlight(
-            id = requestId,
-            groupName = groupName,
-            nodeName = nodeName,
-        )
+    fun jumpToProxyGroup(group: MihomoProxyGroup) {
+        clearSearchForJump(group.name)
+        selectedGroupName = group.name
+        if (groupLayout == MihomoProxyGroupLayoutExpandable) {
+            expandedGroupNames = expandedGroupNames + group.name
+            searchCollapsedGroupNames = searchCollapsedGroupNames - group.name
+        }
+        locator.locate(group.name, jumpQuery = searchQuery)
     }
 
     AsteriskScaffold(
@@ -654,7 +564,7 @@ internal fun MihomoProxyContent(
                     onQueryChange = { query ->
                         if (searchQuery != query) {
                             searchQuery = query
-                            pendingLocateRequest = null
+                            locator.cancel()
                         }
                     },
                     placeholder = stringResource(R.string.mihomo_proxies_search),
@@ -668,7 +578,7 @@ internal fun MihomoProxyContent(
                                 canLocate = (pendingSelections[topBarGroup.name] ?: topBarGroup.now).isNotBlank(),
                                 testing = topBarGroup.name in runtimeState.groupDelayTesting,
                                 delayTestEnabled = runtimeAvailable && canStartGroupTest(topBarGroup),
-                                onLocate = { requestLocateCurrentProxy(topBarGroup.name) },
+                                onLocate = { locator.locate(topBarGroup.name) },
                                 onDelayTest = { testGroup(topBarGroup) },
                             )
                         }
@@ -723,10 +633,10 @@ internal fun MihomoProxyContent(
                             groups = visibleProxies.groups,
                             selectedGroupName = resolvedSelectedGroupName,
                             onSelectedGroupNameChange = { groupName ->
-                                pendingLocateRequest = null
+                                locator.cancel()
                                 selectedGroupName = groupName
                             },
-                            onReselectCurrentGroup = { requestLocateCurrentProxy(resolvedSelectedGroupName) },
+                            onReselectCurrentGroup = { locator.locate(resolvedSelectedGroupName) },
                         )
                     }
                 }
@@ -754,7 +664,7 @@ internal fun MihomoProxyContent(
                 ) {
                     reduceMihomoProxyGroupSections(
                         proxies = visibleProxies,
-                        sortProxies = visibleSortProxies,
+                        sortProxies = sortProxies,
                         query = keyword,
                         sort = appState.mihomoProxySort,
                     )
@@ -766,156 +676,25 @@ internal fun MihomoProxyContent(
                 }
                 val gridState = rememberLazyGridState()
                 var previousKeyword by remember { mutableStateOf(keyword) }
-                val latestPendingLocateRequest = rememberUpdatedState(pendingLocateRequest)
-                val latestSections = rememberUpdatedState(sections)
-                val latestExpandedGroupNames = rememberUpdatedState(expandedGroupNames)
-                val latestSearchCollapsedGroupNames = rememberUpdatedState(searchCollapsedGroupNames)
-                val latestKeyword = rememberUpdatedState(keyword)
-                val latestColumns = rememberUpdatedState(columns)
-                LaunchedEffect(gridState) {
-                    gridState.interactionSource.interactions.collect { interaction ->
-                        if (interaction is DragInteraction.Start) {
-                            pendingLocateRequest = null
-                        }
-                    }
-                }
                 LaunchedEffect(keyword) {
                     if (previousKeyword != keyword) {
                         previousKeyword = keyword
-                        if (latestPendingLocateRequest.value == null) {
-                            gridState.scrollToItem(0)
-                        }
+                        if (locator.pendingGroup == null) gridState.scrollToItem(0)
                     }
                 }
-                LaunchedEffect(pendingLocateRequest?.id) {
-                    val request = latestPendingLocateRequest.value ?: return@LaunchedEffect
-                    fun resolveTarget(): MihomoExpandableLocateTarget? {
-                        val currentKeyword = latestKeyword.value
-                        val expandedSet = latestExpandedGroupNames.value
-                        val collapsedSet = latestSearchCollapsedGroupNames.value
-                        val currentSections = latestSections.value
-                        val liveGroup = latestVisibleGroupsByName.value[request.groupName]
-                        val currentNodeName = latestPendingSelections.value[request.groupName] ?: liveGroup?.now
-                        return resolveExpandableProxyLocateTarget(
-                            sections = currentSections,
-                            targetGroupName = request.groupName,
-                            currentNodeName = currentNodeName,
-                            columns = latestColumns.value,
-                            isExpanded = { group ->
-                                if (currentKeyword.isNotEmpty()) {
-                                    group.name !in collapsedSet
-                                } else {
-                                    group.name in expandedSet
-                                }
-                            },
-                        )
-                    }
-                    try {
-                        // Let LazyVerticalGrid lay out any newly expanded group items first.
-                        withFrameNanos { }
-                        var searchCleared = false
-                        var relocations = 0
-                        suspend fun tryClearSearchAndWait(): Boolean {
-                            if (searchCleared || !clearSearchForActiveJumpIfNeeded(request)) return false
-                            searchCleared = true
-                            withTimeoutOrNull(1_000L) {
-                                snapshotFlow { latestSearchQuery.value.isEmpty() }.first { it }
-                            }
-                            withFrameNanos { }
-                            return true
-                        }
-                        while (true) {
-                            if (latestPendingLocateRequest.value?.id != request.id) return@LaunchedEffect
-                            var target = resolveTarget()
-                            if ((target == null || target.nodeName == null) && tryClearSearchAndWait()) {
-                                continue
-                            }
-                            if (target == null) break
-                            if (gridState.layoutInfo.totalItemsCount <= target.scrollItemIndex) {
-                                withTimeoutOrNull(1_000L) {
-                                    snapshotFlow {
-                                        val latest = resolveTarget()
-                                        latest == null || gridState.layoutInfo.totalItemsCount > latest.scrollItemIndex
-                                    }.first { it }
-                                }
-                                if (latestPendingLocateRequest.value?.id != request.id) return@LaunchedEffect
-                                target = resolveTarget()
-                                if ((target == null || target.nodeName == null) && tryClearSearchAndWait()) {
-                                    continue
-                                }
-                                if (target == null || gridState.layoutInfo.totalItemsCount <= target.scrollItemIndex) {
-                                    break
-                                }
-                            }
-                            val currentColumns = latestColumns.value
-                            val maxIndex = (gridState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-                            val scrollTarget = target.scrollItemIndex
-                            val firstVisible = gridState.firstVisibleItemIndex
-                            if (kotlin.math.abs(firstVisible - scrollTarget) > 12) {
-                                val preIndex = if (scrollTarget > firstVisible) {
-                                    (scrollTarget - currentColumns).coerceAtLeast(0)
-                                } else {
-                                    (scrollTarget + currentColumns).coerceAtMost(maxIndex)
-                                }
-                                gridState.scrollToItem(preIndex)
-                            }
-                            gridState.animateScrollToItem(scrollTarget)
-                            if (gridState.isScrollInProgress) {
-                                snapshotFlow { !gridState.isScrollInProgress }.first { it }
-                            }
-                            withFrameNanos { }
-                            if (latestPendingLocateRequest.value?.id != request.id) return@LaunchedEffect
-                            val afterScroll = resolveTarget()
-                            if ((afterScroll == null || afterScroll.nodeName == null) && tryClearSearchAndWait()) {
-                                continue
-                            }
-                            if (afterScroll == null) break
-                            if (
-                                afterScroll.scrollItemIndex != target.scrollItemIndex ||
-                                afterScroll.nodeName != target.nodeName
-                            ) {
-                                if (relocations < 2) {
-                                    relocations++
-                                    continue
-                                }
-                                break
-                            }
-                            if (request.pulseOnArrival) {
-                                delay(MihomoProxyArrivalSettleDelayMillis)
-                                if (latestPendingLocateRequest.value?.id != request.id) return@LaunchedEffect
-                                val finalTarget = resolveTarget()
-                                if ((finalTarget == null || finalTarget.nodeName == null) && tryClearSearchAndWait()) {
-                                    continue
-                                }
-                                if (finalTarget == null) break
-                                if (
-                                    finalTarget.scrollItemIndex != target.scrollItemIndex ||
-                                    finalTarget.nodeName != target.nodeName
-                                ) {
-                                    if (relocations < 2) {
-                                        relocations++
-                                        continue
-                                    }
-                                    break
-                                }
-                                val targetVisible = gridState.layoutInfo.visibleItemsInfo.any { info ->
-                                    info.index == finalTarget.targetItemIndex
-                                }
-                                if (targetVisible) {
-                                    triggerPulseHighlight(
-                                        requestId = request.id,
-                                        groupName = finalTarget.groupName,
-                                        nodeName = finalTarget.nodeName,
-                                    )
-                                }
-                            }
-                            break
-                        }
-                    } finally {
-                        if (latestPendingLocateRequest.value?.id == request.id) {
-                            pendingLocateRequest = null
-                        }
-                    }
+                locator.ObserveGrid(
+                    grid = gridState,
+                    columns = columns,
+                    query = searchQuery,
+                    clearSearchIfNeeded = ::clearSearchForJump,
+                ) { name ->
+                    resolveExpandableProxyLocateTarget(
+                        sections = sections,
+                        targetGroupName = name,
+                        currentNodeName = pendingSelections[name] ?: visibleGroupsByName[name]?.now,
+                        columns = columns,
+                        isExpanded = ::isExpanded,
+                    )
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
@@ -931,7 +710,7 @@ internal fun MihomoProxyContent(
                         }
                     }
                     sections.forEach { section ->
-                        val group = visibleProxies.groups.firstOrNull { it.name == section.group.name } ?: section.group
+                        val group = visibleGroupsByName[section.group.name] ?: section.group
                         val nodes = section.nodes
                         val expanded = isExpanded(group)
                         val currentName = pendingSelections[group.name] ?: group.now
@@ -941,9 +720,6 @@ internal fun MihomoProxyContent(
                             span = { GridItemSpan(maxLineSpan) },
                         ) {
                             val groupProgress = runtimeState.groupDelayTesting[group.name]
-                            val groupPulseId = pulseHighlight
-                                ?.takeIf { it.groupName == group.name && it.nodeName == null }
-                                ?.id ?: 0L
                             MihomoProxyGroupCard(
                                 group = group,
                                 currentName = currentName,
@@ -953,7 +729,7 @@ internal fun MihomoProxyContent(
                                 testingTotal = groupProgress?.total ?: 0,
                                 delayTestEnabled = runtimeAvailable && canStartGroupTest(group),
                                 canLocate = nodes.any { it.name == currentName },
-                                pulseHighlightId = groupPulseId,
+                                pulseHighlightId = locator.highlightId(group.name),
                                 onToggle = {
                                     selectedGroupName = group.name
                                     if (keyword.isNotEmpty()) {
@@ -968,7 +744,7 @@ internal fun MihomoProxyContent(
                                     selectedGroupName = group.name
                                     expandedGroupNames = expandedGroupNames + group.name
                                     searchCollapsedGroupNames = searchCollapsedGroupNames - group.name
-                                    requestLocateCurrentProxy(group.name)
+                                    locator.locate(group.name)
                                 },
                                 onDelayTest = { testGroup(group) },
                                 modifier = Modifier.animateItem(
@@ -1018,9 +794,6 @@ internal fun MihomoProxyContent(
                                 ) { displayedId ->
                                     val node = proxies.node(displayedId)
                                     val jumpTargetGroup = resolveJumpTargetProxyGroup(node.id, visibleGroupsByName)
-                                    val nodePulseId = pulseHighlight
-                                        ?.takeIf { it.groupName == group.name && it.nodeName == node.name }
-                                        ?.id ?: 0L
                                     MihomoProxyNodeCard(
                                         node = node,
                                         selected = isMihomoProxyNodeCurrent(group, node.name, pendingSelections),
@@ -1029,7 +802,7 @@ internal fun MihomoProxyContent(
                                         layout = nodeLayout,
                                         testing = testingTarget == MihomoDelayTarget.Node(node.id) ||
                                             node.id in allTestingPending,
-                                        pulseHighlightId = nodePulseId,
+                                        pulseHighlightId = locator.highlightId(group.name, node.name),
                                         onSelect = { selectProxy(group, node) },
                                         onDelayTest = { testProxy(node) },
                                         onLongClick = jumpTargetGroup?.let { target -> { jumpToProxyGroup(target) } },
@@ -1044,7 +817,7 @@ internal fun MihomoProxyContent(
             } else MihomoProxyGroupPager(
                 state = groupPagerState,
                 modifier = Modifier.fillMaxSize(),
-                onUserDragStart = { pendingLocateRequest = null },
+                onUserDragStart = { locator.cancel() },
             ) { page ->
                 val group = visibleProxies.groups.getOrNull(page)
                 val groupStructure = remember(group?.name, group?.all) {
@@ -1060,7 +833,7 @@ internal fun MihomoProxyContent(
                     reduceMihomoProxyNodeNames(
                         group = group,
                         proxies = visibleProxies,
-                        sortProxies = visibleSortProxies,
+                        sortProxies = sortProxies,
                         query = keyword,
                         sort = resolveMihomoProxySort(appState.mihomoProxySort),
                     )
@@ -1068,146 +841,17 @@ internal fun MihomoProxyContent(
                 val pageGridState = rememberLazyGridState()
                 val selectedNodeName = (pendingSelections[group?.name] ?: group?.now)
                     .orEmpty().takeIf(String::isNotBlank)
-                val latestPageNodes = rememberUpdatedState(pageNodes)
-                val latestSelectedNodeName = rememberUpdatedState(selectedNodeName)
-                val latestPendingLocateRequest = rememberUpdatedState(pendingLocateRequest)
-                val latestColumns = rememberUpdatedState(columns)
-
-                LaunchedEffect(pageGridState, group?.name) {
-                    pageGridState.interactionSource.interactions.collect { interaction ->
-                        if (interaction is DragInteraction.Start) {
-                            val active = latestPendingLocateRequest.value
-                            if (active != null && active.groupName == group?.name) {
-                                pendingLocateRequest = null
-                            }
-                        }
-                    }
-                }
-
-                LaunchedEffect(pendingLocateRequest?.id, group?.name) {
-                    val request = latestPendingLocateRequest.value ?: return@LaunchedEffect
-                    val currentGroup = group ?: return@LaunchedEffect
-                    if (request.groupName != currentGroup.name) return@LaunchedEffect
-                    fun resolveTarget(): Triple<Int, Int, String>? {
-                        val targetNodeName = latestSelectedNodeName.value ?: return null
-                        val nodes = latestPageNodes.value
-                        val selectedIndex = nodes.indexOfFirst { nodeId -> nodeId.name == targetNodeName }
-                        if (selectedIndex < 0) return null
-                        val currentColumns = latestColumns.value
-                        val scrollIndex = (selectedIndex / currentColumns) * currentColumns
-                        return Triple(selectedIndex, scrollIndex, nodes[selectedIndex].name)
-                    }
-                    try {
-                        if (
-                            groupPagerState.settledPage != page ||
-                            groupPagerState.currentPage != page ||
-                            groupPagerState.isScrollInProgress ||
-                            kotlin.math.abs(groupPagerState.currentPageOffsetFraction) >= 0.001f
-                        ) {
-                            snapshotFlow {
-                                groupPagerState.settledPage == page &&
-                                    groupPagerState.currentPage == page &&
-                                    !groupPagerState.isScrollInProgress &&
-                                    kotlin.math.abs(groupPagerState.currentPageOffsetFraction) < 0.001f
-                            }.first { it }
-                        }
-                        withFrameNanos { }
-                        var searchCleared = false
-                        var relocations = 0
-                        suspend fun tryClearSearchAndWait(): Boolean {
-                            if (searchCleared || !clearSearchForActiveJumpIfNeeded(request)) return false
-                            searchCleared = true
-                            withTimeoutOrNull(1_000L) {
-                                snapshotFlow { latestSearchQuery.value.isEmpty() }.first { it }
-                            }
-                            withFrameNanos { }
-                            return true
-                        }
-                        while (true) {
-                            if (latestPendingLocateRequest.value?.id != request.id) return@LaunchedEffect
-                            var target = resolveTarget()
-                            if (target == null) {
-                                if (tryClearSearchAndWait()) continue
-                                break
-                            }
-                            if (pageGridState.layoutInfo.totalItemsCount <= target.second) {
-                                withTimeoutOrNull(1_000L) {
-                                    snapshotFlow {
-                                        val latest = resolveTarget()
-                                        latest == null || pageGridState.layoutInfo.totalItemsCount > latest.second
-                                    }.first { it }
-                                }
-                                if (latestPendingLocateRequest.value?.id != request.id) return@LaunchedEffect
-                                target = resolveTarget()
-                                if (target == null) {
-                                    if (tryClearSearchAndWait()) continue
-                                    break
-                                }
-                                if (pageGridState.layoutInfo.totalItemsCount <= target.second) break
-                            }
-                            val currentColumns = latestColumns.value
-                            val maxIndex = (pageGridState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-                            val scrollTarget = target.second
-                            val firstVisible = pageGridState.firstVisibleItemIndex
-                            if (kotlin.math.abs(firstVisible - scrollTarget) > 12) {
-                                val preIndex = if (scrollTarget > firstVisible) {
-                                    (scrollTarget - currentColumns).coerceAtLeast(0)
-                                } else {
-                                    (scrollTarget + currentColumns).coerceAtMost(maxIndex)
-                                }
-                                pageGridState.scrollToItem(preIndex)
-                            }
-                            pageGridState.animateScrollToItem(scrollTarget)
-                            if (pageGridState.isScrollInProgress) {
-                                snapshotFlow { !pageGridState.isScrollInProgress }.first { it }
-                            }
-                            withFrameNanos { }
-                            if (latestPendingLocateRequest.value?.id != request.id) return@LaunchedEffect
-                            val afterScroll = resolveTarget()
-                            if (afterScroll == null) {
-                                if (tryClearSearchAndWait()) continue
-                                break
-                            }
-                            if (afterScroll.second != target.second || afterScroll.third != target.third) {
-                                if (relocations < 2) {
-                                    relocations++
-                                    continue
-                                }
-                                break
-                            }
-                            if (request.pulseOnArrival) {
-                                delay(MihomoProxyArrivalSettleDelayMillis)
-                                if (latestPendingLocateRequest.value?.id != request.id) return@LaunchedEffect
-                                val finalTarget = resolveTarget()
-                                if (finalTarget == null) {
-                                    if (tryClearSearchAndWait()) continue
-                                    break
-                                }
-                                if (finalTarget.second != target.second || finalTarget.third != target.third) {
-                                    if (relocations < 2) {
-                                        relocations++
-                                        continue
-                                    }
-                                    break
-                                }
-                                val targetVisible = pageGridState.layoutInfo.visibleItemsInfo.any { info ->
-                                    info.index == finalTarget.first
-                                }
-                                if (targetVisible) {
-                                    triggerPulseHighlight(
-                                        requestId = request.id,
-                                        groupName = currentGroup.name,
-                                        nodeName = finalTarget.third,
-                                    )
-                                }
-                            }
-                            break
-                        }
-                    } finally {
-                        if (latestPendingLocateRequest.value?.id == request.id) {
-                            pendingLocateRequest = null
-                        }
-                    }
+                locator.ObserveGrid(
+                    grid = pageGridState,
+                    columns = columns,
+                    query = searchQuery,
+                    clearSearchIfNeeded = ::clearSearchForJump,
+                    pager = groupPagerState,
+                    page = page,
+                    pageGroup = group?.name,
+                ) {
+                    val index = pageNodes.indexOfFirst { it.name == selectedNodeName }
+                    if (index < 0) null else proxyNodeTarget(0, index, columns, pageNodes[index].name)
                 }
 
                 Box(Modifier.fillMaxSize()) {
@@ -1267,9 +911,6 @@ internal fun MihomoProxyContent(
                                     val node = proxies.node(displayedId)
                                     val selectionEnabled = isMihomoProxyGroupSelectable(group) && runtimeAvailable
                                     val jumpTargetGroup = resolveJumpTargetProxyGroup(node.id, visibleGroupsByName)
-                                    val nodePulseId = pulseHighlight
-                                        ?.takeIf { it.groupName == group.name && it.nodeName == node.name }
-                                        ?.id ?: 0L
                                     MihomoProxyNodeCard(
                                         modifier = Modifier.fillMaxWidth(),
                                         node = node,
@@ -1283,7 +924,7 @@ internal fun MihomoProxyContent(
                                         layout = nodeLayout,
                                         testing = testingTarget == MihomoDelayTarget.Node(node.id) ||
                                             node.id in allTestingPending,
-                                        pulseHighlightId = nodePulseId,
+                                        pulseHighlightId = locator.highlightId(group.name, node.name),
                                         onSelect = { selectProxy(group, node) },
                                         onDelayTest = { testProxy(node) },
                                         onLongClick = jumpTargetGroup?.let { target -> { jumpToProxyGroup(target) } },
@@ -1311,7 +952,7 @@ internal fun MihomoProxyContent(
                     testingCompleted = groupProgress?.completed ?: 0,
                     testingTotal = groupProgress?.total ?: 0,
                     canLocate = (pendingSelections[group.name] ?: group.now).isNotBlank(),
-                    onLocate = { requestLocateCurrentProxy(group.name) },
+                    onLocate = { locator.locate(group.name) },
                     onDelayTest = { testGroup(group) },
                     bottomPadding = contentPadding.calculateBottomPadding(),
                     modifier = Modifier
@@ -2119,8 +1760,6 @@ private fun MihomoProxyLoadingCard() {
 }
 
 private const val MihomoDelaySortRefreshMillis = 3_000L
-private const val MihomoProxyArrivalSettleDelayMillis = 120L
-private const val MihomoProxyPulseHighlightTotalDurationMillis = 1_150L
 private val MihomoProxyNodeSelectedIconSize = 20.dp
 
 private class ProxyNodeLayout(columns: Int) {

@@ -15,6 +15,8 @@ import engine.mihomo.runtime.MihomoProxiesState
 import engine.mihomo.runtime.MihomoProxyGroup
 import engine.mihomo.runtime.MihomoProxyNode
 import engine.mihomo.runtime.MihomoProxyNodeId
+import features.proxy.ProxyLocateTarget
+import features.proxy.proxyNodeTarget
 
 internal fun MihomoProxyNodeId.toMihomoProxyLazyItemKey(): String {
     val provider = providerName
@@ -42,14 +44,6 @@ internal fun mihomoProxyNodeGridItemKey(
     } else {
         "node:$groupPrefix${nodeId.toMihomoProxyLazyItemKey()}"
     }
-}
-
-internal fun filterMihomoProxyGroups(
-    proxies: MihomoProxiesState,
-    excludeNotSelectable: Boolean,
-): MihomoProxiesState {
-    if (!excludeNotSelectable) return proxies
-    return proxies.copy(groups = proxies.groups.filter(::isMihomoProxyGroupSelectable))
 }
 
 internal fun resolveJumpTargetProxyGroup(
@@ -81,42 +75,15 @@ internal fun shouldClearSearchForProxyGroupJump(
 ): Boolean {
     val keyword = query.trim()
     if (keyword.isEmpty()) return false
-    val targetNodeExistsInGroup = targetNodeName != null &&
-        targetGroup.all.any { member -> member.name == targetNodeName }
-    if (groupLayout == MihomoProxyGroupLayoutExpandable) {
-        if (targetGroup.name.contains(keyword, ignoreCase = true)) {
-            // Matching the group name keeps all of its members visible in expandable mode.
-            return false
-        }
-        val anyMemberMatches = targetGroup.all.any { member ->
+    val expandable = groupLayout == MihomoProxyGroupLayoutExpandable
+    if (expandable && targetGroup.name.contains(keyword, ignoreCase = true)) return false
+    if (targetGroup.all.isEmpty()) return expandable
+    val hasSelection = targetNodeName != null && targetGroup.all.any { it.name == targetNodeName }
+    return targetGroup.all.none { member ->
+        (!hasSelection || member.name == targetNodeName) &&
             matchesMihomoProxyNodeQuery(visibleProxies.node(member), keyword)
-        }
-        if (!anyMemberMatches) return true
-        if (!targetNodeExistsInGroup) return false
-        return targetGroup.all.none { member ->
-            member.name == targetNodeName &&
-                matchesMihomoProxyNodeQuery(visibleProxies.node(member), keyword)
-        }
-    } else {
-        if (targetGroup.all.isEmpty()) return false
-        val anyMemberMatches = targetGroup.all.any { member ->
-            matchesMihomoProxyNodeQuery(visibleProxies.node(member), keyword)
-        }
-        if (!anyMemberMatches) return true
-        if (!targetNodeExistsInGroup) return false
-        return targetGroup.all.none { member ->
-            member.name == targetNodeName &&
-                matchesMihomoProxyNodeQuery(visibleProxies.node(member), keyword)
-        }
     }
 }
-
-internal data class MihomoExpandableLocateTarget(
-    val scrollItemIndex: Int,
-    val targetItemIndex: Int,
-    val groupName: String,
-    val nodeName: String?,
-)
 
 internal fun resolveExpandableProxyLocateTarget(
     sections: List<MihomoProxyGroupSection>,
@@ -124,7 +91,7 @@ internal fun resolveExpandableProxyLocateTarget(
     currentNodeName: String?,
     columns: Int,
     isExpanded: (MihomoProxyGroup) -> Boolean,
-): MihomoExpandableLocateTarget? {
+): ProxyLocateTarget? {
     var itemIndex = 0
     for (section in sections) {
         val group = section.group
@@ -135,19 +102,9 @@ internal fun resolveExpandableProxyLocateTarget(
                 ?.let { name -> nodes.indexOfFirst { it.name == name } }
                 ?: -1
             return if (nodeIndex >= 0 && isExpanded(group)) {
-                MihomoExpandableLocateTarget(
-                    scrollItemIndex = itemIndex + 1 + (nodeIndex / columns) * columns,
-                    targetItemIndex = itemIndex + 1 + nodeIndex,
-                    groupName = group.name,
-                    nodeName = nodes[nodeIndex].name,
-                )
+                proxyNodeTarget(itemIndex + 1, nodeIndex, columns, nodes[nodeIndex].name)
             } else {
-                MihomoExpandableLocateTarget(
-                    scrollItemIndex = itemIndex,
-                    targetItemIndex = itemIndex,
-                    groupName = group.name,
-                    nodeName = null,
-                )
+                ProxyLocateTarget(itemIndex, itemIndex, null)
             }
         }
         itemIndex += 1 + if (isExpanded(group)) nodes.size.coerceAtLeast(1) else 0
@@ -163,10 +120,11 @@ internal fun reduceMihomoProxyNodeNames(
     sortProxies: MihomoProxiesState = proxies,
 ): List<MihomoProxyNodeId> {
     val keyword = query.trim()
-    return group?.all
-        ?.filter { nodeId -> matchesMihomoProxyNodeQuery(proxies.node(nodeId), keyword) }
-        ?.sortMihomoProxyNodeNames(sortProxies, resolveMihomoProxySort(sort))
-        .orEmpty()
+    val members = group?.all ?: return emptyList()
+    val filtered = if (keyword.isEmpty()) members else members.filter { nodeId ->
+        matchesMihomoProxyNodeQuery(proxies.node(nodeId), keyword)
+    }
+    return filtered.sortMihomoProxyNodeNames(sortProxies, resolveMihomoProxySort(sort))
 }
 
 internal data class MihomoProxyGroupSection(
