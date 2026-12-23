@@ -322,6 +322,7 @@
     <string name="mihomo_proxies_group_expanded">已展开</string>
     <string name="mihomo_proxies_group_collapsed">已折叠</string>
     <string name="mihomo_proxies_loading">正在加载代理…</string>
+    <string name="mihomo_proxies_jump_to_group">跳转到对应策略组</string>
     <string name="mihomo_proxies_locate_selected">定位当前选中节点</string>
     <string name="mihomo_proxies_no_profile_summary">请先添加或导入 Mihomo YAML 配置，然后再查看和切换代理节点。</string>
     <string name="mihomo_proxies_no_profile_title">还没有配置文件</string>

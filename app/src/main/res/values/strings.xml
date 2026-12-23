@@ -328,6 +328,7 @@
     <string name="mihomo_proxies_group_expanded">Expanded</string>
     <string name="mihomo_proxies_group_collapsed">Collapsed</string>
     <string name="mihomo_proxies_loading">Loading proxies…</string>
+    <string name="mihomo_proxies_jump_to_group">Jump to proxy group</string>
     <string name="mihomo_proxies_locate_selected">Locate current proxy</string>
     <string name="mihomo_proxies_no_profile_summary">Add or import a Mihomo YAML profile before viewing and switching proxies.</string>
     <string name="mihomo_proxies_no_profile_title">No profile added</string>
