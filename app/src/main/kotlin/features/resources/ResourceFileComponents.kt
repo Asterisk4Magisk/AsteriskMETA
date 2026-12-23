@@ -225,31 +225,25 @@ internal fun CustomResourceSourceEditorSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .sheetBottomInsetPadding()
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 280.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (ResourceFileKind.GeoIp.managedByCurrentCore()) {
-                    ResourceUrlField(geoIpUrlState, ResourceFileGeoIpName)
-                }
-                ResourceUrlField(geoSiteUrlState, ResourceFileGeoSiteName)
-                if (ResourceFileKind.Mmdb.managedByCurrentCore()) {
-                    ResourceUrlField(mmdbUrlState, ResourceFileMmdbName)
-                }
-                if (ResourceFileKind.CountryMmdb.managedByCurrentCore()) {
-                    ResourceUrlField(countryMmdbUrlState, ResourceFileCountryMmdbName)
-                }
-                ResourceUrlField(asnUrlState, ResourceFileAsnName)
-                ResourceUrlField(directCidrIpv4UrlState, ResourceFileDirectCidrIpv4Name)
-                ResourceUrlField(directCidrIpv6UrlState, ResourceFileDirectCidrIpv6Name)
+            if (ResourceFileKind.GeoIp.managedByCurrentCore()) {
+                ResourceUrlField(geoIpUrlState, ResourceFileGeoIpName)
             }
+            ResourceUrlField(geoSiteUrlState, ResourceFileGeoSiteName)
+            if (ResourceFileKind.Mmdb.managedByCurrentCore()) {
+                ResourceUrlField(mmdbUrlState, ResourceFileMmdbName)
+            }
+            if (ResourceFileKind.CountryMmdb.managedByCurrentCore()) {
+                ResourceUrlField(countryMmdbUrlState, ResourceFileCountryMmdbName)
+            }
+            ResourceUrlField(asnUrlState, ResourceFileAsnName)
+            ResourceUrlField(directCidrIpv4UrlState, ResourceFileDirectCidrIpv4Name)
+            ResourceUrlField(directCidrIpv6UrlState, ResourceFileDirectCidrIpv6Name)
         }
     }
 }
