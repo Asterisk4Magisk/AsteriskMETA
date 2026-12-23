@@ -3,6 +3,7 @@
 
 package features.mihomo
 
+import app.modes.MihomoProxyGroupLayoutExpandable
 import app.modes.MihomoProxyLayoutAuto
 import app.modes.MihomoProxyLayoutDouble
 import app.modes.MihomoProxyLayoutMultiple
@@ -12,7 +13,10 @@ import app.modes.MihomoProxySortDelay
 import app.modes.MihomoProxySortName
 import engine.mihomo.runtime.MihomoProxiesState
 import engine.mihomo.runtime.MihomoProxyGroup
+import engine.mihomo.runtime.MihomoProxyNode
 import engine.mihomo.runtime.MihomoProxyNodeId
+import features.proxy.ProxyLocateTarget
+import features.proxy.proxyNodeTarget
 
 internal fun MihomoProxyNodeId.toMihomoProxyLazyItemKey(): String {
     val provider = providerName
@@ -42,12 +46,70 @@ internal fun mihomoProxyNodeGridItemKey(
     }
 }
 
-internal fun filterMihomoProxyGroups(
-    proxies: MihomoProxiesState,
-    excludeNotSelectable: Boolean,
-): MihomoProxiesState {
-    if (!excludeNotSelectable) return proxies
-    return proxies.copy(groups = proxies.groups.filter(::isMihomoProxyGroupSelectable))
+internal fun resolveJumpTargetProxyGroup(
+    nodeId: MihomoProxyNodeId,
+    visibleGroupsByName: Map<String, MihomoProxyGroup>,
+): MihomoProxyGroup? {
+    if (nodeId.providerName != null || nodeId.fallbackGroupName != null) return null
+    return visibleGroupsByName[nodeId.name]
+}
+
+internal fun matchesMihomoProxyNodeQuery(
+    node: MihomoProxyNode,
+    keyword: String,
+): Boolean {
+    if (keyword.isEmpty()) return true
+    val displayType = node.type.displayMihomoProtocolName()
+    return node.name.contains(keyword, ignoreCase = true) ||
+        node.providerName.orEmpty().contains(keyword, ignoreCase = true) ||
+        node.type.contains(keyword, ignoreCase = true) ||
+        displayType.contains(keyword, ignoreCase = true)
+}
+
+internal fun shouldClearSearchForProxyGroupJump(
+    groupLayout: Int,
+    query: String,
+    targetGroup: MihomoProxyGroup,
+    targetNodeName: String?,
+    visibleProxies: MihomoProxiesState,
+): Boolean {
+    val keyword = query.trim()
+    if (keyword.isEmpty()) return false
+    val expandable = groupLayout == MihomoProxyGroupLayoutExpandable
+    if (expandable && targetGroup.name.contains(keyword, ignoreCase = true)) return false
+    if (targetGroup.all.isEmpty()) return expandable
+    val hasSelection = targetNodeName != null && targetGroup.all.any { it.name == targetNodeName }
+    return targetGroup.all.none { member ->
+        (!hasSelection || member.name == targetNodeName) &&
+            matchesMihomoProxyNodeQuery(visibleProxies.node(member), keyword)
+    }
+}
+
+internal fun resolveExpandableProxyLocateTarget(
+    sections: List<MihomoProxyGroupSection>,
+    targetGroupName: String,
+    currentNodeName: String?,
+    columns: Int,
+    isExpanded: (MihomoProxyGroup) -> Boolean,
+): ProxyLocateTarget? {
+    var itemIndex = 0
+    for (section in sections) {
+        val group = section.group
+        val nodes = section.nodes
+        if (group.name == targetGroupName) {
+            val nodeIndex = currentNodeName
+                ?.takeIf(String::isNotBlank)
+                ?.let { name -> nodes.indexOfFirst { it.name == name } }
+                ?: -1
+            return if (nodeIndex >= 0 && isExpanded(group)) {
+                proxyNodeTarget(itemIndex + 1, nodeIndex, columns, nodes[nodeIndex].name)
+            } else {
+                ProxyLocateTarget(itemIndex, itemIndex, null)
+            }
+        }
+        itemIndex += 1 + if (isExpanded(group)) nodes.size.coerceAtLeast(1) else 0
+    }
+    return null
 }
 
 internal fun reduceMihomoProxyNodeNames(
@@ -58,18 +120,11 @@ internal fun reduceMihomoProxyNodeNames(
     sortProxies: MihomoProxiesState = proxies,
 ): List<MihomoProxyNodeId> {
     val keyword = query.trim()
-    return group?.all
-        ?.filter { nodeId ->
-            if (keyword.isEmpty()) return@filter true
-            val node = proxies.node(nodeId)
-            val displayType = node.type.displayMihomoProtocolName()
-            node.name.contains(keyword, ignoreCase = true) ||
-                node.providerName.orEmpty().contains(keyword, ignoreCase = true) ||
-                node.type.contains(keyword, ignoreCase = true) ||
-                displayType.contains(keyword, ignoreCase = true)
-        }
-        ?.sortMihomoProxyNodeNames(sortProxies, resolveMihomoProxySort(sort))
-        .orEmpty()
+    val members = group?.all ?: return emptyList()
+    val filtered = if (keyword.isEmpty()) members else members.filter { nodeId ->
+        matchesMihomoProxyNodeQuery(proxies.node(nodeId), keyword)
+    }
+    return filtered.sortMihomoProxyNodeNames(sortProxies, resolveMihomoProxySort(sort))
 }
 
 internal data class MihomoProxyGroupSection(

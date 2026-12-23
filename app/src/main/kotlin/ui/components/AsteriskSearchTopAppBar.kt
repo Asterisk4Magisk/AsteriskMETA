@@ -23,6 +23,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,6 +58,7 @@ internal fun AsteriskSearchTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
     searchAvailable: Boolean = true,
+    searchResetTrigger: Int = 0,
     searchContentMaxWidth: Dp? = null,
     beforeSearch: @Composable RowScope.() -> Unit = {},
     searchField: @Composable (Modifier) -> Unit = { fieldModifier ->
@@ -88,6 +90,14 @@ internal fun AsteriskSearchTopAppBar(
 
     LaunchedEffect(searchAvailable) {
         if (!searchAvailable && searchActive) closeSearch()
+    }
+
+    var handledSearchResetTrigger by remember { mutableIntStateOf(searchResetTrigger) }
+    LaunchedEffect(searchResetTrigger) {
+        if (handledSearchResetTrigger != searchResetTrigger) {
+            handledSearchResetTrigger = searchResetTrigger
+            if (searchActive) closeSearch()
+        }
     }
 
     // Outgoing content remains composed during the fade, but must not handle back events.

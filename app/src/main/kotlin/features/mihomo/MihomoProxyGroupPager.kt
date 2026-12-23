@@ -48,6 +48,7 @@ import ui.theme.AsteriskMotion
 internal fun MihomoProxyGroupPager(
     state: PagerState,
     modifier: Modifier = Modifier,
+    onUserDragStart: () -> Unit = {},
     pageContent: @Composable PagerScope.(Int) -> Unit,
 ) {
     val spatial = AsteriskMotion.spatial<Float>()
@@ -66,18 +67,20 @@ internal fun MihomoProxyGroupPager(
         PagerDefaults.flingBehavior(state, snapAnimationSpec = animation),
     )
     val overscroll = rememberUpdatedState(rememberOverscrollEffect())
+    val userDragStart = rememberUpdatedState(onUserDragStart)
     val scope = rememberCoroutineScope()
     val left = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1 else -1
 
     fun pageBy(step: Int): Boolean {
         val target = state.currentPage + step
         if (target !in 0 until state.pageCount) return false
+        userDragStart.value()
         scope.launch { state.animateScrollToPage(target, animationSpec = animation) }
         return true
     }
 
     val gestures = if (state.pageCount <= 1) Modifier else Modifier
-        .proxyGroupDrag(state, left, flingState, overscroll)
+        .proxyGroupDrag(state, left, flingState, overscroll, userDragStart)
         .semantics {
             pageLeft { pageBy(left) }
             pageRight { pageBy(-left) }
@@ -106,6 +109,7 @@ private fun Modifier.proxyGroupDrag(
     left: Int,
     flingState: State<FlingBehavior>,
     overscroll: State<OverscrollEffect?>,
+    onUserDragStart: State<() -> Unit>,
 ) = pointerInput(state, left) {
     val slop = viewConfiguration.touchSlop
     val maxVelocity = viewConfiguration.maximumFlingVelocity.let { Velocity(it, it) }
@@ -148,6 +152,7 @@ private fun Modifier.proxyGroupDrag(
                         travel += delta
                         val horizontal = travel.horizontalDrag(slop) ?: continue
                         if (!horizontal) break
+                        onUserDragStart.value()
 
                         // One user mutation owns the drag and interrupts any previous snap.
                         val deltas = Channel<Float>(Channel.UNLIMITED)
