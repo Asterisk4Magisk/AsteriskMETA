@@ -4,7 +4,6 @@
 package engine.root.mode
 
 import engine.proxy.toLocalProxyOptions
-import engine.proxy.toLocalProxyOptionsOrNull
 import engine.root.config.RootConfigBuildContext
 import engine.root.config.RootModeStartConfig
 import engine.root.config.buildAsteriskdConfig
@@ -16,16 +15,11 @@ import engine.vpn.toTunOptions
 internal fun RootConfigBuildContext.buildTun2SocksStartConfig(): RootModeStartConfig {
     val appState = this.appState
     val tunOptions = appState.toTunOptions()
-    val localProxyOptions = rawConfig?.let { config ->
-        requireNotNull(config.toLocalProxyOptionsOrNull()) {
-            "Raw Mihomo configuration requires a SOCKS or Mixed inbound for Tun2Socks mode"
-        }
-    } ?: appState.toLocalProxyOptions()
     val rootStartConfig = buildRootStartConfig()
     val iptablesConfig = buildRootIptablesConfig()
     return RootModeStartConfig(
         root = rootStartConfig,
-        localProxyOptions = localProxyOptions,
+        localProxyOptions = appState.toLocalProxyOptions(rawConfig),
         asteriskdConfig = rootStartConfig.buildAsteriskdConfig(
             mode = AsteriskdMode.Tun2Socks,
             iptablesConfig = iptablesConfig,
@@ -33,7 +27,7 @@ internal fun RootConfigBuildContext.buildTun2SocksStartConfig(): RootModeStartCo
             modeOptions = AsteriskdModeOptions(transparentPort = null, tunnelName = null),
             helper = AsteriskdHevSocks5TunnelHelper(
                 executablePath = rootStartConfig.runtimePaths.hevSocks5TunnelExecutablePath,
-                socksHost = Tun2SocksListenAddress,
+                socksHost = bridgeOptions.listenAddress,
                 socksPort = bridgeOptions.port,
                 flowMetadataToken = bridgeOptions.password,
                 tunnelName = "asterisk0",
@@ -49,6 +43,3 @@ internal fun RootConfigBuildContext.buildTun2SocksStartConfig(): RootModeStartCo
         ),
     )
 }
-
-internal const val Tun2SocksListenAddress = "127.0.0.1"
-internal const val DefaultTun2SocksProxyPort = 65534

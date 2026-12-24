@@ -7,7 +7,6 @@ import app.AppState
 import engine.network.NetworkLimits
 import engine.network.toPortOrNull
 import engine.proxy.toLocalProxyOptions
-import engine.proxy.toLocalProxyOptionsOrNull
 import engine.root.config.RootConfigBuildContext
 import engine.root.config.RootModeStartConfig
 import engine.root.config.buildAsteriskdConfig
@@ -25,7 +24,7 @@ internal fun RootConfigBuildContext.buildTproxyStartConfig(): RootModeStartConfi
     val iptablesConfig = buildRootIptablesConfig()
     return RootModeStartConfig(
         root = rootStartConfig,
-        localProxyOptions = rawConfig?.toLocalProxyOptionsOrNull() ?: appState.toLocalProxyOptions().takeIf { rawConfig == null },
+        localProxyOptions = appState.toLocalProxyOptions(rawConfig),
         asteriskdConfig = rootStartConfig.buildAsteriskdConfig(
             mode = AsteriskdMode.Tproxy,
             iptablesConfig = iptablesConfig,

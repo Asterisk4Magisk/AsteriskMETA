@@ -16,26 +16,12 @@ internal enum class AddressFamily {
     Ipv6,
 }
 
-internal enum class NetworkTransport {
-    None,
-    Wifi,
-    Cellular,
-    Ethernet,
-    Bluetooth,
-    Vpn,
-    Other,
-}
-
 internal data class LocalNetworkSnapshot(
-    val transport: NetworkTransport = NetworkTransport.None,
-    val networkAvailable: Boolean = false,
-    val internetValidated: Boolean = false,
     val interfaceName: String = "",
     val ipv4Addresses: List<String> = emptyList(),
     val ipv6Addresses: List<String> = emptyList(),
     val gateways: List<String> = emptyList(),
     val dnsServers: List<String> = emptyList(),
-    val updatedAtMillis: Long = 0L,
 )
 
 internal enum class ProbeTarget {

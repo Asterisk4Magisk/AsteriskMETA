@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import app.DefaultMihomoOverrideScriptId
 import app.DefaultMihomoProfileId
 import app.LocalAppServices
+import app.AppState
 import app.LocalAppStateStore
 import app.LocalIsWideScreen
 import app.LocalNavigator
@@ -233,7 +234,17 @@ fun MihomoProfileListPage(
     fun saveProfile(profile: MihomoProfileState, isNew: Boolean): MihomoProfileState =
         saveMihomoProfileState(updateAppState, profile, isNew)
 
-    fun observeProviderUsageProfileStop(stopJob: Job) {
+    fun stopAfterProfileChange(previousState: AppState) {
+        val stopJob = services.appScope.launch {
+            stopProxyServiceAfterProfileChange(
+                appState = previousState,
+                services = services,
+                updateAppState = updateAppState,
+                stoppedMessage = serviceStoppedMessage,
+                stopFailedMessage = stopFailedMessage,
+            )
+        }
+        if (!previousState.proxyRunning) return
         scope.launch {
             stopJob.join()
             val currentState = stateStore.state.value
@@ -256,16 +267,7 @@ fun MihomoProfileListPage(
             return
         }
         providerUsageProfileStopFailed = false
-        val stopJob = services.appScope.launch {
-            stopProxyServiceAfterProfileChange(
-                appState = currentState,
-                services = services,
-                updateAppState = updateAppState,
-                stoppedMessage = serviceStoppedMessage,
-                stopFailedMessage = stopFailedMessage,
-            )
-        }
-        observeProviderUsageProfileStop(stopJob)
+        stopAfterProfileChange(currentState)
     }
 
     fun deleteProfile(profile: MihomoProfileState) {
@@ -291,20 +293,7 @@ fun MihomoProfileListPage(
             )
         }
         services.mihomoProfileContentStore.delete(profile)
-        if (selectedProfileDeleted) {
-            val stopJob = services.appScope.launch {
-                stopProxyServiceAfterProfileChange(
-                    appState = previousState,
-                    services = services,
-                    updateAppState = updateAppState,
-                    stoppedMessage = serviceStoppedMessage,
-                    stopFailedMessage = stopFailedMessage,
-                )
-            }
-            if (previousState.proxyRunning) {
-                observeProviderUsageProfileStop(stopJob)
-            }
-        }
+        if (selectedProfileDeleted) stopAfterProfileChange(previousState)
     }
 
     fun selectProfile(profile: MihomoProfileState) {
@@ -322,18 +311,7 @@ fun MihomoProfileListPage(
                 state.copy(selectedMihomoProfileId = profile.id)
             }
         }
-        val stopJob = services.appScope.launch {
-            stopProxyServiceAfterProfileChange(
-                appState = previousState,
-                services = services,
-                updateAppState = updateAppState,
-                stoppedMessage = serviceStoppedMessage,
-                stopFailedMessage = stopFailedMessage,
-            )
-        }
-        if (previousState.proxyRunning) {
-            observeProviderUsageProfileStop(stopJob)
-        }
+        stopAfterProfileChange(previousState)
     }
 
     fun closeProfilePreview() {

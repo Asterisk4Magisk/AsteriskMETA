@@ -12,9 +12,9 @@ import engine.mihomo.BundledCore
 import engine.mihomo.MihomoCoreId
 import engine.mihomo.raw.loadSelectedRawConfig
 import engine.mihomo.raw.usesRawMihomoConfig
-import engine.mihomo.runtime.MihomoConnection
 import engine.mihomo.runtime.MihomoConnectionsState
 import engine.mihomo.runtime.MihomoRuntimeRepository
+import engine.mihomo.runtime.MihomoTrafficState
 import engine.mihomo.runtime.connectionCounts
 import engine.proxy.LocalProxyLoopbackAddress
 import engine.proxy.LocalProxyRuntime
@@ -434,12 +434,7 @@ internal class MonitoringRepository(
                     updateTrafficSummary(
                         ledger = reduction.ledger,
                         today = today,
-                        runtimeTraffic = TrafficRuntimeSummary(
-                            uploadBytesPerSecond = runtimeTraffic.latest.up,
-                            downloadBytesPerSecond = runtimeTraffic.latest.down,
-                            sessionUploadBytes = runtimeTraffic.totalUp,
-                            sessionDownloadBytes = runtimeTraffic.totalDown,
-                        ),
+                        runtimeTraffic = runtimeTraffic,
                     )
                 }
                 delay(intervalMillis.milliseconds)
@@ -526,12 +521,6 @@ internal class MonitoringRepository(
                             activeCount = counts.activeCount,
                             directCount = counts.directCount,
                             proxyCount = counts.proxyCount,
-                            uploadBytesPerSecond = detailSnapshot.connections
-                                .sumKnownRates(MihomoConnection::uploadBytesPerSecond),
-                            downloadBytesPerSecond = detailSnapshot.connections
-                                .sumKnownRates(MihomoConnection::downloadBytesPerSecond),
-                            sessionUploadBytes = detailSnapshot.uploadTotalBytes,
-                            sessionDownloadBytes = detailSnapshot.downloadTotalBytes,
                             snapshot = detailSnapshot,
                             status = ConnectionMonitorStatus.Available,
                         ),
@@ -556,15 +545,13 @@ internal class MonitoringRepository(
     private fun updateTrafficSummary(
         ledger: features.monitoring.traffic.TrafficLedger,
         today: String,
-        runtimeTraffic: TrafficRuntimeSummary?,
+        runtimeTraffic: MihomoTrafficState?,
     ) {
         mutableState.update { current ->
             current.copy(
                 traffic = current.traffic.copy(
-                    uploadBytesPerSecond = runtimeTraffic?.uploadBytesPerSecond,
-                    downloadBytesPerSecond = runtimeTraffic?.downloadBytesPerSecond,
-                    sessionUploadBytes = runtimeTraffic?.sessionUploadBytes,
-                    sessionDownloadBytes = runtimeTraffic?.sessionDownloadBytes,
+                    sessionUploadBytes = runtimeTraffic?.totalUp,
+                    sessionDownloadBytes = runtimeTraffic?.totalDown,
                     today = ledger.totalForDay(today),
                     sevenDays = ledger.totalForLastDays(7, today),
                     thirtyDays = ledger.totalForLastDays(30, today),
@@ -681,21 +668,6 @@ internal class MonitoringRepository(
             password = options.password,
             proxyAuthorization = authHeader,
         )
-    }
-}
-
-private data class TrafficRuntimeSummary(
-    val uploadBytesPerSecond: Long,
-    val downloadBytesPerSecond: Long,
-    val sessionUploadBytes: Long,
-    val sessionDownloadBytes: Long,
-)
-
-private fun List<MihomoConnection>.sumKnownRates(selector: (MihomoConnection) -> Long?): Long? {
-    val rates = mapNotNull(selector)
-    if (rates.isEmpty()) return null
-    return rates.fold(0L) { total, rate ->
-        if (Long.MAX_VALUE - total < rate.coerceAtLeast(0L)) Long.MAX_VALUE else total + rate.coerceAtLeast(0L)
     }
 }
 

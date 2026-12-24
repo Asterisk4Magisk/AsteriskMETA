@@ -186,9 +186,9 @@ internal class AndroidProxyEngine(
         try {
             val profileBytes = try {
                 dataDir.deleteStaleProfileCandidates()
-                val bytes = MihomoProfileFactory.buildProfileBytes(
+                val bytes = MihomoProfileFactory.prepareProfile(
                     appContext, appState, runMode = runMode, useRootProviderPaths = !isVpn,
-                )
+                ).bytes
                 writeAtomically(candidate) { output -> output.write(bytes) }
                 // Publication only adds provider files the new profile may name; it never
                 // replaces the directory the running core reads.
@@ -353,8 +353,8 @@ internal class AndroidProxyEngine(
                     .withResolvedDynamicLocalProxyPort()
                     .withResolvedMihomoControlPort(verifyAvailability = !ownRuntimeMayHoldPorts)
             },
-            buildProfileBytes = { appState ->
-                MihomoProfileFactory.buildProfileBytes(appContext, appState)
+            prepareProfile = { appState ->
+                MihomoProfileFactory.prepareProfile(appContext, appState)
             },
         )
         MihomoTrafficStatsNotificationService.reconcile(appContext, null)

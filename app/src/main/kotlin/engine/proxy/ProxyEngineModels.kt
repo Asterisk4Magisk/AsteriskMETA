@@ -7,6 +7,7 @@ import android.content.Intent
 import app.AppState
 import engine.root.runtime.model.RootRuntimeOwner
 import engine.root.runtime.model.RootRuntimeSnapshot
+import engine.mihomo.PreparedMihomoProfile
 import engine.mihomo.raw.MihomoRawConfigSnapshot
 import engine.mihomo.raw.usesRawMihomoConfig
 
@@ -19,19 +20,18 @@ val DenyVpnPermission: VpnPermissionRequester = { false }
 internal data class ProxyEngineStartRequest(
     val appState: AppState,
     val rawConfig: MihomoRawConfigSnapshot? = null,
-    val preparedMihomoProfileBytes: ByteArray? = null,
+    val preparedMihomoProfile: PreparedMihomoProfile? = null,
 )
 
 internal fun ProxyEngineStartRequest.prepareNormalMihomoProfile(
     resolveAppState: (AppState) -> AppState,
-    buildProfileBytes: (AppState) -> ByteArray,
+    prepareProfile: (AppState) -> PreparedMihomoProfile,
 ): ProxyEngineStartRequest {
     if (appState.usesRawMihomoConfig()) return this
     val resolvedAppState = resolveAppState(appState)
-    val profileBytes = buildProfileBytes(resolvedAppState)
     return copy(
         appState = resolvedAppState,
-        preparedMihomoProfileBytes = profileBytes,
+        preparedMihomoProfile = prepareProfile(resolvedAppState),
     )
 }
 

@@ -11,7 +11,6 @@ import app.withCompatibleProxyAppListMode
 import app.MihomoProfileState
 import app.MihomoRuleOverrideState
 import app.effectiveFakeIpEnabled
-import app.effectiveLocalDnsEnabled
 import app.modes.MihomoModeDirect
 import app.modes.MihomoModeGlobal
 import app.modes.MihomoTunStackGvisor
@@ -21,7 +20,6 @@ import app.modes.RunModeBpf2Socks
 import app.modes.RunModeTun
 import app.modes.RunModeVpnService
 import app.modes.RunModeTproxy
-import app.modes.RunModeTun2Socks
 import app.modes.isRootRunMode
 import app.resourceFileUpdateSource
 import app.rootIpv6DataPathEnabled
@@ -30,7 +28,7 @@ import engine.network.toPortOrNull
 import engine.proxy.LocalProxyLoopbackAddress
 import engine.proxy.LocalProxyOptions
 import engine.proxy.flowMetadataOptions
-import engine.proxy.usesFlowMetadata
+import engine.proxy.flowMetadataPort
 import engine.root.config.resolveRootProxyApplicationUids
 import engine.root.RootModeEngine
 import engine.vpn.VpnDefaults
@@ -66,18 +64,23 @@ internal val AppState.effectiveMihomoTunCongestionController: String
         ""
     }
 
+internal class PreparedMihomoProfile(
+    val bytes: ByteArray,
+    val flowMetadata: LocalProxyOptions?,
+)
+
 internal object MihomoProfileFactory {
-    fun buildProfileBytes(
+    fun prepareProfile(
         context: Context,
         appState: AppState,
         runMode: Int = appState.runMode,
         exposePorts: Boolean = true,
         useRootProviderPaths: Boolean = runMode.isRootRunMode(),
-    ): ByteArray {
+    ): PreparedMihomoProfile {
         val selectedProfile = appState.selectedMihomoProfileOrNull()
             ?: error(MihomoProfileMissingErrorMessage)
         val sourceBytes = context.mihomoProfileContentStore().readBytes(selectedProfile)
-        val includeFlowMetadata = exposePorts && appState.usesFlowMetadata(runMode)
+        val bridge = if (exposePorts) appState.flowMetadataPort(runMode)?.let(context::flowMetadataOptions) else null
         val profileBytes = resolveMihomoRuntimeProfileBytes(
             sourceBytes = sourceBytes,
             disableOverrides = selectedProfile.disableOverrides,
@@ -89,14 +92,16 @@ internal object MihomoProfileFactory {
                 if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList(),
                 useRootProviderPaths,
                 context.mihomoControllerSocket().absolutePath,
-                flowMetadata = if (includeFlowMetadata) context.flowMetadataOptions() else null,
+                flowMetadata = bridge,
             ).finalYaml
         }
-        if (!selectedProfile.disableOverrides || !includeFlowMetadata) return profileBytes
-
-        val rawProfile = requireNotNull(profileBytes.toString(Charsets.UTF_8).loadMihomoProfileObject())
-        return dumpMihomoProfileYaml(rawProfile.withFlowMetadata(context.flowMetadataOptions()))
-            .toByteArray(Charsets.UTF_8)
+        val bytes = if (selectedProfile.disableOverrides && bridge != null) {
+            val rawProfile = requireNotNull(profileBytes.toString(Charsets.UTF_8).loadMihomoProfileObject())
+            dumpMihomoProfileYaml(rawProfile.withFlowMetadata(bridge)).toByteArray(Charsets.UTF_8)
+        } else {
+            profileBytes
+        }
+        return PreparedMihomoProfile(bytes, bridge)
     }
 
     fun buildProfile(
@@ -106,7 +111,7 @@ internal object MihomoProfileFactory {
         exposePorts: Boolean = true,
         useRootProviderPaths: Boolean = runMode.isRootRunMode(),
     ): String {
-        return buildProfileBytes(context, appState, runMode, exposePorts, useRootProviderPaths).toString(Charsets.UTF_8)
+        return prepareProfile(context, appState, runMode, exposePorts, useRootProviderPaths).bytes.toString(Charsets.UTF_8)
     }
 
     /**
@@ -307,7 +312,6 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
 ) {
     val mixedPort = appState.localProxyPort.toPortOrNull() ?: VpnDefaults.LOCAL_PROXY_PORT
     val tproxyPort = appState.transparentProxyPort.toPortOrNull() ?: RootModeEngine.DefaultTproxyPort
-    val socksPort = appState.socks5ProxyPort.toPortOrNull() ?: RootModeEngine.DefaultTun2SocksProxyPort
     val allowLan = appState.requiresMihomoLanAccess(runMode)
     val bindAddress = if (allowLan) "*" else LocalProxyLoopbackAddress
     val control = appState.mihomoControlConfig()
@@ -323,9 +327,6 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
         }
         if (runMode == RunModeTproxy) {
             put("listeners", listOf(appState.toMihomoTproxyListenerYamlMap(tproxyPort)))
-        }
-        if (runMode == RunModeTun2Socks || runMode == RunModeBpf2Socks) {
-            put("socks-port", socksPort)
         }
         if (runMode == RunModeBpf2Socks) {
             put(Bpf2SocksRuntimeMarkerKey, true)
@@ -456,7 +457,7 @@ private fun MutableMap<String, Any?>.putDnsOverrides(
     forceDns: Boolean,
 ) {
     val existingDnsEnabled = isMihomoDnsEnabled(this["dns"])
-    val enableDns = appState.effectiveLocalDnsEnabled
+    val enableDns = appState.enableLocalDns
     if (forceDns || appState.overrideDns || !existingDnsEnabled) {
         put("dns", appState.toMihomoDnsYamlMap(enable = enableDns))
     } else if (!enableDns) {
@@ -533,7 +534,7 @@ private fun MutableMap<String, Any?>.putDnsHijackOverrides(
 ) {
     val requiresDnsHijackRule = runMode.isRootRunMode() ||
         (runMode == RunModeVpnService && appState.enableVpnHevTun)
-    if (!requiresDnsHijackRule || !appState.effectiveLocalDnsEnabled) {
+    if (!requiresDnsHijackRule || !appState.enableLocalDns) {
         return
     }
     put("proxies", normalizedProxiesWithDnsOut(this["proxies"]))
@@ -576,7 +577,7 @@ internal fun AppState.toMihomoTunListenerYamlMap(
         effectiveMihomoTunCongestionController.takeIf(String::isNotEmpty)?.let {
             put("congestion-controller", it)
         }
-        if (effectiveLocalDnsEnabled) {
+        if (enableLocalDns) {
             put(
                 "dns-hijack",
                 if (enableIpv6) listOf("0.0.0.0:53", "[::]:53")

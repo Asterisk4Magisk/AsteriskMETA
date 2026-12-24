@@ -36,7 +36,6 @@ internal fun SharedCoreMigrationPrompt() {
     val context = LocalContext.current.applicationContext
     val services = LocalAppServices.current
     val stateStore = LocalAppStateStore.current
-    val state by stateStore.state.collectAsState()
     // Installation-local migration marker; never included in app settings exports/backups.
     val marker = remember(context) { File(context.noBackupFilesDir, "shared-mihomo-core-migration-v1") }
     val migration = SharedCoreMigrationState
@@ -69,6 +68,10 @@ internal fun SharedCoreMigrationPrompt() {
         }
     }
 
+    if (!migration.show) return
+
+    val state by stateStore.state.collectAsState()
+
     fun choose(remove: Boolean) {
         if (migration.busy) return
         migration.busy = true
@@ -92,7 +95,7 @@ internal fun SharedCoreMigrationPrompt() {
     }
 
     WarningConfirmDialog(
-        show = migration.show,
+        show = true,
         title = stringResource(R.string.shared_core_migration_title),
         summary = stringResource(R.string.shared_core_migration_message) +
             if (state.runMode.isRootRunMode()) {

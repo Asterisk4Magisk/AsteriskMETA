@@ -55,6 +55,7 @@ import app.navigation.Route
 import data.backup.AppBackupRestorePreview
 import engine.mihomo.CoreCapabilitiesStore
 import engine.mihomo.raw.MihomoRawConfigParser
+import engine.mihomo.raw.usesRawMihomoConfig
 import engine.proxy.ProxyServiceResult
 import features.settings.sheets.externalInterfacesSummary
 import features.settings.sheets.ignoredInterfacesSummary
@@ -289,6 +290,7 @@ private fun SettingsContent(
         transparentProxyPort = appState.transparentProxyPort,
         bpf2SocksBridgePort = appState.bpf2SocksBridgePort,
         socks5ProxyPort = appState.socks5ProxyPort,
+        includeLocalProxy = !appState.usesRawMihomoConfig(),
     )
     val externalInterfacesSummary = if (appState.runMode == RunModeTun) {
         tunSharedNetworkInterfacesSummary(appState.tunSharedNetworkInterfaces)

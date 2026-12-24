@@ -6,7 +6,6 @@ package app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -24,10 +23,6 @@ val LocalAppStateStore = staticCompositionLocalOf<AndroidAppStateStore> {
 
 val LocalUpdateAppState = staticCompositionLocalOf<((AppState) -> AppState) -> Unit> {
     error("No AppState updater provided!")
-}
-
-val LocalAppChromeState = compositionLocalOf<AppChromeState> {
-    error("No AppChromeState provided!")
 }
 
 @Composable

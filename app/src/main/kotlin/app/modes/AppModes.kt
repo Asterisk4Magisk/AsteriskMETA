@@ -17,6 +17,8 @@ fun Int.isRootRunMode(): Boolean {
         this == RunModeBpf2Socks
 }
 
+internal fun Int.usesRootSocksBridge(): Boolean = this == RunModeTun2Socks || this == RunModeBpf2Socks
+
 fun Int.supportsRootEbpfMatcher(): Boolean {
     return this == RunModeTproxy || this == RunModeTun2Socks
 }

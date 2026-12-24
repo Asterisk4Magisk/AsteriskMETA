@@ -277,16 +277,12 @@ private fun ConnectivityManager.readLocalNetworkSnapshot(networks: List<Network>
                 candidate.network == activeNetwork
             },
         )
-        ?: return LocalNetworkSnapshot(updatedAtMillis = System.currentTimeMillis())
-    val capabilities = selected.capabilities
+        ?: return LocalNetworkSnapshot()
     val linkProperties = selected.linkProperties
     val addresses = linkProperties.linkAddresses
         .mapNotNull { linkAddress -> linkAddress.address.toLocalAddressOrNull() }
         .distinct()
     return LocalNetworkSnapshot(
-        transport = capabilities.toNetworkTransport(),
-        networkAvailable = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-        internetValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
         interfaceName = linkProperties.interfaceName.orEmpty(),
         ipv4Addresses = addresses.filter { address -> address.contains('.') },
         ipv6Addresses = addresses.filter { address -> address.contains(':') },
@@ -297,19 +293,7 @@ private fun ConnectivityManager.readLocalNetworkSnapshot(networks: List<Network>
             .distinct()
             .toList(),
         dnsServers = linkProperties.dnsServers.mapNotNull(InetAddress::toLocalAddressOrNull).distinct(),
-        updatedAtMillis = System.currentTimeMillis(),
     )
-}
-
-private fun NetworkCapabilities.toNetworkTransport(): NetworkTransport {
-    return when {
-        hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkTransport.Wifi
-        hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkTransport.Cellular
-        hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkTransport.Ethernet
-        hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> NetworkTransport.Bluetooth
-        hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> NetworkTransport.Vpn
-        else -> NetworkTransport.Other
-    }
 }
 
 private fun InetAddress.toLocalAddressOrNull(): String? {

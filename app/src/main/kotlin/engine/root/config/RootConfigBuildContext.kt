@@ -8,9 +8,9 @@ import android.content.Context
 import app.AppState
 import app.modes.supportsRootDeepSleep
 import app.effectiveFakeIpEnabled
-import app.effectiveLocalDnsEnabled
 import engine.mihomo.DefaultMihomoDnsFakeIpRange
 import engine.mihomo.MihomoProfileFactory
+import engine.mihomo.PreparedMihomoProfile
 import engine.mihomo.prepareMihomoCoreLogPaths
 import engine.mihomo.raw.MihomoRawConfigSnapshot
 import engine.mihomo.raw.provesDnsHijack
@@ -19,7 +19,6 @@ import engine.mihomo.selectedMihomoProfileOrNull
 import engine.network.parseCidrAddressOrNull
 import engine.network.toPortOrNull
 import engine.proxy.ProxyEngineStartRequest
-import engine.proxy.flowMetadataOptions
 import features.quicksettings.QuickSettingsTileRefreshReceiver
 import features.resources.runtime.MihomoResourceFilePaths
 import features.resources.runtime.mihomoResourceFilePaths
@@ -30,18 +29,18 @@ internal class RootConfigBuildContext(
     val appState: AppState,
     val resourceFilePaths: MihomoResourceFilePaths,
     val rawConfig: MihomoRawConfigSnapshot? = null,
-    private val preparedMihomoProfileBytes: ByteArray? = null,
+    preparedMihomoProfile: PreparedMihomoProfile? = null,
 ) {
-    val bridgeOptions by lazy {
-        androidContext.flowMetadataOptions()
+    private val profile by lazy {
+        preparedMihomoProfile ?: MihomoProfileFactory.prepareProfile(androidContext, appState)
     }
+    val bridgeOptions get() = checkNotNull(profile.flowMetadata)
 
     fun buildRootStartConfig(): RootStartConfig {
         return appState.toRootStartConfig(
             runtimeEventReceiver = ComponentName(androidContext, QuickSettingsTileRefreshReceiver::class.java)
                 .flattenToString(),
-            mihomoProfileBytes = preparedMihomoProfileBytes
-                ?: MihomoProfileFactory.buildProfileBytes(androidContext, appState),
+            mihomoProfileBytes = profile.bytes,
             resourceFilePaths = resourceFilePaths,
             rawConfig = rawConfig,
         )
@@ -59,7 +58,7 @@ internal fun Context.prepareRootConfigBuildContext(request: ProxyEngineStartRequ
         appState = request.appState,
         resourceFilePaths = mihomoResourceFilePaths(),
         rawConfig = request.rawConfig,
-        preparedMihomoProfileBytes = request.preparedMihomoProfileBytes,
+        preparedMihomoProfile = request.preparedMihomoProfile,
     )
 }
 
@@ -89,7 +88,7 @@ private fun AppState.toRootStartConfig(
         enableIpv6 = rawConfig.runtimeIpv6Enabled(enableIpv6),
         enableRootIpv6Disabler = enableRootIpv6Disabler,
         enableAppListEnhancement = enableAppListEnhancement,
-        enableLocalDns = if (rawConfig == null) effectiveLocalDnsEnabled else rawDnsHijack,
+        enableLocalDns = if (rawConfig == null) enableLocalDns else rawDnsHijack,
         enableFakeIp = rawConfig == null && effectiveFakeIpEnabled,
         fakeIpIpv4Pool = rootFakeIpIpv4Pool(),
         enableBoot = enableRootBootScript,

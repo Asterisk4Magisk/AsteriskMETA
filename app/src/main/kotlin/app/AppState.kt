@@ -21,6 +21,7 @@ import app.modes.ProxyAppListModeGlobal
 import app.modes.RunModeVpnService
 import app.modes.supportsAppListEnhancement
 import app.modes.isRootRunMode
+import engine.proxy.DefaultRootSocks5Port
 import engine.root.RootModeEngine
 import engine.vpn.VpnDefaults
 import engine.mihomo.DefaultMihomoDnsDefaultNameserver
@@ -184,7 +185,7 @@ data class AppState(
     val enableRootDeepSleep: Boolean = false,
     val enableRootFakeIcmp: Boolean = false,
     val enableRootIpv6Disabler: Boolean = false,
-    val socks5ProxyPort: String = RootModeEngine.DefaultTun2SocksProxyPort.toString(),
+    val socks5ProxyPort: String = DefaultRootSocks5Port.toString(),
     val bpf2SocksBridgePort: String = RootModeEngine.DefaultBpf2SocksBridgePort.toString(),
 
     val serviceControl: ServiceControlSettings = ServiceControlSettings(),
@@ -199,14 +200,11 @@ data class AppState(
     val proxyAppListSelectedApps: List<String> = emptyList(),
 )
 
-val AppState.effectiveLocalDnsEnabled: Boolean
-    get() = enableLocalDns
-
 val AppState.rootIpv6DataPathEnabled: Boolean
-    get() = enableIpv6 || (effectiveLocalDnsEnabled && !enableRootIpv6Disabler)
+    get() = enableIpv6 || (enableLocalDns && !enableRootIpv6Disabler)
 
 val AppState.effectiveFakeIpEnabled: Boolean
-    get() = effectiveLocalDnsEnabled && dnsEnhancedMode == MihomoDnsModeFakeIp
+    get() = enableLocalDns && dnsEnhancedMode == MihomoDnsModeFakeIp
 
 val AppState.requiresGlobalProxyAppMode: Boolean
     get() = runMode.isRootRunMode() && effectiveFakeIpEnabled &&

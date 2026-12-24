@@ -3,11 +3,8 @@
 
 package engine.mihomo.raw
 
-import app.modes.RunModeBpf2Socks
 import app.modes.RunModeTun
-import app.modes.RunModeTun2Socks
 import app.modes.RunModeTproxy
-import app.modes.RunModeVpnService
 import engine.proxy.FlowMetadataInboundTag
 import engine.proxy.usesFlowMetadata
 
@@ -53,7 +50,6 @@ internal fun MihomoRawConfigSnapshot.check(
             api.problem ?: "Mihomo API is not configured; dependent features are unavailable",
         )
     }
-    val requiresSocksInbound = usesFlowMetadata(runMode, vpnUsesHev)
     when (runMode) {
         RunModeTproxy -> if (tproxyPort.value == null) {
             issue(RawConfigReadiness.Blocked, tproxyPort.path, tproxyPort.problem ?: "TPROXY requires tproxy-port")
@@ -61,14 +57,9 @@ internal fun MihomoRawConfigSnapshot.check(
         RunModeTun -> if (tunInbound.value == null) {
             issue(RawConfigReadiness.Blocked, tunInbound.path, tunInbound.problem ?: "ROOT TUN requires one compatible TUN inbound")
         }
-        RunModeTun2Socks, RunModeBpf2Socks -> if (socksInbound.value == null) {
-            issue(RawConfigReadiness.Blocked, socksInbound.path, socksInbound.problem ?: "This run mode requires a SOCKS or Mixed inbound")
-        }
-        RunModeVpnService -> if (vpnUsesHev && socksInbound.value == null) {
-            issue(RawConfigReadiness.Blocked, socksInbound.path, socksInbound.problem ?: "HEV VPN requires a SOCKS or Mixed inbound")
-        }
     }
-    if (!requiresSocksInbound && socksInbound.value == null) {
+    // The helper has its own authenticated listener. YAML inbounds only provide the local proxy.
+    if (socksInbound.value == null) {
         issue(
             RawConfigReadiness.Degraded,
             socksInbound.path,
@@ -79,7 +70,7 @@ internal fun MihomoRawConfigSnapshot.check(
         issue(
             RawConfigReadiness.Degraded,
             "rules",
-            if (requiresSocksInbound) {
+            if (usesFlowMetadata(runMode, vpnUsesHev)) {
                 "DNS hijack requires enabled DNS outbound rules covering TCP and UDP port 53 on $FlowMetadataInboundTag"
             } else {
                 "DNS hijack is not installed because YAML does not prove enabled DNS outbound rules for both TCP and UDP port 53"

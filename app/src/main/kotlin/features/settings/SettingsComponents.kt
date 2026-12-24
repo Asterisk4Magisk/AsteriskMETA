@@ -373,13 +373,8 @@ internal fun localProxySettingsSummary(
     transparentProxyPort: String,
     bpf2SocksBridgePort: String,
     socks5ProxyPort: String,
+    includeLocalProxy: Boolean,
 ): String {
-    val summary = if (listenAllInterfaces) {
-        stringResource(R.string.settings_local_proxy_summary_all_interfaces)
-    } else {
-        stringResource(R.string.settings_local_proxy_summary_fixed)
-    }
-    val localProxySummary = summary.formatTemplate("port" to port)
     val inboundProxySummary = when (runMode) {
         RunModeTproxy -> stringResource(R.string.settings_local_proxy_summary_tproxy)
             .formatTemplate("port" to transparentProxyPort)
@@ -389,5 +384,12 @@ internal fun localProxySettingsSummary(
             .formatTemplate("bridgePort" to bpf2SocksBridgePort, "socksPort" to socks5ProxyPort)
         else -> ""
     }
+    if (!includeLocalProxy) return inboundProxySummary
+    val summary = if (listenAllInterfaces) {
+        stringResource(R.string.settings_local_proxy_summary_all_interfaces)
+    } else {
+        stringResource(R.string.settings_local_proxy_summary_fixed)
+    }
+    val localProxySummary = summary.formatTemplate("port" to port)
     return listOf(inboundProxySummary, localProxySummary).filter(String::isNotBlank).joinToString("，")
 }

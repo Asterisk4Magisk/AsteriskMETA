@@ -15,7 +15,6 @@ internal data class MihomoRuleOverrideDiagnostics(
     val outputRuleCount: Int = 0,
     /** Enabled source edit ID to the number of source rules it changed. */
     val sourceEditMatches: Map<Int, Int> = emptyMap(),
-    val matchRuleCount: Int = 0,
     /** Rules that follow the first `MATCH` and can therefore never be reached. */
     val unreachableRuleCount: Int = 0,
 ) {
@@ -102,7 +101,6 @@ private fun List<*>.diagnostics(sourceRuleCount: Int): MihomoRuleOverrideDiagnos
     return MihomoRuleOverrideDiagnostics(
         sourceRuleCount = sourceRuleCount,
         outputRuleCount = size,
-        matchRuleCount = count { rule -> (rule as? String)?.isMihomoMatchRule() == true },
         unreachableRuleCount = if (firstMatch < 0) 0 else lastIndex - firstMatch,
     )
 }

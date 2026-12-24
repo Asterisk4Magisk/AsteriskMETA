@@ -13,6 +13,7 @@ import app.modes.supportsAppListEnhancement
 import app.modes.isRootRunMode
 import app.modes.supportsRootDeepSleep
 import app.modes.supportsRootEbpfMatcher
+import app.modes.usesRootSocksBridge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Arrangement
@@ -581,6 +582,15 @@ internal fun SettingsProxyModeSections(
                     summary = localProxySettingsSummary,
                     onClick = onOpenLocalProxySettings,
                 )
+                if (rawState.showsReadOnlyYamlValues && runMode.usesRootSocksBridge()) {
+                    ArrowPreference(
+                        title = stringResource(R.string.settings_root_socks5_port),
+                        accent = IconAccent.MaskBlue,
+                        icon = Icons.Rounded.Router,
+                        summary = localProxySettingsSummary,
+                        onClick = onOpenLocalProxySettings,
+                    )
+                }
                 AnimatedVisibility(
                     visible = runMode == RunModeTun || runMode == RunModeTun2Socks,
                     enter = AsteriskMotion.contentEnter(),

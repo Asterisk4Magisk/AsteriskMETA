@@ -102,6 +102,7 @@ import engine.mihomo.raw.MihomoRawConfigSnapshot
 import engine.mihomo.raw.RawConfigReadiness
 import engine.mihomo.raw.check
 import engine.mihomo.raw.provesDnsHijack
+import engine.proxy.FlowMetadataInboundTag
 import utils.sha256Hex
 import features.settings.SettingsActionRow
 import features.settings.SettingsDropdownRow
@@ -1318,7 +1319,7 @@ private fun RawConfigModeControl(
                     source = when (runMode) {
                         RunModeTproxy -> snapshot?.tproxyPort?.path
                         RunModeTun -> snapshot?.tunInbound?.path
-                        RunModeTun2Socks, RunModeBpf2Socks -> snapshot?.socksInbound?.path
+                        RunModeTun2Socks, RunModeBpf2Socks -> FlowMetadataInboundTag
                         else -> "Android VpnService"
                     }.orEmpty(),
                 )

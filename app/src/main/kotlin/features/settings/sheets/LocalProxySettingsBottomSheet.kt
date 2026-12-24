@@ -11,6 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.R
+import app.modes.RunModeBpf2Socks
+import app.modes.RunModeTproxy
+import app.modes.usesRootSocksBridge
+import features.settings.LocalProxySettingsDraft
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.icons.AsteriskIcons as Icons
@@ -19,42 +23,31 @@ import ui.icons.AsteriskIcons as Icons
 @Composable
 internal fun LocalProxySettingsBottomSheet(
     show: Boolean,
-    showInboundProxyPort: Boolean,
-    useTun2SocksProxyPort: Boolean,
-    useBpf2SocksProxyPort: Boolean,
+    runMode: Int,
     lockInboundProxyPort: Boolean,
-    inboundProxyPort: String,
-    bpf2SocksBridgePort: String,
-    port: String,
-    enableDynamicPort: Boolean,
-    listenAllInterfaces: Boolean,
-    username: String,
-    password: String,
-    onInboundProxyPortChange: (String) -> Unit,
-    onBpf2SocksBridgePortChange: (String) -> Unit,
-    onPortChange: (String) -> Unit,
-    onEnableDynamicPortChange: (Boolean) -> Unit,
-    onListenAllInterfacesChange: (Boolean) -> Unit,
-    onUsernameChange: (String) -> Unit,
-    onPasswordChange: (String) -> Unit,
+    bridgeOnly: Boolean,
+    draft: LocalProxySettingsDraft,
+    onDraftChange: (LocalProxySettingsDraft) -> Unit,
     onDismissRequest: () -> Unit,
-    onSave: (String, String, String, Boolean, Boolean, String, String) -> Unit,
+    onSave: () -> Unit,
 ) {
-    val bridgePortError = if (useBpf2SocksProxyPort && !lockInboundProxyPort && !isPort(bpf2SocksBridgePort)) {
-        stringResource(R.string.settings_local_proxy_port_invalid)
-    } else {
-        null
-    }
-    val inboundProxyPortError = if (showInboundProxyPort && !lockInboundProxyPort && !isPort(inboundProxyPort)) {
-        stringResource(R.string.settings_local_proxy_port_invalid)
-    } else {
-        null
-    }
-    val portError = if (isPort(port)) null else stringResource(R.string.settings_local_proxy_port_invalid)
+    val showTproxy = runMode == RunModeTproxy
+    val showBpfBridge = runMode == RunModeBpf2Socks
+    val showSocks = runMode.usesRootSocksBridge()
+    val invalidPort = stringResource(R.string.settings_local_proxy_port_invalid)
+    fun inboundError(visible: Boolean, value: String) =
+        invalidPort.takeIf { visible && !lockInboundProxyPort && !isPort(value) }
+
+    val tproxyError = inboundError(showTproxy, draft.transparentProxyPort)
+    val bpfBridgeError = inboundError(showBpfBridge, draft.bpf2SocksBridgePort)
+    val socksError = inboundError(showSocks, draft.socks5ProxyPort)
+    val portError = invalidPort.takeIf { !bridgeOnly && !isPort(draft.port) }
+    val canSave = (!bridgeOnly || !lockInboundProxyPort) &&
+        tproxyError == null && bpfBridgeError == null && socksError == null && portError == null
 
     SettingsModalBottomSheet(
         show = show,
-        title = stringResource(R.string.settings_local_proxy),
+        title = stringResource(if (bridgeOnly) R.string.settings_root_socks5_port else R.string.settings_local_proxy),
         startAction = {
             AsteriskCancelButton(
                 onClick = onDismissRequest,
@@ -62,52 +55,45 @@ internal fun LocalProxySettingsBottomSheet(
         },
         endAction = {
             AsteriskSaveButton(
-                onClick = {
-                    if (portError == null && inboundProxyPortError == null && bridgePortError == null) {
-                        onSave(
-                            inboundProxyPort.trim(),
-                            bpf2SocksBridgePort.trim(),
-                            port.trim(),
-                            enableDynamicPort,
-                            listenAllInterfaces,
-                            username.trim(),
-                            password,
-                        )
-                    }
-                },
+                enabled = canSave,
+                onClick = onSave,
             )
         },
         onDismissRequest = onDismissRequest,
     ) {
-        key(show, showInboundProxyPort, useTun2SocksProxyPort, useBpf2SocksProxyPort) {
+        key(show, runMode) {
             SettingsSheetContent {
-                if (showInboundProxyPort) {
-                    if (useBpf2SocksProxyPort) {
-                        InboundProxyPortTextField(
-                            value = bpf2SocksBridgePort,
-                            onValueChange = onBpf2SocksBridgePortChange,
-                            label = stringResource(R.string.settings_bpf2socks_bridge_port),
-                            errorText = bridgePortError,
-                            enabled = !lockInboundProxyPort,
-                        )
-                    }
+                if (showTproxy) {
                     InboundProxyPortTextField(
-                        value = inboundProxyPort,
-                        onValueChange = onInboundProxyPortChange,
-                        label = stringResource(
-                            when {
-                                useBpf2SocksProxyPort -> R.string.settings_bpf2socks_socks5_port
-                                useTun2SocksProxyPort -> R.string.settings_tun2socks_socks5_port
-                                else -> R.string.settings_transparent_proxy_port
-                            },
-                        ),
-                        errorText = inboundProxyPortError,
+                        value = draft.transparentProxyPort,
+                        onValueChange = { onDraftChange(draft.copy(transparentProxyPort = it)) },
+                        label = stringResource(R.string.settings_transparent_proxy_port),
+                        errorText = tproxyError,
                         enabled = !lockInboundProxyPort,
                     )
                 }
+                if (showBpfBridge) {
+                    InboundProxyPortTextField(
+                        value = draft.bpf2SocksBridgePort,
+                        onValueChange = { onDraftChange(draft.copy(bpf2SocksBridgePort = it)) },
+                        label = stringResource(R.string.settings_bpf2socks_bridge_port),
+                        errorText = bpfBridgeError,
+                        enabled = !lockInboundProxyPort,
+                    )
+                }
+                if (showSocks) {
+                    InboundProxyPortTextField(
+                        value = draft.socks5ProxyPort,
+                        onValueChange = { onDraftChange(draft.copy(socks5ProxyPort = it)) },
+                        label = stringResource(R.string.settings_root_socks5_port),
+                        errorText = socksError,
+                        enabled = !lockInboundProxyPort,
+                    )
+                }
+                if (bridgeOnly) return@SettingsSheetContent
                 SettingsTextField(
-                    value = port,
-                    onValueChange = onPortChange,
+                    value = draft.port,
+                    onValueChange = { onDraftChange(draft.copy(port = it)) },
                     label = stringResource(R.string.settings_local_proxy_port),
                     errorText = portError,
                     keyboardOptions = fiveDigitKeyboardOptions(),
@@ -117,25 +103,25 @@ internal fun LocalProxySettingsBottomSheet(
                     title = stringResource(R.string.settings_local_proxy_dynamic_port),
                     icon = Icons.Rounded.Refresh,
                     summary = stringResource(R.string.settings_local_proxy_dynamic_port_summary),
-                    checked = enableDynamicPort,
-                    onCheckedChange = onEnableDynamicPortChange,
+                    checked = draft.enableDynamicPort,
+                    onCheckedChange = { onDraftChange(draft.copy(enableDynamicPort = it)) },
                 )
                 SwitchPreference(
                     title = stringResource(R.string.settings_local_proxy_listen_all_interfaces),
                     icon = Icons.Rounded.Lan,
                     summary = stringResource(R.string.settings_local_proxy_listen_all_interfaces_summary),
-                    checked = listenAllInterfaces,
-                    onCheckedChange = onListenAllInterfacesChange,
+                    checked = draft.listenAllInterfaces,
+                    onCheckedChange = { onDraftChange(draft.copy(listenAllInterfaces = it)) },
                 )
                 SettingsTextField(
-                    value = username,
-                    onValueChange = onUsernameChange,
+                    value = draft.username,
+                    onValueChange = { onDraftChange(draft.copy(username = it)) },
                     label = stringResource(R.string.settings_local_proxy_username),
                     errorText = null,
                 )
                 SettingsTextField(
-                    value = password,
-                    onValueChange = onPasswordChange,
+                    value = draft.password,
+                    onValueChange = { onDraftChange(draft.copy(password = it)) },
                     label = stringResource(R.string.settings_local_proxy_password),
                     errorText = null,
                 )

@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.AppState
 import app.AsteriskApplication
-import app.LocalAppChromeState
 import app.LocalIsWideScreen
 import app.R
 import app.collectAppChromeState
@@ -136,7 +135,6 @@ private fun ProxySelectionSheet(
             transparentWindow = true,
         ) {
             CompositionLocalProvider(
-                LocalAppChromeState provides chromeState,
                 LocalAdaptiveWindow provides window,
                 LocalIsWideScreen provides false,
             ) {

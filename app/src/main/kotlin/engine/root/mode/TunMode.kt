@@ -7,7 +7,6 @@ import app.AppState
 import engine.mihomo.MihomoProfileFactory
 import engine.mihomo.MihomoTunDevice
 import engine.proxy.toLocalProxyOptions
-import engine.proxy.toLocalProxyOptionsOrNull
 import engine.root.config.RootConfigBuildContext
 import engine.root.config.RootModeStartConfig
 import engine.root.config.buildAsteriskdConfig
@@ -48,7 +47,7 @@ internal fun RootConfigBuildContext.buildTunStartConfig(): RootModeStartConfig {
     } ?: appState.buildMihomoTunConfig(appState.toTunOptions())
     return RootModeStartConfig(
         root = rootStartConfig,
-        localProxyOptions = rawConfig?.toLocalProxyOptionsOrNull() ?: appState.toLocalProxyOptions().takeIf { rawConfig == null },
+        localProxyOptions = appState.toLocalProxyOptions(rawConfig),
         asteriskdConfig = rootStartConfig.buildAsteriskdConfig(
             mode = AsteriskdMode.Tun,
             iptablesConfig = appState.coreManagedNetworkPolicy(),
