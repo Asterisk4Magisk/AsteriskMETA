@@ -2,6 +2,8 @@
 package engine.root.dns
 
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -29,30 +31,48 @@ internal object RootDnsMutation {
             val token = backend.status()
             if (!token.required) return@withLock mutation()
             check(token.ready) { token.reason ?: "Application list enhancement is not active" }
-            try {
-                val suspended = backend.suspendDns(token)
-                check(suspended.sameCycle(token) && suspended.generation == token.generation &&
-                    suspended.phase == RootDnsEnhancementPhase.Inactive) {
-                    "DNS withdrawal did not acknowledge the current cycle"
+            val suspended = try {
+                backend.suspendDns(token).also {
+                    check(it.sameCycle(token) && it.generation == token.generation &&
+                        it.phase == RootDnsEnhancementPhase.Inactive) {
+                        "DNS withdrawal did not acknowledge the current cycle"
+                    }
                 }
-                val result = mutation()
-                val resumed = backend.resumeDns(suspended)
+            } catch (failure: Throwable) {
+                backend.abortAndThrow(token, failure)
+            }
+
+            // A failed or cancelled core operation may have partially applied its changes.
+            // Always rebuild DNS before returning its result or releasing the mutex.
+            val result = runCatching { mutation() }
+            try {
+                val resumed = withContext(NonCancellable) { backend.resumeDns(suspended) }
                 check(resumed.sameCycle(token) && resumed.ready &&
                     resumed.generation.toULong() > token.generation.toULong()) {
                     "DNS enhancement did not activate a fresh generation"
                 }
-                result
-            } catch (failure: Throwable) {
-                // The daemon compares this token atomically. An ordinary stop after status
-                // would have a race with a newly started cycle belonging to another request.
-                withContext(NonCancellable) {
-                    runCatching { backend.abortDns(token) }.exceptionOrNull()?.let { cleanup ->
-                        if (cleanup !== failure) failure.addSuppressed(cleanup)
-                    }
-                }
-                throw failure
+            } catch (recovery: Throwable) {
+                val failure = result.exceptionOrNull() ?: recovery
+                if (failure !== recovery) failure.addSuppressed(recovery)
+                backend.abortAndThrow(token, failure)
+            }
+            val value = result.getOrThrow()
+            currentCoroutineContext().ensureActive()
+            value
+        }
+    }
+
+    private suspend fun RootDnsMutationBackend.abortAndThrow(
+        token: RootDnsEnhancementState,
+        failure: Throwable,
+    ): Nothing {
+        // The daemon checks the original token atomically to protect a newer cycle.
+        withContext(NonCancellable) {
+            runCatching { abortDns(token) }.exceptionOrNull()?.let { cleanup ->
+                if (cleanup !== failure) failure.addSuppressed(cleanup)
             }
         }
+        throw failure
     }
 
     private fun RootDnsEnhancementState.sameCycle(other: RootDnsEnhancementState): Boolean =

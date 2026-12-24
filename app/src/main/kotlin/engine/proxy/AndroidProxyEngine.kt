@@ -410,14 +410,11 @@ internal class AndroidProxyEngine(
         appScope.launch(Dispatchers.IO) {
             try {
                 appContext.withRootDnsMutation(appState.copy(proxyRunning = true)) {
-                    // A failed download still leaves a usable core and cached providers.
-                    runCatching {
-                        MihomoControlClient().updateHttpProxyProviders(
-                            config = appState.mihomoControlConfig(appContext),
-                            useBridge = false,
-                        )
-                    }
-                }.getOrThrow()
+                    MihomoControlClient().updateHttpProxyProviders(
+                        config = appState.mihomoControlConfig(appContext),
+                        useBridge = false,
+                    )
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

@@ -402,9 +402,8 @@ internal class MihomoRuntimeRepository(
                                 reloadLocally = backend.useBridge(),
                             )
                         }
-                        // Resume ROOT DNS after the mutation even when a provider is offline.
-                        runCatching { client.updateHttpProxyProviders(control, backend.useBridge()) }
-                    }.getOrThrow()
+                        client.updateHttpProxyProviders(control, backend.useBridge())
+                    }
                 } catch (error: CoreRestartRequiredException) {
                     if (!appState.runMode.isRootRunMode()) throw error
                     AndroidAppLogger.info(
