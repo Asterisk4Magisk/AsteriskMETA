@@ -172,10 +172,6 @@ internal object AndroidMihomoRuntime {
         }
     }
 
-    fun isRunning(): Boolean {
-        return running
-    }
-
     fun isLoaded(): Boolean {
         return loaded
     }

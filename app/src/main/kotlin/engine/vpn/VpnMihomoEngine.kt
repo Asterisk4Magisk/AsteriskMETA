@@ -57,15 +57,7 @@ internal class VpnMihomoEngine(
     private val controlClient = MihomoControlClient()
     private var logStreamJob: Job? = null
 
-    override suspend fun start(request: ProxyEngineStartRequest): ProxyEngineStatus {
-        return startWithPolicy(request, explicitRestart = false)
-    }
-
-    suspend fun restart(request: ProxyEngineStartRequest): ProxyEngineStatus {
-        return startWithPolicy(request, explicitRestart = true)
-    }
-
-    private suspend fun startWithPolicy(
+    override suspend fun start(
         request: ProxyEngineStartRequest,
         explicitRestart: Boolean,
     ): ProxyEngineStatus {

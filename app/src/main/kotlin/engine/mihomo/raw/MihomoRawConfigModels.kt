@@ -64,30 +64,9 @@ internal data class MihomoRawConfigSnapshot(
 )
 
 internal data class MihomoRawConfigParseResult(
-    val sourceBytes: ByteArray,
     val snapshot: MihomoRawConfigSnapshot? = null,
     val error: String? = null,
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-
-        other as MihomoRawConfigParseResult
-
-        if (!sourceBytes.contentEquals(other.sourceBytes)) return false
-        if (snapshot != other.snapshot) return false
-        if (error != other.error) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = sourceBytes.contentHashCode()
-        result = 31 * result + snapshot.hashCode()
-        result = 31 * result + error.hashCode()
-        return result
-    }
-}
+)
 
 internal enum class RawConfigReadiness {
     Ready,

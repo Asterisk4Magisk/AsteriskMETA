@@ -57,29 +57,14 @@ internal class ProxyServiceUseCase(
         )
     }
 
-    /**
-     * Applies a changed profile to the running core in place, in VPN and ROOT modes alike (see
-     * [AndroidProxyEngine.applyProfile]); a stopped core is left stopped. A profile the core
-     * cannot take fails with a [ProfileApplyException] and never restarts the service.
-     *
-     * The VPN branch reads no ROOT status: the foreign-owner check belongs to ROOT modes only.
-     */
-    suspend fun applyConfiguration(state: AppState): ProxyServiceResult {
-        if (state.runMode != RunModeVpnService) {
-            val live = try {
-                proxyEngine.status(state.runMode, state)
-            } catch (error: Throwable) {
-                return error.toProxyServiceFailure(RootRequestedAction.RestartSameOwner)
-            }
-            classifyForeignRootConflict(LocalRootOwner, live)?.let { conflict ->
-                return conflict.toProxyServiceFailure(RootRequestedAction.RestartSameOwner)
-            }
-        }
+    /** Null when there is no matching live core to update. */
+    suspend fun applyConfiguration(state: AppState, restart: Boolean): ProxyServiceResult? {
         return runCatching {
-            state.requireUsableMihomoProfile()
-            proxyEngine.applyProfile(ProxyEngineStartRequest(state), requestVpnPermission)
+            proxyEngine.applyProfile(state, requestVpnPermission, restart)
         }.fold(
-            onSuccess = { status -> ProxyServiceResult.Success(proxyRunning = status.running, appState = status.appState) },
+            onSuccess = { status ->
+                status?.let { ProxyServiceResult.Success(proxyRunning = it.running, appState = it.appState) }
+            },
             onFailure = { error ->
                 when {
                     error is CancellationException -> throw error
@@ -96,16 +81,6 @@ internal class ProxyServiceUseCase(
                 }
             },
         )
-    }
-
-    /** The live running state for [state]'s run mode, or `null` when it cannot be read. */
-    suspend fun isRunning(state: AppState): Boolean? = try {
-        proxyEngine.status(state.runMode, state).running
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Throwable) {
-        AndroidAppLogger.warn(LogTag, "Failed to read proxy status", error)
-        null
     }
 
     /** An explicit start never turns an already running proxy off. */

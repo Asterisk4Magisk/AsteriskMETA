@@ -40,8 +40,22 @@ internal fun LocalProxySettingsBottomSheet(
 
     val tproxyError = inboundError(showTproxy, draft.transparentProxyPort)
     val bpfBridgeError = inboundError(showBpfBridge, draft.bpf2SocksBridgePort)
+    val conflict = stringResource(R.string.settings_proxy_ports_conflict)
+    val socksPort = draft.socks5ProxyPort.trim().toIntOrNull().takeIf { showSocks }
+    val inboundPort = when {
+        showBpfBridge -> draft.bpf2SocksBridgePort
+        showTproxy -> draft.transparentProxyPort
+        else -> null
+    }?.trim()?.toIntOrNull()
     val socksError = inboundError(showSocks, draft.socks5ProxyPort)
-    val portError = invalidPort.takeIf { !bridgeOnly && !isPort(draft.port) }
+        ?: conflict.takeIf { !lockInboundProxyPort && socksPort != null && socksPort == inboundPort }
+    val localPort = draft.port.trim().toIntOrNull()
+    val portError = when {
+        bridgeOnly -> null
+        !isPort(draft.port) -> invalidPort
+        !draft.enableDynamicPort && localPort != null && (localPort == socksPort || localPort == inboundPort) -> conflict
+        else -> null
+    }
     val canSave = (!bridgeOnly || !lockInboundProxyPort) &&
         tproxyError == null && bpfBridgeError == null && socksError == null && portError == null
 

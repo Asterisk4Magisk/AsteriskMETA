@@ -26,6 +26,7 @@ import app.rootIpv6DataPathEnabled
 import engine.network.isIpv4CidrAddress
 import engine.network.toPortOrNull
 import engine.proxy.LocalProxyLoopbackAddress
+import engine.mihomo.raw.MihomoRawConfigParser
 import engine.proxy.LocalProxyOptions
 import engine.proxy.flowMetadataOptions
 import engine.proxy.flowMetadataPort
@@ -64,6 +65,11 @@ internal val AppState.effectiveMihomoTunCongestionController: String
         ""
     }
 
+private fun AppState.previewBridge(runMode: Int): LocalProxyOptions? =
+    flowMetadataPort(runMode)?.let { port ->
+        LocalProxyOptions(LocalProxyLoopbackAddress, port, engine.proxy.FlowMetadataUsername, "********")
+    }
+
 internal class PreparedMihomoProfile(
     val bytes: ByteArray,
     val flowMetadata: LocalProxyOptions?,
@@ -81,27 +87,19 @@ internal object MihomoProfileFactory {
             ?: error(MihomoProfileMissingErrorMessage)
         val sourceBytes = context.mihomoProfileContentStore().readBytes(selectedProfile)
         val bridge = if (exposePorts) appState.flowMetadataPort(runMode)?.let(context::flowMetadataOptions) else null
-        val profileBytes = resolveMihomoRuntimeProfileBytes(
-            sourceBytes = sourceBytes,
-            disableOverrides = selectedProfile.disableOverrides,
-        ) { rawContent ->
-            val source = rawContent.trim().loadMihomoProfileObject()
-                ?: error(MihomoProfileObjectRequiredErrorMessage)
-            source.compileMihomoProfile(
-                appState.forMihomoCore(context, runMode), selectedProfile, runMode, exposePorts,
-                if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList(),
-                useRootProviderPaths,
-                context.mihomoControllerSocket().absolutePath,
-                flowMetadata = bridge,
-            ).finalYaml
+        if (selectedProfile.disableOverrides) {
+            return prepareRawMihomoProfile(sourceBytes, bridge) { MihomoRawConfigParser.load(sourceBytes) }
         }
-        val bytes = if (selectedProfile.disableOverrides && bridge != null) {
-            val rawProfile = requireNotNull(profileBytes.toString(Charsets.UTF_8).loadMihomoProfileObject())
-            dumpMihomoProfileYaml(rawProfile.withFlowMetadata(bridge)).toByteArray(Charsets.UTF_8)
-        } else {
-            profileBytes
-        }
-        return PreparedMihomoProfile(bytes, bridge)
+        val source = sourceBytes.decodeToString().trim().loadMihomoProfileObject()
+            ?: error(MihomoProfileObjectRequiredErrorMessage)
+        val yaml = source.compileMihomoProfile(
+            appState.forMihomoCore(context, runMode), selectedProfile, runMode, exposePorts,
+            if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList(),
+            useRootProviderPaths,
+            context.mihomoControllerSocket().absolutePath,
+            flowMetadata = bridge,
+        ).finalYaml
+        return PreparedMihomoProfile(yaml.encodeToByteArray(), bridge)
     }
 
     fun buildProfile(
@@ -133,6 +131,7 @@ internal object MihomoProfileFactory {
             if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList(),
             useRootProviderPaths = runMode.isRootRunMode(),
             context.mihomoControllerSocket().absolutePath,
+            flowMetadata = appState.previewBridge(runMode),
         )
     }
 
@@ -149,11 +148,13 @@ internal object MihomoProfileFactory {
             if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList()
         val controllerSocketPath = context.mihomoControllerSocket().absolutePath
         val runtimeState = appState.forMihomoCore(context, runMode)
+        val bridge = appState.previewBridge(runMode)
         return { scripted ->
             scripted.toAsteriskRuntimeProfileObject(
                 runtimeState, runMode, exposePorts = true, tunApplicationUids = tunApplicationUids,
                 useRootProviderPaths = runMode.isRootRunMode(), controllerSocketPath = controllerSocketPath,
-            )
+                usesFlowMetadata = bridge != null,
+            ).withFlowMetadata(bridge)
         }
     }
 
@@ -375,15 +376,14 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
     putNtpWriteToSystemOverride()
 }
 
-internal fun resolveMihomoRuntimeProfileBytes(
-    sourceBytes: ByteArray,
-    disableOverrides: Boolean,
-    normalTransform: (String) -> String,
-): ByteArray {
-    val source = sourceBytes.toString(Charsets.UTF_8)
-    if (source.isBlank()) error(MihomoProfileEmptyErrorMessage)
-    if (disableOverrides) return sourceBytes.copyOf()
-    return normalTransform(source).toByteArray(Charsets.UTF_8)
+/** Keep the original YAML verbatim unless a private listener must be inserted. */
+internal inline fun prepareRawMihomoProfile(
+    source: ByteArray,
+    bridge: LocalProxyOptions?,
+    load: () -> Map<String, Any?>,
+): PreparedMihomoProfile {
+    val bytes = if (bridge == null) source else dumpMihomoProfileYaml(load().withFlowMetadata(bridge)).encodeToByteArray()
+    return PreparedMihomoProfile(bytes, bridge)
 }
 
 private fun AppState.requiresMihomoLanAccess(runMode: Int): Boolean {

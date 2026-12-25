@@ -6,6 +6,7 @@ package engine.root.config
 import android.content.ComponentName
 import android.content.Context
 import app.AppState
+import app.modes.supportsAppListEnhancement
 import app.modes.supportsRootDeepSleep
 import app.effectiveFakeIpEnabled
 import engine.mihomo.DefaultMihomoDnsFakeIpRange
@@ -87,7 +88,7 @@ private fun AppState.toRootStartConfig(
         directCidrIpv6Path = resourceFilePaths.directCidrIpv6Path,
         enableIpv6 = rawConfig.runtimeIpv6Enabled(enableIpv6),
         enableRootIpv6Disabler = enableRootIpv6Disabler,
-        enableAppListEnhancement = enableAppListEnhancement,
+        enableAppListEnhancement = enableAppListEnhancement && runMode.supportsAppListEnhancement(),
         enableLocalDns = if (rawConfig == null) enableLocalDns else rawDnsHijack,
         enableFakeIp = rawConfig == null && effectiveFakeIpEnabled,
         fakeIpIpv4Pool = rootFakeIpIpv4Pool(),

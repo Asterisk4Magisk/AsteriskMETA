@@ -352,7 +352,6 @@ private fun SettingsContent(
                     MihomoRawConfigParser.parse(services.mihomoProfileContentStore.readBytes(selectedProfile))
                 }.getOrElse { error ->
                     engine.mihomo.raw.MihomoRawConfigParseResult(
-                        sourceBytes = byteArrayOf(),
                         error = error.message ?: "Unable to read configuration",
                     )
                 }

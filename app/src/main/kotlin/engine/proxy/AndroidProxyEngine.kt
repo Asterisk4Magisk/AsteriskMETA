@@ -11,14 +11,14 @@ import engine.root.runtime.model.RootRuntimeMode
 import engine.root.runtime.model.RootRuntimeOwner
 import engine.stats.MihomoTrafficStatsNotificationService
 import engine.stats.toMihomoTrafficStatsRuntime
-import engine.mihomo.withResolvedMihomoControlPort
 import engine.mihomo.MihomoProfileFactory
 import engine.mihomo.mihomoControlConfig
+import engine.mihomo.requireUsableMihomoProfile
 import engine.mihomo.selectedMihomoProfileOrNull
 import engine.mihomo.runtime.CoreRestartRequiredException
 import engine.mihomo.runtime.MihomoConfigRejectedException
 import engine.mihomo.runtime.MihomoControlClient
-import engine.mihomo.raw.requireStartableRawConfig
+import engine.mihomo.raw.prepareRawProfile
 import engine.mihomo.raw.usesRawMihomoConfig
 import engine.root.dns.withRootDnsMutation
 import engine.root.publication.publishRootProviderUpdates
@@ -138,29 +138,29 @@ internal class AndroidProxyEngine(
      * shell, daemon request or publication.
      */
     suspend fun applyProfile(
-        request: ProxyEngineStartRequest,
-        requestVpnPermission: VpnPermissionRequester = DenyVpnPermission,
-    ): ProxyEngineStatus = operationMutex.withLock {
-        val appState = request.appState
-        val isVpn = appState.runMode == RunModeVpnService
-        val status = if (isVpn) vpnMihomoEngine.status() else statusUnlocked(appState.runMode, appState)
-        // Stopped since the caller looked, or owned by another app: there is nothing of ours to
-        // apply to, and starting here would override the stop.
-        if (!status.running) return@withLock status
-        // A run mode change restarts with its own configuration; the profile compiled for the
-        // requested mode would not fit the listeners of the mode that is still running.
-        if (!isVpn && status.runMode != appState.runMode) return@withLock status
-        if (appState.usesRawMihomoConfig()) {
-            return@withLock restartForProfileUnlocked(request, requestVpnPermission)
+        state: app.AppState,
+        requestVpnPermission: VpnPermissionRequester,
+        restart: Boolean,
+    ): ProxyEngineStatus? = operationMutex.withLock {
+        val engine = state.runMode.engine()
+        // ROOT status is scoped to both the owner and the requested mode. A stale
+        // proxyRunning flag must never restart a stopped or replaced service.
+        val status = engine.statusForApply() ?: return@withLock null
+        if (!status.running || status.runMode != state.runMode) return@withLock null
+        activeEngine = engine
+        state.requireUsableMihomoProfile()
+        val appState = state.copy(proxyRunning = true)
+        if (restart || appState.usesRawMihomoConfig()) {
+            return@withLock restartForProfileUnlocked(ProxyEngineStartRequest(appState), requestVpnPermission)
         }
         try {
-            hotReloadManagedProfile(appState, isVpn)
+            hotReloadManagedProfile(appState)
         } catch (error: CoreRestartRequiredException) {
             AndroidAppLogger.info(
                 LogTag,
                 "Profile reload needs a restart for startup-only settings: ${error.fields.joinToString(",")}",
             )
-            return@withLock restartForProfileUnlocked(request, requestVpnPermission)
+            return@withLock restartForProfileUnlocked(ProxyEngineStartRequest(appState), requestVpnPermission)
         }
         refreshProviderUsageAfterActivation(appState)
         status.copy(appState = appState)
@@ -177,8 +177,8 @@ internal class AndroidProxyEngine(
         return status
     }
 
-    private suspend fun hotReloadManagedProfile(appState: app.AppState, isVpn: Boolean) = withContext(Dispatchers.IO) {
-        val runMode = if (isVpn) RunModeVpnService else appState.runMode
+    private suspend fun hotReloadManagedProfile(appState: app.AppState) = withContext(Dispatchers.IO) {
+        val isVpn = appState.runMode == RunModeVpnService
         val dataDir = File(appContext.mihomoResourceFilePaths().dataDir)
         // The candidate stays in the data directory so relative provider paths resolve as they
         // do for `config.yaml`, and the core's safe-path check accepts it.
@@ -186,9 +186,7 @@ internal class AndroidProxyEngine(
         try {
             val profileBytes = try {
                 dataDir.deleteStaleProfileCandidates()
-                val bytes = MihomoProfileFactory.prepareProfile(
-                    appContext, appState, runMode = runMode, useRootProviderPaths = !isVpn,
-                ).bytes
+                val bytes = MihomoProfileFactory.prepareProfile(appContext, appState).bytes
                 writeAtomically(candidate) { output -> output.write(bytes) }
                 // Publication only adds provider files the new profile may name; it never
                 // replaces the directory the running core reads.
@@ -200,7 +198,7 @@ internal class AndroidProxyEngine(
                 throw ProfileApplyException(ProfileApplyFailure.NotPrepared, error)
             }
 
-            val control = appState.mihomoControlConfig(appContext, runMode)
+            val control = appState.mihomoControlConfig(appContext, appState.runMode)
             var requestSent = false
             val reload: suspend () -> Throwable? = {
                 // A core that answered without applying is a result, not a failure of the
@@ -220,7 +218,7 @@ internal class AndroidProxyEngine(
                     AsteriskVpnService.updateAgeSecretKey(appContext, appState.selectedMihomoProfileOrNull()?.ageSecretKey)
                     reload()
                 } else {
-                    appContext.withRootDnsMutation(appState.copy(proxyRunning = true)) { reload() }
+                    appContext.withRootDnsMutation(appState) { reload() }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -266,13 +264,14 @@ internal class AndroidProxyEngine(
     suspend fun reconfigureServiceControl(nextState: app.AppState): app.AppState {
         val appliedState = operationMutex.withLock {
             val rootEngine = rootEnginesByRunMode[nextState.runMode] ?: return@withLock nextState
-            val resolvedState = nextState.withResolvedDynamicLocalProxyPort()
+            val request = ProxyEngineStartRequest(nextState).prepareRawProfile(appContext)
+                .prepareManagedProfile(appContext, verifyAvailability = false)
             val wasRunning = withContext(Dispatchers.Default) {
                 AndroidMihomoRuntime.releaseStandby()
-                rootEngine.reconfigureServiceControl(ProxyEngineStartRequest(resolvedState))
+                rootEngine.reconfigureServiceControl(request)
             }
             activeEngine = rootEngine.takeIf { wasRunning }
-            resolvedState.copy(proxyRunning = wasRunning)
+            request.appState.copy(proxyRunning = wasRunning)
         }
         mutableRootStatusWatchGeneration.update { generation -> generation + 1L }
         return appliedState
@@ -283,6 +282,19 @@ internal class AndroidProxyEngine(
         appState: app.AppState? = null,
     ): ProxyEngineStatus = operationMutex.withLock {
         statusUnlocked(preferredRunMode, appState)
+    }
+
+    suspend fun isRunning(runMode: Int): Boolean? = operationMutex.withLock {
+        runMode.engine().statusForApply()?.running
+    }
+
+    private suspend fun AndroidModeProxyEngine.statusForApply(): ProxyEngineStatus? = try {
+        status()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        AndroidAppLogger.warn(LogTag, "Failed to read proxy status", error)
+        null
     }
 
     /** Reads ROOT status without adopting the engine or starting runtime monitors. */
@@ -301,20 +313,13 @@ internal class AndroidProxyEngine(
         request: ProxyEngineStartRequest,
         explicitRestart: Boolean = false,
     ): ProxyEngineStatus = withContext(Dispatchers.Default) {
-        val validatedRequest = request.copy(
-            rawConfig = appContext.requireStartableRawConfig(request.appState),
-        )
-        val requestedEngine = validatedRequest.appState.runMode.engine()
-        val hasOtherActiveEngine = activeEngine.let { active -> active != null && active !== requestedEngine }
-        var rootResumeChecked = false
-        // A start that reaches an already running engine does not relaunch the core, so the
-        // ports it is running with must be kept instead of being resolved again.
-        if (!explicitRestart && requestedEngine is VpnMihomoEngine &&
-            (activeEngine == null || activeEngine === requestedEngine)
-        ) {
-            val status = requestedEngine.status()
-            if (status.running) {
-                activeEngine = requestedEngine
+        val validatedRequest = request.prepareRawProfile(appContext)
+        val nextEngine = validatedRequest.appState.runMode.engine()
+        val switching = activeEngine?.let { it !== nextEngine } == true
+        // Reuse a live engine before resolving ports that it may already own.
+        if (!explicitRestart && !switching) {
+            nextEngine.resumeIfRunning(validatedRequest)?.let { status ->
+                activeEngine = nextEngine
                 MihomoTrafficStatsNotificationService.reconcile(
                     appContext,
                     validatedRequest.appState.toMihomoTrafficStatsRuntime(
@@ -326,39 +331,12 @@ internal class AndroidProxyEngine(
                 return@withContext status.copy(appState = request.appState)
             }
         }
-        if (shouldResumeRootBeforeResolvingPorts(explicitRestart, hasOtherActiveEngine, requestedEngine is RootModeEngine)) {
-            requestedEngine as RootModeEngine
-            requestedEngine.resumeIfRunning(validatedRequest)?.let { status ->
-                activeEngine = requestedEngine
-                val resumed = status.copy(appState = request.appState)
-                MihomoTrafficStatsNotificationService.reconcile(
-                    appContext,
-                    validatedRequest.appState.toMihomoTrafficStatsRuntime(
-                        context = appContext,
-                        runMode = status.runMode ?: validatedRequest.appState.runMode,
-                        rawConfig = validatedRequest.rawConfig,
-                    ),
-                )
-                return@withContext resumed
-            }
-            rootResumeChecked = true
-        }
         // Resolve runtime ports, build, and validate the exact final profile before
         // notifications, engine replacement, VPN permission, Root commands, or routing changes.
         // A known active engine may still hold the controller port until it is replaced below.
         val ownRuntimeMayHoldPorts = activeEngine != null
-        val resolvedRequest = validatedRequest.prepareNormalMihomoProfile(
-            resolveAppState = { appState ->
-                appState
-                    .withResolvedDynamicLocalProxyPort()
-                    .withResolvedMihomoControlPort(verifyAvailability = !ownRuntimeMayHoldPorts)
-            },
-            prepareProfile = { appState ->
-                MihomoProfileFactory.prepareProfile(appContext, appState)
-            },
-        )
+        val resolvedRequest = validatedRequest.prepareManagedProfile(appContext, !ownRuntimeMayHoldPorts)
         MihomoTrafficStatsNotificationService.reconcile(appContext, null)
-        val nextEngine = resolvedRequest.appState.runMode.engine()
         val currentEngine = activeEngine ?: findEngineToStop(resolvedRequest.appState.runMode)
         val rootToRootRestart = explicitRestart &&
             currentEngine is RootModeEngine && nextEngine is RootModeEngine
@@ -370,16 +348,11 @@ internal class AndroidProxyEngine(
         }
         activeEngine = nextEngine
         try {
-            val status = when {
-                explicitRestart && nextEngine is RootModeEngine -> nextEngine.restart(resolvedRequest)
-                explicitRestart && nextEngine is VpnMihomoEngine -> nextEngine.restart(resolvedRequest)
-                shouldUsePreResolvedRootStart(
-                    explicitRestart = explicitRestart,
-                    resumeChecked = rootResumeChecked,
-                    nextEngineIsRoot = nextEngine is RootModeEngine,
-                ) -> (nextEngine as RootModeEngine).startAfterResumeCheck(resolvedRequest)
-                else -> nextEngine.start(resolvedRequest)
-            }
+            // During a mode switch the previous owner must stop before ROOT preflight.
+            val resumed = if (switching && !explicitRestart && nextEngine is RootModeEngine) {
+                nextEngine.resumeIfRunning(resolvedRequest)
+            } else null
+            val status = (resumed ?: nextEngine.start(resolvedRequest, explicitRestart))
                 .copy(
                     appState = if (request.appState.usesRawMihomoConfig()) {
                         request.appState
@@ -572,18 +545,6 @@ internal suspend fun <T> withRootRuntimeProbe(
     preferredRunMode: Int?,
     probe: suspend () -> T,
 ): T? = if (preferredRunMode == RunModeVpnService) null else probe()
-
-internal fun shouldResumeRootBeforeResolvingPorts(
-    explicitRestart: Boolean,
-    hasOtherActiveEngine: Boolean,
-    requestedIsRoot: Boolean,
-): Boolean = !explicitRestart && !hasOtherActiveEngine && requestedIsRoot
-
-internal fun shouldUsePreResolvedRootStart(
-    explicitRestart: Boolean,
-    resumeChecked: Boolean,
-    nextEngineIsRoot: Boolean,
-): Boolean = !explicitRestart && resumeChecked && nextEngineIsRoot
 
 private const val LogTag = "AndroidProxyEngine"
 private const val ProfileCandidatePrefix = "config.apply-"

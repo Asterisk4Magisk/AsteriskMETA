@@ -25,6 +25,7 @@ import app.modes.ProxyAppListModeGlobal
 import app.modes.ProxyAppListModeWhitelist
 import androidx.core.app.NotificationCompat
 import engine.proxy.LocalProxyLoopbackAddress
+import engine.hevtun.writeConfigFile
 import engine.vpn.hevtun.HevTunRuntime
 import features.boot.VpnResumeReceiver
 import features.logs.AndroidAppLogger
@@ -49,6 +50,7 @@ import kotlin.system.exitProcess
 @SuppressLint("VpnServicePolicy")
 class AsteriskVpnService : VpnService() {
     private var tunFileDescriptor: ParcelFileDescriptor? = null
+    @Volatile
     private var hevTunRuntime: HevTunRuntime? = null
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
@@ -72,6 +74,7 @@ class AsteriskVpnService : VpnService() {
      */
     private var latestStartId = 0
     private var latestLifecycleStartId = 0
+    @Volatile
     private var session: Closeable? = null
     private val connectivityManager: ConnectivityManager by lazy {
         getSystemService(ConnectivityManager::class.java)
@@ -368,8 +371,8 @@ class AsteriskVpnService : VpnService() {
             AndroidMihomoRuntime.startPreparedLocalProxy(
                 config = config,
             )
-            val runtime = hevTunRuntime ?: HevTunRuntime().also { hevTunRuntime = it }
-            runtime.start(hevConfig, tunFd)
+            hevConfig.writeConfigFile(config.mtu, config.ipv4Address, config.ipv6Address)
+            hevTunRuntime = HevTunRuntime().apply { start(hevConfig.configPath, tunFd) }
             AndroidAppLogger.info(LogTag, "Started Hev TUN with VPN file descriptor")
         }
         running = true
@@ -479,7 +482,9 @@ class AsteriskVpnService : VpnService() {
     }
 
     private fun stopVpn(removeForeground: Boolean = true) {
-        stopNativeRuntimes()
+        // The session is acquired before native startup, including starts that fail partway.
+        if (session != null) stopNativeRuntimes()
+        hevTunRuntime = null
         runCatching {
             tunFileDescriptor?.close()
         }.onFailure { error ->
@@ -498,7 +503,7 @@ class AsteriskVpnService : VpnService() {
 
     private fun stopNativeRuntimes() {
         val tasks = buildList {
-            add("Hev TUN" to { hevTunRuntime?.stop() })
+            hevTunRuntime?.let { runtime -> add("Hev TUN" to { runtime.stop() }) }
             add("mihomo" to { AndroidMihomoRuntime.stop(resetCore = true) })
         }
         val completion = CountDownLatch(tasks.size)

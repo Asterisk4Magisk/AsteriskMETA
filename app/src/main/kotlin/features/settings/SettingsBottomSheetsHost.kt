@@ -261,6 +261,7 @@ internal fun SettingsBottomSheetsHost(
                                 serviceControl = applied.serviceControl,
                                 proxyRunning = applied.proxyRunning,
                                 localProxyPort = applied.localProxyPort,
+                                mihomoControlPort = applied.mihomoControlPort,
                             )
                         }
                         sheetState.showServiceControl = false

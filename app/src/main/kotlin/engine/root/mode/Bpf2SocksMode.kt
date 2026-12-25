@@ -17,6 +17,8 @@ private const val RootBpf2SocksListenAddress = "0.0.0.0"
 
 internal fun RootConfigBuildContext.buildBpf2SocksStartConfig(): RootModeStartConfig {
     val appState = appState
+    val bridgePort = appState.bpf2SocksBridgePortValue()
+    require(bridgePort != bridgeOptions.port) { "BPF bridge and SOCKS5 ports must differ" }
     val rootStartConfig = buildRootStartConfig()
     val iptablesConfig = buildRootIptablesConfig().copy(enableEbpfRules = true)
     require(rootStartConfig.enableIpv6 == rawConfig.runtimeIpv6Enabled(appState.enableIpv6))
@@ -31,7 +33,7 @@ internal fun RootConfigBuildContext.buildBpf2SocksStartConfig(): RootModeStartCo
             helper = AsteriskdBpf2SocksHelper(
                 executablePath = rootStartConfig.runtimePaths.bpf2SocksExecutablePath,
                 bridgeListenAddress = RootBpf2SocksListenAddress,
-                bridgePort = appState.bpf2SocksBridgePortValue(),
+                bridgePort = bridgePort,
                 socksHost = bridgeOptions.listenAddress,
                 socksPort = bridgeOptions.port,
                 flowMetadataToken = bridgeOptions.password,

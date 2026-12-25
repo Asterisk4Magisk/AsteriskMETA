@@ -176,7 +176,9 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
                     } else {
                         after
                     }
-                    if (before.hasRuntimeRelevantChanges(comparable)) runningConfigurationApplier.request()
+                    if (before.hasRuntimeRelevantChanges(comparable)) {
+                        runningConfigurationApplier.request(restart = before.disableOverrides != after.disableOverrides)
+                    }
                 }
         }
     }
@@ -186,7 +188,7 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
      * home screen's service operation state, so the power button and this apply exclude each
      * other, and a stopped core is left alone. What was saved stays saved when the apply fails.
      */
-    private suspend fun applyConfigurationToRunningCore() {
+    private suspend fun applyConfigurationToRunningCore(restart: Boolean) {
         while (true) {
             snapshotFlow { homeServiceOperationState.isIdle() }.first { idle -> idle }
             val claimed = withContext(Dispatchers.Main.immediate) {
@@ -198,11 +200,8 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
         }
         try {
             val useCase = ProxyServiceUseCase(proxyEngine)
-            val current = stateStore.state.value
-            if (useCase.isRunning(current) != true) return
-            // `proxyRunning` may lag behind in a process the UI never opened; the probe is live.
-            val snapshot = current.copy(proxyRunning = true)
-            when (val result = useCase.applyConfiguration(snapshot)) {
+            val snapshot = stateStore.state.value
+            when (val result = useCase.applyConfiguration(snapshot, restart) ?: return) {
                 is ProxyServiceResult.Success -> {
                     AndroidAppLogger.info(RunningConfigurationLogTag, "Applied updated configuration")
                     // The proxy pages keep a snapshot per configuration; the core changed under it.
@@ -220,7 +219,7 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
                 }
                 is ProxyServiceResult.Failed -> {
                     // A failed restart may already have stopped the core, so read back what runs.
-                    useCase.isRunning(snapshot)?.let { running ->
+                    proxyEngine.isRunning(snapshot.runMode)?.let { running ->
                         stateStore.update { state -> state.copy(proxyRunning = running) }
                     }
                     val notifier = AndroidToastTipNotifier(applicationContext)

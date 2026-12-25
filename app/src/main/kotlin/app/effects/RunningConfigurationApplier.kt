@@ -3,6 +3,7 @@
 
 package app.effects
 
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -27,11 +28,13 @@ import kotlin.time.Duration.Companion.seconds
 internal class RunningConfigurationApplier(
     scope: CoroutineScope,
     private val updatesBusy: Flow<Boolean>,
-    private val apply: suspend () -> Unit,
+    private val apply: suspend (restart: Boolean) -> Unit,
     private val reportFailure: (Throwable) -> Unit,
     private val settleDelay: Duration = DefaultSettleDelay,
 ) {
     private val requests = Channel<Unit>(Channel.CONFLATED)
+    // A later resource refresh must not downgrade a pending profile-mode switch.
+    private val restartRequired = AtomicBoolean()
 
     init {
         scope.launch {
@@ -49,7 +52,7 @@ internal class RunningConfigurationApplier(
                 // The apply below compiles the state as it is now, which covers these as well.
                 requests.tryReceive()
                 try {
-                    apply()
+                    apply(restartRequired.getAndSet(false))
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Throwable) {
@@ -59,7 +62,8 @@ internal class RunningConfigurationApplier(
         }
     }
 
-    fun request() {
+    fun request(restart: Boolean = false) {
+        if (restart) restartRequired.set(true)
         requests.trySend(Unit)
     }
 
