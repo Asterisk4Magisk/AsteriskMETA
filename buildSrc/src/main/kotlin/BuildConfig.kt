@@ -10,13 +10,13 @@ import org.gradle.api.tasks.TaskAction
 
 object ProjectConfig {
     const val PROJECT_NAME = "AsteriskMETA"
-    const val VERSION_NAME = "1.3.6"
+    const val VERSION_NAME = "1.3.7-dev"
     const val PACKAGE_NAME = "org.asterisk.zcc.ameta"
     const val ASTERISKD_VERSION = "v2.5.8"
     const val BPF2SOCKS_VERSION = "v1.2.9"
     const val BPF_MATCHER_VERSION = "v1.0.4"
     const val ENHANCE_VERSION = "v1.0.13"
-    const val ANDROID_LIB_CLASH_LITE_VERSION = "v1.19.35-android.10"
+    const val ANDROID_LIB_CLASH_LITE_VERSION = "v1.19.36"
     const val HEV_SOCKS5_TUNNEL_VERSION = "2.21.0"
     const val JVM_VERSION = 26
     const val BUILD_TOOLS_VERSION = "37.0.0"
