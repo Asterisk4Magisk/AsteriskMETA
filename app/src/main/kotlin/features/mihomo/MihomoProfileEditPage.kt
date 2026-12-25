@@ -1301,7 +1301,7 @@ private fun RawConfigModeControl(
                     title = stringResource(R.string.mihomo_profile_raw_api),
                     value = snapshot?.api?.value?.control?.let { control ->
                         "${control.scheme.uppercase()} · ${control.host}:${control.port}"
-                    } ?: stringResource(R.string.mihomo_profile_raw_unavailable),
+                    } ?: stringResource(R.string.common_unavailable),
                     source = snapshot?.api?.path ?: "external-controller",
                 )
                 RawCapabilityRow(
@@ -1309,7 +1309,7 @@ private fun RawConfigModeControl(
                     value = if (snapshot?.provesDnsHijack(runMode, vpnUsesHev) == true) {
                         stringResource(R.string.mihomo_profile_raw_configured)
                     } else {
-                        stringResource(R.string.mihomo_profile_raw_unavailable)
+                        stringResource(R.string.common_unavailable)
                     },
                     source = snapshot?.dnsHijack?.path ?: "dns.enable + rules",
                 )

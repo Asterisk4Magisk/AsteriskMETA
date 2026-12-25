@@ -258,9 +258,7 @@ internal fun settingsTopLevelSearchItems(
         ) else null,
         SettingsSearchItem(
             SettingsSectionId.Tproxy,
-            stringResource(
-                if (runMode == RunModeTun) R.string.settings_tun_shared_network else R.string.settings_external_interfaces,
-            ),
+            stringResource(R.string.settings_external_interfaces),
             externalInterfacesSummary,
         ),
         if (runMode != RunModeTun) SettingsSearchItem(

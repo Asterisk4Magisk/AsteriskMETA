@@ -45,7 +45,7 @@ internal fun PrivateAddressBottomSheet(
     onSave: (List<String>) -> Unit,
 ) {
     val sanitizedCidrs = selectedCidrs.sanitizePrivateAddressCidrs()
-    val invalidMessage = stringResource(R.string.settings_private_addresses_invalid)
+    val invalidMessage = stringResource(R.string.common_error_invalid_cidr)
 
     SettingsModalBottomSheet(
         show = show,
@@ -72,7 +72,6 @@ internal fun PrivateAddressBottomSheet(
                     description = stringResource(R.string.settings_private_addresses_summary),
                     values = sanitizedCidrs,
                     onValuesChange = { onSelectedCidrsChange(it.sanitizePrivateAddressCidrs()) },
-                    emptyText = stringResource(R.string.settings_private_addresses_empty),
                     validateInput = { if (isCidrAddress(it)) null else invalidMessage },
                 )
             }

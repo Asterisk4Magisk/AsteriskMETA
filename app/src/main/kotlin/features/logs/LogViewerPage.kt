@@ -114,7 +114,7 @@ private fun LogViewerPage(
     val displayedLogEntries = remember(logEntries, query, levelFilter) {
         reduceLogEntries(logEntries.asReversed(), query, levelFilter)
     }
-    val copiedMessage = stringResource(R.string.logs_copied_to_clipboard)
+    val copiedMessage = stringResource(R.string.common_copied)
     val exportedMessage = stringResource(R.string.logs_exported)
     val exportFailedMessage = stringResource(R.string.logs_export_failed)
 
@@ -196,7 +196,7 @@ private fun LogViewerPage(
                         Box {
                             AsteriskOverflowMenuButton(
                                 onClick = { menuExpanded = true },
-                                contentDescription = stringResource(R.string.home_more_actions),
+                                contentDescription = stringResource(R.string.common_more_actions),
                             )
                             DropdownMenu(
                                 expanded = menuExpanded,

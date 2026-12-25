@@ -52,7 +52,7 @@ internal fun OtherSettingsBottomSheet(
         else -> null
     }
     val secretError = if (showExternalControl && draft.mihomoControlSecret.isBlank()) {
-        stringResource(R.string.settings_other_controller_secret_required)
+        stringResource(R.string.common_error_required)
     } else {
         null
     }
@@ -181,7 +181,6 @@ internal fun OtherSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(mihomoControlCorsAllowOrigins = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_sniffer_list_empty),
                         validateInput = { if (isControllerCorsOrigin(it)) null else originInvalidMessage },
                     )
                     Spacer(Modifier.height(8.dp))

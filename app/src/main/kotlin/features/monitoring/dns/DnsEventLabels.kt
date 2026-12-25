@@ -10,7 +10,7 @@ import app.R
 @Composable
 internal fun dnsStatusLabel(record: DnsRecord): String = when (record.event.status) {
     "answered" -> stringResource(R.string.monitor_dns_answered)
-    "timeout" -> stringResource(R.string.monitor_dns_timeout)
-    "failed" -> stringResource(R.string.monitor_dns_failed)
+    "timeout" -> stringResource(R.string.common_timeout)
+    "failed" -> stringResource(R.string.common_failed)
     else -> "—"
 }

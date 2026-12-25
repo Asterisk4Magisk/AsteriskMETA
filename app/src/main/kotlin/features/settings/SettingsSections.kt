@@ -616,7 +616,7 @@ internal fun SettingsProxyModeSections(
                     }
                 }
                 ArrowPreference(
-                    title = stringResource(if (runMode == RunModeTun) R.string.settings_tun_shared_network else R.string.settings_external_interfaces),
+                    title = stringResource(R.string.settings_external_interfaces),
                     accent = IconAccent.MaskGrey,
                     icon = Icons.Rounded.Cable,
                     summary = externalInterfacesSummary,

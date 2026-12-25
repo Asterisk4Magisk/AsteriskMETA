@@ -115,7 +115,7 @@ internal fun MihomoSourceRulePickerDialog(
                 if (visibleRules.isEmpty()) {
                     item {
                         Text(
-                            text = stringResource(R.string.mihomo_rule_override_source_no_match),
+                            text = stringResource(R.string.common_no_matches),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(20.dp),
@@ -154,7 +154,7 @@ internal fun MihomoSourceRulePickerDialog(
                             }
                         } else {
                             IconButton(onClick = { onRestore(rule) }) {
-                                Icon(Icons.Rounded.Refresh, stringResource(R.string.mihomo_rule_override_restore))
+                                Icon(Icons.Rounded.Refresh, stringResource(R.string.common_restore))
                             }
                         }
                     }

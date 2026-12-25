@@ -111,7 +111,7 @@ internal fun DnsMonitorContent(
             }
             ConnectionMonitorStatus.Error -> {
                 item("dns-error") {
-                    StatusCard(error.ifBlank { stringResource(R.string.monitor_data_unavailable) })
+                    StatusCard(error.ifBlank { stringResource(R.string.common_unavailable) })
                 }
                 return@MonitoringRecordList
             }
@@ -157,7 +157,7 @@ internal fun DnsMonitorContent(
             visibleRecords.isEmpty() -> item("dns-empty") {
                 StatusCard(
                     stringResource(
-                        if (hasActiveFilter) R.string.monitor_dns_no_match
+                        if (hasActiveFilter) R.string.common_no_matches
                         else R.string.monitor_dns_empty,
                     ),
                 )
@@ -269,7 +269,7 @@ private fun DnsDetailContent(
     )
     MonitoringDetailRow(
         label = stringResource(R.string.monitor_dns_detail_delay),
-        value = stringResource(R.string.monitor_dns_elapsed, record.elapsedMillis),
+        value = stringResource(R.string.monitor_milliseconds, record.elapsedMillis),
     )
     record.event.uid?.let { uid ->
         MonitoringDetailRow(stringResource(R.string.monitor_dns_detail_uid), uid.toString())
@@ -370,7 +370,7 @@ private fun DnsRecordCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = stringResource(R.string.monitor_dns_elapsed, record.elapsedMillis),
+                        text = stringResource(R.string.monitor_milliseconds, record.elapsedMillis),
                         style = metadataStyle,
                         color = colors.onSurfaceVariant,
                         maxLines = 1,

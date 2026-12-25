@@ -937,7 +937,7 @@ private fun OverlayDnsDetails(record: DnsRecord) {
         OverlayDetailValue(R.string.monitor_dns_detail_type, record.recordType)
         OverlayDetailValue(R.string.monitor_dns_detail_status, dnsStatusLabel(record))
         record.event.rcode?.let { OverlayDetailValue(R.string.monitor_dns_detail_rcode, dnsRcodeLabel(it)) }
-        OverlayDetailValue(R.string.monitor_dns_detail_delay, stringResource(R.string.monitor_dns_elapsed, record.elapsedMillis))
+        OverlayDetailValue(R.string.monitor_dns_detail_delay, stringResource(R.string.monitor_milliseconds, record.elapsedMillis))
         if (record.upstream.isNotBlank()) OverlayDetailValue(R.string.monitor_dns_upstream, record.upstream)
         if (record.event.answers.isNotEmpty()) {
             val answers = remember(record.event.answers) { record.event.answers.take(3).joinToString("\n") { it.data } }
@@ -958,7 +958,7 @@ private fun OverlayRuleRanking(
             val rules = if (summary.stale) emptyList() else summary.rules
             val pinned = ruleIndex?.let { index -> rules.firstOrNull { it.index == index && it.hits != null } }
             val emptyLabel = if (summary.rules.isNotEmpty()) {
-                R.string.monitor_rules_hits_unavailable
+                R.string.common_unavailable
             } else {
                 R.string.monitor_rules_empty
             }
@@ -1074,7 +1074,7 @@ private fun <T> OverlayRankList(
             val message = when {
                 unsupported -> R.string.monitor_dns_unsupported
                 status == ConnectionMonitorStatus.ServiceStopped -> R.string.monitor_service_not_enabled
-                status == ConnectionMonitorStatus.Error -> R.string.monitor_data_unavailable
+                status == ConnectionMonitorStatus.Error -> R.string.common_unavailable
                 status == ConnectionMonitorStatus.Loading -> R.string.monitor_loading
                 else -> emptyLabel
             }

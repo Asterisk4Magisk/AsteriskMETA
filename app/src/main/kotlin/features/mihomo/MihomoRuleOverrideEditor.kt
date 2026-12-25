@@ -550,7 +550,7 @@ private fun SourceEditCard(
             modifier = Modifier.padding(start = 8.dp),
         )
         IconButton(onClick = onRestore) {
-            Icon(Icons.Rounded.Refresh, stringResource(R.string.mihomo_rule_override_restore))
+            Icon(Icons.Rounded.Refresh, stringResource(R.string.common_restore))
         }
     }
 }

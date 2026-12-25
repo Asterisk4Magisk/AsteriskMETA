@@ -8,7 +8,6 @@
     <string name="code_editor_format_failed">Could not format the code. Check its syntax and try again.</string>
     <string name="code_editor_format_javascript">Format JavaScript</string>
     <string name="code_editor_format_yaml">Format YAML</string>
-    <string name="code_editor_replace">Replace</string>
     <string name="code_editor_replace_all">Replace all</string>
     <string name="code_editor_replace_changed">Content changed during replacement. Try again.</string>
     <string name="code_editor_replace_hide">Hide replacement</string>
@@ -17,9 +16,7 @@
     <string name="code_editor_search_case">Match case</string>
     <string name="code_editor_search_close">Close search</string>
     <string name="code_editor_search_count">%1$d/%2$d</string>
-    <string name="code_editor_search_empty">No matches</string>
     <string name="code_editor_search_hint">Find</string>
-    <string name="code_editor_search_invalid">Invalid regular expression</string>
     <string name="code_editor_search_move">Drag to move search</string>
     <string name="code_editor_search_next">Next match</string>
     <string name="code_editor_search_previous">Previous match</string>
@@ -37,6 +34,7 @@
     <string name="common_clipboard_empty">Clipboard is empty</string>
     <string name="common_clipboard_unsupported_format">Unsupported clipboard format</string>
     <string name="common_close">Close</string>
+    <string name="common_collapsed">Collapsed</string>
     <string name="common_complete">Complete</string>
     <string name="common_copied">Copied</string>
     <string name="common_copy">Copy</string>
@@ -44,13 +42,21 @@
     <string name="common_edit">Edit</string>
     <string name="common_edit_all">Edit all</string>
     <string name="common_empty">Nothing here yet~~~</string>
+    <string name="common_error_invalid_cidr">Invalid CIDR</string>
+    <string name="common_error_invalid_regex">Invalid regular expression</string>
+    <string name="common_error_invalid_url">Enter a valid HTTP or HTTPS URL</string>
+    <string name="common_error_required">Required</string>
     <string name="common_error_update_interval">Enter at least 0.25 hours</string>
+    <string name="common_expanded">Expanded</string>
     <string name="common_export_to_clipboard">Export to clipboard</string>
+    <string name="common_failed">Failed</string>
     <string name="common_import_from_clipboard">Import from clipboard</string>
     <string name="common_ipv4">IPv4</string>
     <string name="common_ipv6">IPv6</string>
     <string name="common_merge_import">Merge import</string>
+    <string name="common_more_actions">More actions</string>
     <string name="common_new">New</string>
+    <string name="common_no_matches">No matches</string>
     <string name="common_ok">OK</string>
     <string name="common_replace">Replace</string>
     <string name="common_replace_existing">Replace existing</string>
@@ -58,7 +64,10 @@
     <string name="common_retry">Retry</string>
     <string name="common_save">Save</string>
     <string name="common_search">Search</string>
+    <string name="common_timeout">Timeout</string>
+    <string name="common_unavailable">Unavailable</string>
     <string name="common_update">Update</string>
+    <string name="string_list_empty">No entries added</string>
     <string name="string_list_item_empty">Entry cannot be empty</string>
     <string name="string_list_line_error">Line %1$d: %2$s</string>
     <string name="string_list_pending_value">Finish adding or editing this value before saving</string>
@@ -78,7 +87,6 @@
     <string name="home_monitor_network">Network</string>
     <string name="home_monitor_resource">Resource</string>
     <string name="home_monitor_traffic">Traffic</string>
-    <string name="home_more_actions">More actions</string>
     <string name="home_network_activity">Network activity</string>
     <string name="home_no_network_activity">No activity yet</string>
     <string name="home_waiting_for_network_samples">Waiting for traffic data</string>
@@ -115,14 +123,13 @@
     <!-- Monitoring - Overview -->
     <string name="monitor_copy_value">Copy value</string>
     <string name="monitor_data_stale">Data may be out of date</string>
-    <string name="monitor_data_unavailable">Data unavailable</string>
     <string name="monitor_filter_app">Apps</string>
     <string name="monitor_filter_direct">Direct</string>
     <string name="monitor_filter_dns">DNS</string>
     <string name="monitor_filter_proxy">Proxy</string>
     <string name="monitor_filter_rules">Rules</string>
     <string name="monitor_loading">Loading live data…</string>
-    <string name="monitor_milliseconds">%1$d ms</string>
+    <string name="monitor_milliseconds" translatable="false">%1$d ms</string>
     <string name="monitor_rate_pair">↑ %1$s · ↓ %2$s</string>
     <string name="monitor_speed_per_second">%1$s/s</string>
     <string name="monitor_no_samples">No samples yet. Paused intervals remain as gaps.</string>
@@ -161,7 +168,6 @@
     <string name="monitor_connections_empty">No active connections</string>
     <string name="monitor_connections_focus_routes">Proxy %1$d · Direct %2$d</string>
     <string name="monitor_connections_network">Network</string>
-    <string name="monitor_connections_no_match">No matching connections</string>
     <string name="monitor_connections_pause">Pause connection monitoring</string>
     <string name="monitor_connections_process">Process</string>
     <string name="monitor_connections_resume">Resume connection monitoring</string>
@@ -183,9 +189,7 @@
     <!-- Monitoring - DNS -->
     <string name="monitor_dns_cached">Cached</string>
     <string name="monitor_dns_empty">No DNS lookups</string>
-    <string name="monitor_dns_elapsed">%1$d ms</string>
     <string name="monitor_dns_answered">Answered</string>
-    <string name="monitor_dns_failed">Failed</string>
     <string name="monitor_dns_filter">Filter</string>
     <string name="monitor_dns_filter_clear">Clear filters</string>
     <string name="monitor_dns_filter_upstream">Filter by upstream</string>
@@ -202,13 +206,11 @@
     <string name="monitor_dns_detail_rcode">Response code</string>
     <string name="monitor_dns_detail_delay">Delay</string>
     <string name="monitor_dns_detail_answers">Answers</string>
-    <string name="monitor_dns_no_match">No matching lookups</string>
     <string name="monitor_dns_pause">Pause DNS monitoring</string>
     <string name="monitor_dns_resume">Resume DNS monitoring</string>
     <string name="monitor_dns_search">Search DNS lookups</string>
     <string name="monitor_dns_count">Recent lookups</string>
     <string name="monitor_dns_unsupported">DNS events are unavailable with this core</string>
-    <string name="monitor_dns_timeout">Timed out</string>
     <string name="monitor_dns_detail_answer_source">Answer source</string>
     <string name="monitor_dns_detail_outbound">Outbound</string>
     <string name="monitor_dns_detail_uid">Android UID</string>
@@ -226,10 +228,8 @@
     <string name="monitor_rules_empty">No rules</string>
     <string name="monitor_rules_hits">Hits %1$d</string>
     <string name="monitor_rules_hits_total">Total hits</string>
-    <string name="monitor_rules_hits_unavailable">Hit statistics unavailable</string>
     <string name="monitor_rules_last_hit">Last hit %1$s</string>
     <string name="monitor_rules_never_hit">Never hit</string>
-    <string name="monitor_rules_no_match">No matching rules</string>
     <string name="monitor_rules_search">Search rules</string>
     <string name="monitor_rules_total">Total rules</string>
 
@@ -308,7 +308,6 @@
     <string name="monitor_network_probe_exit">Exit IP</string>
     <string name="monitor_network_probe_entry_empty">No entry address</string>
     <string name="monitor_network_probe_unsupported">The running core does not support this test.</string>
-    <string name="monitor_network_probe_group_missing">This group is no longer available.</string>
     <string name="monitor_network_probe_runtime_changed">The proxy service changed. Run the test again.</string>
     <string name="monitor_network_probe_blocked">The group blocked the request.</string>
     <string name="monitor_network_probe_unallocated_ipv4">No IPv4 address allocated</string>
@@ -318,15 +317,11 @@
     <string name="monitor_network_title">Network status</string>
 
     <!-- Proxy selection -->
-    <string name="mihomo_proxies_delay_failed">Failed</string>
     <string name="mihomo_proxies_delay_not_tested">Not tested</string>
-    <string name="mihomo_proxies_delay_timeout">Timeout</string>
     <string name="mihomo_proxies_delay_testing_progress">%1$d/%2$d</string>
     <string name="mihomo_proxies_groups">Proxy groups</string>
     <string name="mihomo_proxies_expand_groups">Show all proxy groups</string>
     <string name="mihomo_proxies_group_test">Test group</string>
-    <string name="mihomo_proxies_group_expanded">Expanded</string>
-    <string name="mihomo_proxies_group_collapsed">Collapsed</string>
     <string name="mihomo_proxies_loading">Loading proxies…</string>
     <string name="mihomo_proxies_jump_to_group">Jump to proxy group</string>
     <string name="mihomo_proxies_locate_selected">Locate current proxy</string>
@@ -364,7 +359,6 @@
     <string name="connection_test_override_unified_delay_raw_summary">Overrides disabled; unified delay follows the profile YAML</string>
     <string name="connection_test_override_unified_delay_summary">Force unified-delay to true; when off, preserve the profile or script value</string>
     <string name="connection_test_url">Test URL</string>
-    <string name="connection_test_url_invalid">Enter a valid HTTP or HTTPS URL</string>
 
     <!-- Automatic switching -->
     <string name="auto_switch_detection">Health checks</string>
@@ -489,14 +483,11 @@
     <string name="mihomo_profile_provider_sync_failed">Failed to sync providers</string>
     <string name="mihomo_profile_provider_sync_result">Proxy providers synced: total %1$d, succeeded %2$d, failed %3$d</string>
     <string name="mihomo_profile_provider_sync_usage_reload_failed">Providers synced (total %1$d, succeeded %2$d, failed %3$d), but usage refresh failed</string>
-    <string name="mihomo_profile_provider_usage_collapsed">Collapsed</string>
     <plurals name="mihomo_profile_provider_usage_count">
         <item quantity="one">%1$d provider</item>
         <item quantity="other">%1$d providers</item>
     </plurals>
-    <string name="mihomo_profile_provider_usage_expanded">Expanded</string>
     <string name="mihomo_profile_provider_usage_expires">Expires %1$s</string>
-    <string name="mihomo_profile_provider_usage_failed">Provider usage is temporarily unavailable</string>
     <string name="mihomo_profile_provider_usage_loading">Loading provider usage…</string>
     <string name="mihomo_profile_provider_usage_missing">Usage not provided</string>
     <plurals name="mihomo_profile_provider_usage_missing_count">
@@ -509,7 +500,6 @@
     <string name="mihomo_profile_provider_usage_requires_proxy">Start the proxy to view provider usage</string>
     <string name="mihomo_profile_provider_usage_retry">Tap to retry</string>
     <string name="mihomo_profile_provider_usage_title">Provider usage</string>
-    <string name="mihomo_profile_provider_usage_unavailable">Temporarily unavailable</string>
     <plurals name="mihomo_profile_provider_usage_unavailable_count">
         <item quantity="one">%1$d unavailable</item>
         <item quantity="other">%1$d unavailable</item>
@@ -532,7 +522,6 @@
     <string name="mihomo_profile_raw_mode_summary">Load YAML unchanged; app settings and override scripts do not take effect</string>
     <string name="mihomo_profile_raw_mode_unchecked">Profile will be checked when content is available</string>
     <string name="mihomo_profile_raw_run_mode">Current run mode</string>
-    <string name="mihomo_profile_raw_unavailable">Unavailable</string>
     <string name="mihomo_profile_save_anyway">Save anyway</string>
     <string name="mihomo_profile_save_failed">Failed to save profile</string>
     <string name="mihomo_profile_save_sync_decrypting">Decrypting…</string>
@@ -570,13 +559,8 @@
     <!-- Provider management -->
     <string name="mihomo_provider_declarations_load_failed">Failed to load Provider declarations</string>
     <string name="mihomo_provider_declarations_load_failed_detail">Failed to load Provider declarations: %1$s</string>
-    <string name="mihomo_provider_delay_timeout">Timeout</string>
-    <string name="mihomo_provider_delay_value">%1$d ms</string>
-    <string name="mihomo_provider_file_missing">Provider file is unavailable</string>
     <string name="mihomo_provider_filter_available">Available</string>
-    <string name="mihomo_provider_filter_timeout">Timeout</string>
     <string name="mihomo_provider_focus_empty">No providers configured</string>
-    <string name="mihomo_provider_focus_error">Provider unavailable</string>
     <string name="mihomo_provider_focus_loading">Loading providers</string>
     <plurals name="mihomo_provider_focus_progress">
         <item quantity="one">%1$d of %2$d ready</item>
@@ -595,7 +579,6 @@
     <string name="mihomo_provider_raw_declaration">Declaration snippet</string>
     <string name="mihomo_provider_raw_metadata">%1$s · %2$s</string>
     <string name="mihomo_provider_runtime_error">%1$s: %2$s</string>
-    <string name="mihomo_provider_runtime_unavailable">Runtime provider data is unavailable</string>
     <string name="mihomo_provider_traffic_unlimited">Unlimited</string>
     <string name="mihomo_proxy_providers_empty">The current profile does not contain proxy-providers</string>
     <string name="mihomo_proxy_providers_refresh_all_done">Proxy Providers refresh complete: success %1$d; failed %2$d</string>
@@ -608,7 +591,6 @@
         <item quantity="one">%1$d rule</item>
         <item quantity="other">%1$d rules</item>
     </plurals>
-    <string name="mihomo_rule_provider_runtime_unavailable">Runtime metadata unavailable</string>
     <string name="mihomo_rule_provider_updated">Updated: %1$s</string>
     <string name="mihomo_rule_providers_empty">The current profile does not contain rule-providers</string>
     <string name="mihomo_rule_providers_refresh_all_done">Rule Providers refresh complete: success %1$d; failed %2$d</string>
@@ -691,13 +673,11 @@
         <item quantity="one">%1$d rule follows the fallback rule and will not take effect.</item>
         <item quantity="other">%1$d rules follow the fallback rule and will not take effect.</item>
     </plurals>
-    <string name="mihomo_rule_override_restore">Restore</string>
     <string name="mihomo_rule_override_source_count">Rules in the profile: %1$d</string>
     <string name="mihomo_rule_override_source_count_cached">Rules in the cached subscription: %1$d</string>
     <string name="mihomo_rule_override_source_edits">Profile rule edits</string>
     <string name="mihomo_rule_override_source_edits_empty">No profile rule is modified or blocked</string>
     <string name="mihomo_rule_override_source_invalid">The profile content is not a YAML object</string>
-    <string name="mihomo_rule_override_source_no_match">No matching rule</string>
     <string name="mihomo_rule_override_source_rules">Profile rules</string>
     <string name="mihomo_rule_override_source_search">Search rules</string>
     <string name="mihomo_rule_override_source_waiting">Waiting for the profile content</string>
@@ -748,7 +728,6 @@
     <string name="mihomo_override_script_update_failed">Could not update script</string>
     <string name="mihomo_override_script_replace_failed">Could not replace script</string>
     <string name="mihomo_override_script_select_again">Choose file</string>
-    <string name="mihomo_override_script_invalid_url">Enter a valid HTTP or HTTPS URL</string>
     <string name="mihomo_override_script_choose_js">Choose a .js file.</string>
     <string name="mihomo_override_script_picker_failed">Could not open the system file picker.</string>
     <string name="mihomo_override_script_read_failed">Could not read the script file.</string>
@@ -797,7 +776,6 @@
 
     <!-- DNS -->
     <string name="settings_dns">DNS settings</string>
-    <string name="settings_dns_cidr_invalid">Invalid CIDR</string>
     <string name="settings_dns_default_nameserver">Default nameserver</string>
     <string name="settings_dns_default_nameserver_summary">Used to resolve DNS server domains</string>
     <string name="settings_dns_domain">Domain</string>
@@ -812,10 +790,8 @@
     <string name="settings_dns_geoip_code_invalid">Invalid GeoIP code</string>
     <string name="settings_dns_geoip_filter">GeoIP filter</string>
     <string name="settings_dns_hosts">DNS hosts</string>
-    <string name="settings_dns_hosts_empty">No DNS hosts added</string>
     <string name="settings_dns_hosts_format">Format: domain:address1,address2,…</string>
     <string name="settings_dns_hosts_invalid">Invalid DNS hosts entry</string>
-    <string name="settings_dns_list_empty">No entries added</string>
     <string name="settings_dns_nameserver">Nameserver</string>
     <string name="settings_dns_nameserver_policy">Nameserver policy</string>
     <string name="settings_dns_nameserver_policy_format">Format: rule=&gt;server1,server2</string>
@@ -839,7 +815,6 @@
 
     <!-- Run mode and proxy service -->
     <string name="error_mihomo_data_dir_missing">Mihomo data directory is missing</string>
-    <string name="proxy_error_dialog_copied">Copied to clipboard</string>
     <string name="proxy_error_dialog_copy">Copy log</string>
     <string name="proxy_error_dialog_details">Error details</string>
     <string name="proxy_error_dialog_device_info">Device &amp; system</string>
@@ -941,7 +916,6 @@
     <string name="settings_tun_bypass_rule_set_unavailable">Unavailable in the current profile; bypass is inactive. Turn off to remove.</string>
     <string name="settings_tun_bypass_rule_sets_description">Only IP CIDRs in the selected rule sets bypass traffic capture. Domain rules do not apply.</string>
     <string name="settings_tun_bypass_rule_sets_empty">No available IP CIDR rule sets in the current profile</string>
-    <string name="settings_tun_bypass_rule_sets_no_match">No matching rule sets</string>
     <string name="settings_tun_bypass_rule_sets_picker_title">Rule sets</string>
     <string name="settings_tun_bypass_rule_sets_summary_none">No rule sets selected</string>
     <string name="settings_tun_bypass_rule_sets_summary_selected">Selected: {ruleSets}</string>
@@ -993,17 +967,13 @@
     <string name="settings_external_interfaces_summary">Select which tethering types accept external inbound traffic</string>
     <string name="settings_external_interfaces_usb">USB tethering</string>
     <string name="settings_external_interfaces_wifi">Wi-Fi hotspot sharing</string>
-    <string name="settings_tun_shared_network">Tethering sharing</string>
     <string name="settings_tun_shared_network_description">Enter one exact downstream interface name per item (for example ap0, rndis0, rmnet0, or ppp0). Wildcards and loopback are not supported.</string>
-    <string name="settings_tun_shared_network_empty">No downstream interfaces configured</string>
     <string name="settings_tun_shared_network_input">Downstream interface names</string>
     <string name="settings_tun_shared_network_invalid">Invalid interface name</string>
-    <string name="settings_tun_shared_network_none">Not enabled</string>
     <string name="settings_tun_shared_network_selected">Configured interfaces: {count}</string>
 
     <!-- Interface exclusions -->
     <string name="settings_ignored_interfaces">Ignored interfaces</string>
-    <string name="settings_ignored_interfaces_empty">No ignored interfaces configured</string>
     <string name="settings_ignored_interfaces_input">Interface selectors</string>
     <string name="settings_ignored_interfaces_invalid">Use 1–15 UTF-8 bytes. Avoid spaces, control characters, slashes, quotes and backslashes. Enter a name before +.</string>
     <string name="settings_ignored_interfaces_none">Not selected</string>
@@ -1012,9 +982,7 @@
 
     <!-- Private addresses -->
     <string name="settings_private_addresses">Private addresses</string>
-    <string name="settings_private_addresses_empty">No CIDR ranges added</string>
     <string name="settings_private_addresses_input">CIDR range</string>
-    <string name="settings_private_addresses_invalid">Invalid CIDR</string>
     <string name="settings_private_addresses_none">Not configured</string>
     <string name="settings_private_addresses_selected">{count} entries</string>
     <string name="settings_private_addresses_summary">Private addresses do not enter the proxy core. Add them below if needed</string>
@@ -1026,7 +994,6 @@
 
     <!-- Sniffing -->
     <string name="settings_sniffer">Sniffer</string>
-    <string name="settings_sniffer_cidr_invalid">Invalid CIDR</string>
     <string name="settings_sniffer_domain_invalid">Invalid domain rule</string>
     <string name="settings_sniffer_enable">Enable sniffer</string>
     <string name="settings_sniffer_force_dns_mapping">Force DNS mapping</string>
@@ -1034,7 +1001,6 @@
     <string name="settings_sniffer_force_domain">Force sniff domains</string>
     <string name="settings_sniffer_http_override_destination">HTTP override destination</string>
     <string name="settings_sniffer_http_ports">HTTP ports</string>
-    <string name="settings_sniffer_list_empty">No entries added</string>
     <string name="settings_sniffer_override">Override sniffer</string>
     <string name="settings_sniffer_override_summary">Replace the sniffer block in the selected Mihomo profile</string>
     <string name="settings_sniffer_override_destination">Override destination</string>
@@ -1076,7 +1042,6 @@
     <string name="settings_other_controller_port_fixed_summary">Keep this port for external panels; a conflict fails the start instead of switching ports</string>
     <string name="settings_other_controller_secret">Secret</string>
     <string name="settings_other_controller_secret_regenerate">Regenerate secret</string>
-    <string name="settings_other_controller_secret_required">Secret cannot be empty</string>
     <string name="settings_other_external_ui">Panel directory (external-ui)</string>
     <string name="settings_other_external_ui_name">Panel name (external-ui-name)</string>
     <string name="settings_other_external_ui_override">Override external UI</string>
@@ -1168,7 +1133,6 @@
     <string name="proxy_app_list_mode_global">All-app mode</string>
     <string name="proxy_app_list_fake_dns_requires_global">FakeIP in ROOT mode requires all-app mode</string>
     <string name="proxy_app_list_mode_whitelist">Whitelist mode</string>
-    <string name="proxy_app_list_more_actions">More actions</string>
     <string name="proxy_app_list_scan_china_apps">Scan Chinese apps</string>
     <string name="proxy_app_list_scan_china_done">Apps scanned: %1$d; Chinese apps found: %2$d</string>
     <string name="proxy_app_list_scan_china_no_match">Scanned {scanned} apps, no Chinese apps found</string>
@@ -1200,7 +1164,6 @@
     <string name="settings_resource_files_core_files">Core files</string>
     <string name="settings_resource_files_files">Resource files</string>
     <string name="settings_resource_cidr_editor_hint">Enter one CIDR of the matching address family per line. Use # for comments.</string>
-    <string name="settings_resource_cidr_editor_unavailable">This resource file is unavailable</string>
     <string name="settings_resource_cidr_editor_empty">The resource file cannot be blank</string>
     <string name="settings_resource_cidr_editor_invalid_line">Invalid CIDR or wrong address family on line %1$d</string>
     <string name="settings_resource_cidr_editor_changed">The file changed after it was opened. Reopen it before saving.</string>
@@ -1278,7 +1241,6 @@
         <item quantity="one">%1$d matching setting</item>
         <item quantity="other">%1$d matching settings</item>
     </plurals>
-    <string name="settings_search_no_results">No matching settings</string>
     <string name="settings_search_results">Search results</string>
     <string name="settings_summary_follow_profile">Follows the profile</string>
     <string name="settings_title">Settings</string>
@@ -1338,7 +1300,6 @@
     <string name="error_log_export_launcher_missing">Log export launcher is not registered</string>
     <string name="logs_clear_message">This permanently removes all entries in this log.</string>
     <string name="logs_clear_title">Clear logs?</string>
-    <string name="logs_copied_to_clipboard">Copied to clipboard</string>
     <string name="logs_export">Export logs</string>
     <string name="logs_export_failed">Failed to export logs</string>
     <string name="logs_exported">Logs exported</string>

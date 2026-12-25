@@ -57,7 +57,7 @@ internal fun ResourceCidrEditorPage(padding: PaddingValues, kind: ResourceFileKi
     var original by remember(kind) { mutableStateOf<String?>(null) }
     var loading by remember(kind) { mutableStateOf(true) }
     var saving by remember(kind) { mutableStateOf(false) }
-    val unavailableMessage = stringResource(R.string.settings_resource_cidr_editor_unavailable)
+    val unavailableMessage = stringResource(R.string.common_unavailable)
     val invalidLineMessage = stringResource(R.string.settings_resource_cidr_editor_invalid_line)
     val emptyMessage = stringResource(R.string.settings_resource_cidr_editor_empty)
     val changedMessage = stringResource(R.string.settings_resource_cidr_editor_changed)

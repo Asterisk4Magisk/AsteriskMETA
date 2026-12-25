@@ -826,7 +826,7 @@ private fun SettingsSearchStatus(
             state.matchCount,
             state.matchCount,
         )
-        SettingsSearchFocusStatus.NoResults -> stringResource(R.string.settings_search_no_results)
+        SettingsSearchFocusStatus.NoResults -> stringResource(R.string.common_no_matches)
     }
     AsteriskContentHeader(
         status = summary,

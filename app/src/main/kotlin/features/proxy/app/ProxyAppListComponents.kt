@@ -109,7 +109,7 @@ internal fun ProxyAppListMoreActionsMenu(
     Box {
         AsteriskOverflowMenuButton(
             onClick = { expanded = true },
-            contentDescription = stringResource(R.string.proxy_app_list_more_actions),
+            contentDescription = stringResource(R.string.common_more_actions),
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(

@@ -125,7 +125,7 @@ internal fun TunBypassRuleSetBottomSheet(
                         }
                         if (query.isNotBlank() && filteredProviders.isEmpty() && unavailableTags.isEmpty()) {
                             TunBypassRuleSetStatusText(
-                                text = stringResource(R.string.settings_tun_bypass_rule_sets_no_match),
+                                text = stringResource(R.string.common_no_matches),
                             )
                         }
                         filteredProviders.forEach { provider ->

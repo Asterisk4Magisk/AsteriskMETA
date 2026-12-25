@@ -248,7 +248,7 @@ internal fun MihomoProxyContent(
     val runtimeUnavailableMessage = stringResource(R.string.mihomo_proxies_runtime_unavailable)
     val selectFailedMessage = stringResource(R.string.mihomo_proxies_select_failed)
     val closeConnectionsFailedMessage = stringResource(R.string.mihomo_proxies_interrupt_connections_failed)
-    val delayFailedMessage = stringResource(R.string.mihomo_proxies_delay_failed)
+    val delayFailedMessage = stringResource(R.string.common_failed)
 
     val hasProfiles = appState.mihomoProfiles.isNotEmpty()
     val hasUsableProfile = appState.hasUsableMihomoProfile()
@@ -1002,7 +1002,7 @@ private fun MihomoProxyGroupCard(
     pulseHighlightId: Long = 0L,
 ) {
     val expansionState = stringResource(
-        if (expanded) R.string.mihomo_proxies_group_expanded else R.string.mihomo_proxies_group_collapsed,
+        if (expanded) R.string.common_expanded else R.string.common_collapsed,
     )
     AsteriskExpressiveCard(
         selected = expanded,
@@ -1574,10 +1574,10 @@ private fun ProtocolDelayLine(
     val compact = layout.compact
     val delayText = when {
         testing -> ""
-        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.mihomo_proxies_delay_timeout)
-        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.mihomo_proxies_delay_failed)
+        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.common_timeout)
+        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.common_failed)
         delayStatus == null || delay == null -> stringResource(R.string.mihomo_proxies_delay_not_tested)
-        else -> "$delay ms"
+        else -> stringResource(R.string.monitor_milliseconds, delay)
     }.trim()
     val viewConfiguration = LocalViewConfiguration.current
     val chipTouchTargetViewConfiguration = remember(viewConfiguration) {

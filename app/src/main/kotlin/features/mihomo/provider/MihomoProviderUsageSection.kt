@@ -119,7 +119,7 @@ private fun MihomoProviderUsageVisibleContent(
                     text = stringResource(R.string.mihomo_profile_provider_usage_requires_proxy),
                 )
                 MihomoProviderUsageLoadState.Failed -> MihomoProviderUsageMessage(
-                    text = stringResource(R.string.mihomo_profile_provider_usage_failed),
+                    text = stringResource(R.string.common_unavailable),
                     supportingText = stringResource(R.string.mihomo_profile_provider_usage_retry),
                     onClick = onRetry,
                 )
@@ -196,9 +196,9 @@ private fun MihomoProviderUsageReady(
 ) {
     val expansionState = stringResource(
         if (expanded) {
-            R.string.mihomo_profile_provider_usage_expanded
+            R.string.common_expanded
         } else {
-            R.string.mihomo_profile_provider_usage_collapsed
+            R.string.common_collapsed
         },
     )
     val statusSummary = buildList {
@@ -305,7 +305,7 @@ private fun MihomoProviderUsageItemRow(
             stringResource(R.string.mihomo_profile_provider_usage_missing)
         }
         MihomoProviderUsageKind.Unavailable -> {
-            stringResource(R.string.mihomo_profile_provider_usage_unavailable)
+            stringResource(R.string.common_unavailable)
         }
     }
     Column(

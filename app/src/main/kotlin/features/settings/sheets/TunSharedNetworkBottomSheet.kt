@@ -32,7 +32,7 @@ internal fun List<String>.sanitizeTunSharedNetworkInterfaces(): List<String> {
 internal fun tunSharedNetworkInterfacesSummary(interfaces: List<String>): String {
     val values = interfaces.sanitizeTunSharedNetworkInterfaces()
     if (values.isEmpty()) {
-        return stringResource(R.string.settings_tun_shared_network_none)
+        return stringResource(R.string.settings_external_interfaces_none)
     }
     return stringResource(R.string.settings_tun_shared_network_selected)
         .formatTemplate("count" to values.size)
@@ -51,7 +51,7 @@ internal fun TunSharedNetworkBottomSheet(
     val normalizedInterfaces = interfaces.sanitizeTunSharedNetworkInterfaces()
     SettingsModalBottomSheet(
         show = show,
-        title = stringResource(R.string.settings_tun_shared_network),
+        title = stringResource(R.string.settings_external_interfaces),
         startAction = {
             AsteriskCancelButton(
                 onClick = onDismissRequest,
@@ -77,7 +77,6 @@ internal fun TunSharedNetworkBottomSheet(
                     onValuesChange = { values ->
                         onInterfacesChange(values.sanitizeTunSharedNetworkInterfaces())
                     },
-                    emptyText = stringResource(R.string.settings_tun_shared_network_empty),
                     validateInput = { value -> if (isMihomoTunSharedInterface(value)) null else invalidMessage },
                     onPendingChange = { editorPending = it },
                 )

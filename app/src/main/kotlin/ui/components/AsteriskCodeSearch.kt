@@ -387,8 +387,8 @@ private fun CodeSearchControls(
     val colorScheme = MaterialTheme.colorScheme
     val counter = when {
         !hasQuery || searchPending || searchState.searching -> ""
-        searchState.patternInvalid -> stringResource(R.string.code_editor_search_invalid)
-        searchState.matchCount == 0 -> stringResource(R.string.code_editor_search_empty)
+        searchState.patternInvalid -> stringResource(R.string.common_error_invalid_regex)
+        searchState.matchCount == 0 -> stringResource(R.string.common_no_matches)
         else -> stringResource(
             R.string.code_editor_search_count,
             searchState.currentMatchIndex + 1,
@@ -486,7 +486,7 @@ private fun CodeReplaceControls(
         )
         AsteriskCodeActionButton(
             icon = Icons.Rounded.Check,
-            label = stringResource(R.string.code_editor_replace),
+            label = stringResource(R.string.common_replace),
             onClick = state::replaceCurrent,
             enabled = state.canReplace,
         )

@@ -44,7 +44,7 @@ internal fun ConnectionTestSettingsBottomSheet(
     val urlError = if (isValidConnectionTestUrl(draft.url)) {
         null
     } else {
-        stringResource(R.string.connection_test_url_invalid)
+        stringResource(R.string.common_error_invalid_url)
     }
     SettingsModalBottomSheet(
         show = show,

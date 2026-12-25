@@ -76,7 +76,7 @@ internal fun SnifferSettingsBottomSheet(
 ) {
     val portInvalidMessage = stringResource(R.string.settings_sniffer_port_invalid)
     val domainInvalidMessage = stringResource(R.string.settings_sniffer_domain_invalid)
-    val cidrInvalidMessage = stringResource(R.string.settings_sniffer_cidr_invalid)
+    val cidrInvalidMessage = stringResource(R.string.common_error_invalid_cidr)
     val overrideOptions = snifferProtocolOverrideOptions()
     val sanitizedDraft = draft.sanitized()
 
@@ -195,7 +195,6 @@ internal fun SnifferSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(snifferForceDomain = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_sniffer_list_empty),
                         validateInput = { if (isSnifferDomainRule(it)) null else domainInvalidMessage },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -206,7 +205,6 @@ internal fun SnifferSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(snifferSkipDomain = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_sniffer_list_empty),
                         validateInput = { if (isSnifferDomainRule(it)) null else domainInvalidMessage },
                     )
                 }
@@ -219,7 +217,6 @@ internal fun SnifferSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(snifferSkipSrcAddress = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_sniffer_list_empty),
                         validateInput = { if (isCidrAddress(it)) null else cidrInvalidMessage },
                     )
                     Spacer(Modifier.height(8.dp))
@@ -230,7 +227,6 @@ internal fun SnifferSettingsBottomSheet(
                         onValuesChange = {
                             onDraftChange(draft.copy(snifferSkipDstAddress = it.toTrimmedNonEmptyDistinctList()))
                         },
-                        emptyText = stringResource(R.string.settings_sniffer_list_empty),
                         validateInput = { if (isCidrAddress(it)) null else cidrInvalidMessage },
                     )
                 }
@@ -274,7 +270,6 @@ private fun SnifferProtocolFields(
         title = portsTitle,
         values = ports.toTrimmedNonEmptyDistinctList(),
         onValuesChange = { onPortsChange(it.toTrimmedNonEmptyDistinctList()) },
-        emptyText = stringResource(R.string.settings_sniffer_list_empty),
         validateInput = { if (isSnifferPortOrRange(it)) null else portInvalidMessage },
     )
 }

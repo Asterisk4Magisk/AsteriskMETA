@@ -170,7 +170,7 @@ internal class ProxyIpProbeState {
                 } catch (error: ProxyIpProbeException) {
                     val message = when (error.code) {
                         "UNSUPPORTED" -> R.string.monitor_network_probe_unsupported
-                        "OUTBOUND_NOT_FOUND" -> R.string.monitor_network_probe_group_missing
+                        "OUTBOUND_NOT_FOUND" -> R.string.common_unavailable
                         "NOT_RUNNING", "RUNTIME_CHANGED" -> R.string.monitor_network_probe_runtime_changed
                         else -> null
                     }

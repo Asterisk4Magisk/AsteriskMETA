@@ -130,7 +130,7 @@ internal fun RulesMonitorContent(
             }
             ConnectionMonitorStatus.Error -> if (!state.stale) {
                 item("rules-error") {
-                    StatusCard(state.error.ifBlank { stringResource(R.string.monitor_data_unavailable) })
+                    StatusCard(state.error.ifBlank { stringResource(R.string.common_unavailable) })
                 }
                 return@MonitoringRecordList
             }
@@ -140,7 +140,7 @@ internal fun RulesMonitorContent(
         if (state.stale) item("rules-stale") { StatusCard(stringResource(R.string.monitor_data_stale)) }
         if (filteredRules.isEmpty()) {
             item("rules-empty") {
-                StatusCard(stringResource(if (searching) R.string.monitor_rules_no_match else R.string.monitor_rules_empty))
+                StatusCard(stringResource(if (searching) R.string.common_no_matches else R.string.monitor_rules_empty))
             }
         } else {
             items(filteredRules, key = { "rule-${it.index}" }) { rule ->
@@ -189,7 +189,7 @@ private fun RulesMetric(label: String, value: String?, modifier: Modifier = Modi
         )
         if (value == null) {
             Text(
-                text = stringResource(R.string.monitor_rules_hits_unavailable),
+                text = stringResource(R.string.common_unavailable),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -285,7 +285,7 @@ private fun RuleDetailContent(rule: RuntimeRouteRule) {
         HorizontalDivider(color = dividerColor)
     }
     val hitSummary = rule.hits?.let { ruleHitSummary(it, rule.lastHitAtMillis) }
-        ?: stringResource(R.string.monitor_rules_hits_unavailable)
+        ?: stringResource(R.string.common_unavailable)
     Text(hitSummary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (rule.outbound.size > 1 || rule.outbound.singleOrNull()?.name?.let { it != rule.policy } == true) {
         RulePolicyChain(rule.outbound)

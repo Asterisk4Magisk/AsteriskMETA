@@ -8,7 +8,6 @@
     <string name="code_editor_format_failed">格式化失败，请检查语法后重试</string>
     <string name="code_editor_format_javascript">格式化 JavaScript</string>
     <string name="code_editor_format_yaml">格式化 YAML</string>
-    <string name="code_editor_replace">替换</string>
     <string name="code_editor_replace_all">全部替换</string>
     <string name="code_editor_replace_changed">替换期间内容已更改，请重试。</string>
     <string name="code_editor_replace_hide">收起替换</string>
@@ -17,9 +16,7 @@
     <string name="code_editor_search_case">区分大小写</string>
     <string name="code_editor_search_close">关闭搜索</string>
     <string name="code_editor_search_count">%1$d/%2$d</string>
-    <string name="code_editor_search_empty">无匹配结果</string>
     <string name="code_editor_search_hint">查找</string>
-    <string name="code_editor_search_invalid">正则表达式无效</string>
     <string name="code_editor_search_move">拖动移动查找浮窗</string>
     <string name="code_editor_search_next">下一个匹配</string>
     <string name="code_editor_search_previous">上一个匹配</string>
@@ -37,6 +34,7 @@
     <string name="common_clipboard_empty">剪贴板为空</string>
     <string name="common_clipboard_unsupported_format">不支持的剪贴板格式</string>
     <string name="common_close">关闭</string>
+    <string name="common_collapsed">已折叠</string>
     <string name="common_complete">完成</string>
     <string name="common_copied">已复制</string>
     <string name="common_copy">复制</string>
@@ -44,13 +42,21 @@
     <string name="common_edit">编辑</string>
     <string name="common_edit_all">编辑全部</string>
     <string name="common_empty">这里空空的~~~</string>
+    <string name="common_error_invalid_cidr">无效 CIDR</string>
+    <string name="common_error_invalid_regex">正则表达式无效</string>
+    <string name="common_error_invalid_url">请输入有效的 HTTP 或 HTTPS 地址</string>
+    <string name="common_error_required">必填</string>
     <string name="common_error_update_interval">请输入不少于 0.25 小时的数值</string>
+    <string name="common_expanded">已展开</string>
     <string name="common_export_to_clipboard">导出到剪贴板</string>
+    <string name="common_failed">失败</string>
     <string name="common_import_from_clipboard">从剪贴板导入</string>
     <string name="common_ipv4">IPv4</string>
     <string name="common_ipv6">IPv6</string>
     <string name="common_merge_import">合并导入</string>
+    <string name="common_more_actions">更多操作</string>
     <string name="common_new">新建</string>
+    <string name="common_no_matches">无匹配结果</string>
     <string name="common_ok">确定</string>
     <string name="common_replace">替换</string>
     <string name="common_replace_existing">替换现有</string>
@@ -58,7 +64,10 @@
     <string name="common_retry">重试</string>
     <string name="common_save">保存</string>
     <string name="common_search">搜索</string>
+    <string name="common_timeout">超时</string>
+    <string name="common_unavailable">不可用</string>
     <string name="common_update">更新</string>
+    <string name="string_list_empty">还没有添加条目</string>
     <string name="string_list_item_empty">条目不能为空</string>
     <string name="string_list_line_error">第 %1$d 行：%2$s</string>
     <string name="string_list_pending_value">请先完成当前值的添加或编辑，再保存</string>
@@ -78,7 +87,6 @@
     <string name="home_monitor_network">网络</string>
     <string name="home_monitor_resource">资源</string>
     <string name="home_monitor_traffic">流量</string>
-    <string name="home_more_actions">更多操作</string>
     <string name="home_network_activity">网络活动</string>
     <string name="home_no_network_activity">暂无活动</string>
     <string name="home_waiting_for_network_samples">正在等待流量数据</string>
@@ -111,14 +119,12 @@
     <!-- Monitoring - Overview -->
     <string name="monitor_copy_value">复制数值</string>
     <string name="monitor_data_stale">数据可能已过期</string>
-    <string name="monitor_data_unavailable">数据不可用</string>
     <string name="monitor_filter_app">应用</string>
     <string name="monitor_filter_direct">直连</string>
     <string name="monitor_filter_dns">DNS</string>
     <string name="monitor_filter_proxy">代理</string>
     <string name="monitor_filter_rules">规则</string>
     <string name="monitor_loading">正在读取实时数据…</string>
-    <string name="monitor_milliseconds">%1$d ms</string>
     <string name="monitor_rate_pair">↑ %1$s · ↓ %2$s</string>
     <string name="monitor_speed_per_second">%1$s/s</string>
     <string name="monitor_no_samples">暂无采样；暂停期间留空。</string>
@@ -155,7 +161,6 @@
     <string name="monitor_connections_empty">暂无活动连接</string>
     <string name="monitor_connections_focus_routes">代理 %1$d · 直连 %2$d</string>
     <string name="monitor_connections_network">网络协议</string>
-    <string name="monitor_connections_no_match">没有匹配的连接</string>
     <string name="monitor_connections_pause">暂停连接监控</string>
     <string name="monitor_connections_process">来源进程</string>
     <string name="monitor_connections_resume">继续连接监控</string>
@@ -177,9 +182,7 @@
     <!-- Monitoring - DNS -->
     <string name="monitor_dns_cached">缓存</string>
     <string name="monitor_dns_empty">暂无 DNS 请求</string>
-    <string name="monitor_dns_elapsed">%1$d 毫秒</string>
     <string name="monitor_dns_answered">已响应</string>
-    <string name="monitor_dns_failed">失败</string>
     <string name="monitor_dns_filter">筛选</string>
     <string name="monitor_dns_filter_clear">清除筛选</string>
     <string name="monitor_dns_filter_upstream">按上游筛选</string>
@@ -196,13 +199,11 @@
     <string name="monitor_dns_detail_rcode">响应码</string>
     <string name="monitor_dns_detail_delay">延迟</string>
     <string name="monitor_dns_detail_answers">应答</string>
-    <string name="monitor_dns_no_match">无匹配请求</string>
     <string name="monitor_dns_pause">暂停 DNS 监控</string>
     <string name="monitor_dns_resume">继续 DNS 监控</string>
     <string name="monitor_dns_search">搜索 DNS 请求</string>
     <string name="monitor_dns_count">近期查询</string>
     <string name="monitor_dns_unsupported">当前核心不支持 DNS 事件</string>
-    <string name="monitor_dns_timeout">超时</string>
     <string name="monitor_dns_detail_answer_source">应答来源</string>
     <string name="monitor_dns_detail_outbound">出站</string>
     <string name="monitor_dns_detail_uid">Android UID</string>
@@ -220,10 +221,8 @@
     <string name="monitor_rules_empty">暂无规则</string>
     <string name="monitor_rules_hits">命中 %1$d 次</string>
     <string name="monitor_rules_hits_total">命中次数</string>
-    <string name="monitor_rules_hits_unavailable">命中统计不可用</string>
     <string name="monitor_rules_last_hit">最后命中 %1$s</string>
     <string name="monitor_rules_never_hit">未命中</string>
-    <string name="monitor_rules_no_match">无匹配规则</string>
     <string name="monitor_rules_search">搜索规则</string>
     <string name="monitor_rules_total">规则数量</string>
 
@@ -302,7 +301,6 @@
     <string name="monitor_network_probe_exit">出口 IP</string>
     <string name="monitor_network_probe_entry_empty">无入口地址</string>
     <string name="monitor_network_probe_unsupported">当前核心不支持此检测。</string>
-    <string name="monitor_network_probe_group_missing">此策略组已不可用。</string>
     <string name="monitor_network_probe_runtime_changed">代理服务已变化，请重新检测。</string>
     <string name="monitor_network_probe_blocked">请求被策略组阻止。</string>
     <string name="monitor_network_probe_unallocated_ipv4">未分配 IPv4 地址</string>
@@ -312,15 +310,11 @@
     <string name="monitor_network_title">网络状态</string>
 
     <!-- Proxy selection -->
-    <string name="mihomo_proxies_delay_failed">失败</string>
     <string name="mihomo_proxies_delay_not_tested">未测试</string>
-    <string name="mihomo_proxies_delay_timeout">超时</string>
     <string name="mihomo_proxies_delay_testing_progress">%1$d/%2$d</string>
     <string name="mihomo_proxies_groups">策略组</string>
     <string name="mihomo_proxies_expand_groups">展开策略组</string>
     <string name="mihomo_proxies_group_test">整组测试</string>
-    <string name="mihomo_proxies_group_expanded">已展开</string>
-    <string name="mihomo_proxies_group_collapsed">已折叠</string>
     <string name="mihomo_proxies_loading">正在加载代理…</string>
     <string name="mihomo_proxies_jump_to_group">跳转到对应策略组</string>
     <string name="mihomo_proxies_locate_selected">定位当前选中节点</string>
@@ -358,7 +352,6 @@
     <string name="connection_test_override_unified_delay_raw_summary">当前配置已禁用覆写，统一延迟以其 YAML 配置为准</string>
     <string name="connection_test_override_unified_delay_summary">强制将 unified-delay 设为 true；关闭时保留配置或脚本中的值</string>
     <string name="connection_test_url">测试链接</string>
-    <string name="connection_test_url_invalid">请输入合法的 HTTP 或 HTTPS 链接</string>
 
     <!-- Automatic switching -->
     <string name="auto_switch_detection">健康检测</string>
@@ -482,13 +475,10 @@
     <string name="mihomo_profile_provider_sync_failed">同步子订阅失败</string>
     <string name="mihomo_profile_provider_sync_result">子订阅同步完成：共 %1$d 个，成功 %2$d 个，失败 %3$d 个</string>
     <string name="mihomo_profile_provider_sync_usage_reload_failed">子订阅已同步：共 %1$d 个，成功 %2$d 个，失败 %3$d 个，但用量刷新失败</string>
-    <string name="mihomo_profile_provider_usage_collapsed">已折叠</string>
     <plurals name="mihomo_profile_provider_usage_count">
         <item quantity="other">%1$d 个子订阅</item>
     </plurals>
-    <string name="mihomo_profile_provider_usage_expanded">已展开</string>
     <string name="mihomo_profile_provider_usage_expires">%1$s 到期</string>
-    <string name="mihomo_profile_provider_usage_failed">子订阅用量暂时不可用</string>
     <string name="mihomo_profile_provider_usage_loading">正在加载子订阅用量…</string>
     <string name="mihomo_profile_provider_usage_missing">未提供用量</string>
     <plurals name="mihomo_profile_provider_usage_missing_count">
@@ -500,7 +490,6 @@
     <string name="mihomo_profile_provider_usage_requires_proxy">启动代理后可查看子订阅用量</string>
     <string name="mihomo_profile_provider_usage_retry">点击重试</string>
     <string name="mihomo_profile_provider_usage_title">子订阅用量</string>
-    <string name="mihomo_profile_provider_usage_unavailable">暂时不可用</string>
     <plurals name="mihomo_profile_provider_usage_unavailable_count">
         <item quantity="other">%1$d 个暂时不可用</item>
     </plurals>
@@ -521,7 +510,6 @@
     <string name="mihomo_profile_raw_mode_summary">仅原样加载 YAML；应用设置与覆写脚本不生效</string>
     <string name="mihomo_profile_raw_mode_unchecked">内容就绪后检查配置</string>
     <string name="mihomo_profile_raw_run_mode">当前运行方式</string>
-    <string name="mihomo_profile_raw_unavailable">不可用</string>
     <string name="mihomo_profile_save_anyway">仍然保存</string>
     <string name="mihomo_profile_save_failed">保存配置失败</string>
     <string name="mihomo_profile_save_sync_decrypting">正在解密配置…</string>
@@ -559,13 +547,8 @@
     <!-- Provider management -->
     <string name="mihomo_provider_declarations_load_failed">加载 Provider 声明失败</string>
     <string name="mihomo_provider_declarations_load_failed_detail">加载 Provider 声明失败：%1$s</string>
-    <string name="mihomo_provider_delay_timeout">超时</string>
-    <string name="mihomo_provider_delay_value">%1$d ms</string>
-    <string name="mihomo_provider_file_missing">Provider 文件不可用</string>
     <string name="mihomo_provider_filter_available">可用</string>
-    <string name="mihomo_provider_filter_timeout">超时</string>
     <string name="mihomo_provider_focus_empty">未配置 Provider</string>
-    <string name="mihomo_provider_focus_error">Provider 不可用</string>
     <string name="mihomo_provider_focus_loading">正在加载 Provider</string>
     <plurals name="mihomo_provider_focus_progress">
         <item quantity="other">%1$d/%2$d 已就绪</item>
@@ -583,7 +566,6 @@
     <string name="mihomo_provider_raw_declaration">声明片段</string>
     <string name="mihomo_provider_raw_metadata">%1$s · %2$s</string>
     <string name="mihomo_provider_runtime_error">%1$s：%2$s</string>
-    <string name="mihomo_provider_runtime_unavailable">运行时 Provider 数据不可用</string>
     <string name="mihomo_provider_traffic_unlimited">不限量</string>
     <string name="mihomo_proxy_providers_empty">当前配置不包含 proxy-providers</string>
     <string name="mihomo_proxy_providers_refresh_all_done">Proxy Provider 刷新完成：成功 %1$d，失败 %2$d</string>
@@ -595,7 +577,6 @@
     <plurals name="mihomo_rule_provider_rules_count">
         <item quantity="other">%1$d 条规则</item>
     </plurals>
-    <string name="mihomo_rule_provider_runtime_unavailable">运行时元数据不可用</string>
     <string name="mihomo_rule_provider_updated">更新于：%1$s</string>
     <string name="mihomo_rule_providers_empty">当前配置不包含 rule-providers</string>
     <string name="mihomo_rule_providers_refresh_all_done">Rule Provider 刷新完成：成功 %1$d，失败 %2$d</string>
@@ -676,13 +657,11 @@
     <plurals name="mihomo_rule_override_preview_unreachable">
         <item quantity="other">有 %1$d 条规则位于兜底规则之后，不会生效。</item>
     </plurals>
-    <string name="mihomo_rule_override_restore">恢复</string>
     <string name="mihomo_rule_override_source_count">配置中共 %1$d 条规则</string>
     <string name="mihomo_rule_override_source_count_cached">已缓存的订阅内容中共 %1$d 条规则</string>
     <string name="mihomo_rule_override_source_edits">源规则修改</string>
     <string name="mihomo_rule_override_source_edits_empty">未修改或屏蔽任何源规则</string>
     <string name="mihomo_rule_override_source_invalid">配置内容不是有效的 YAML 对象</string>
-    <string name="mihomo_rule_override_source_no_match">没有匹配的规则</string>
     <string name="mihomo_rule_override_source_rules">源规则</string>
     <string name="mihomo_rule_override_source_search">搜索规则</string>
     <string name="mihomo_rule_override_source_waiting">等待配置内容</string>
@@ -733,7 +712,6 @@
     <string name="mihomo_override_script_update_failed">脚本更新失败</string>
     <string name="mihomo_override_script_replace_failed">脚本替换失败</string>
     <string name="mihomo_override_script_select_again">重新选择</string>
-    <string name="mihomo_override_script_invalid_url">请输入有效的 HTTP 或 HTTPS URL</string>
     <string name="mihomo_override_script_choose_js">请选择 .js 文件。</string>
     <string name="mihomo_override_script_picker_failed">无法打开系统文件选择器。</string>
     <string name="mihomo_override_script_read_failed">无法读取脚本文件。</string>
@@ -779,7 +757,6 @@
 
     <!-- DNS -->
     <string name="settings_dns">DNS 设置</string>
-    <string name="settings_dns_cidr_invalid">无效 CIDR</string>
     <string name="settings_dns_default_nameserver">默认域名服务器</string>
     <string name="settings_dns_default_nameserver_summary">用于解析 DNS 服务器域名</string>
     <string name="settings_dns_domain">域名</string>
@@ -794,10 +771,8 @@
     <string name="settings_dns_geoip_code_invalid">无效 GeoIP 代码</string>
     <string name="settings_dns_geoip_filter">GeoIP 过滤</string>
     <string name="settings_dns_hosts">DNS hosts</string>
-    <string name="settings_dns_hosts_empty">还没有添加 DNS hosts</string>
     <string name="settings_dns_hosts_format">格式：「域名:地址1,地址2,…」</string>
     <string name="settings_dns_hosts_invalid">无效 DNS hosts 条目</string>
-    <string name="settings_dns_list_empty">还没有添加条目</string>
     <string name="settings_dns_nameserver">域名服务器</string>
     <string name="settings_dns_nameserver_policy">Nameserver Policy</string>
     <string name="settings_dns_nameserver_policy_format">格式：「rule=&gt;server1,server2」</string>
@@ -821,7 +796,6 @@
 
     <!-- Run mode and proxy service -->
     <string name="error_mihomo_data_dir_missing">Mihomo 数据目录缺失</string>
-    <string name="proxy_error_dialog_copied">已复制到剪贴板</string>
     <string name="proxy_error_dialog_copy">复制日志</string>
     <string name="proxy_error_dialog_details">错误详情</string>
     <string name="proxy_error_dialog_device_info">设备与系统</string>
@@ -923,7 +897,6 @@
     <string name="settings_tun_bypass_rule_set_unavailable">当前配置中不可用，不会用于绕过；关闭以移除。</string>
     <string name="settings_tun_bypass_rule_sets_description">此处仅所选规则集中的 IP CIDR 会绕过流量接管，域名规则不生效</string>
     <string name="settings_tun_bypass_rule_sets_empty">当前配置中没有可用的 IP CIDR 规则集</string>
-    <string name="settings_tun_bypass_rule_sets_no_match">没有匹配的规则集</string>
     <string name="settings_tun_bypass_rule_sets_picker_title">规则集</string>
     <string name="settings_tun_bypass_rule_sets_summary_none">未选择规则集</string>
     <string name="settings_tun_bypass_rule_sets_summary_selected">已选择：{ruleSets}</string>
@@ -975,17 +948,13 @@
     <string name="settings_external_interfaces_summary">选择允许外部入站流量的网络共享类型</string>
     <string name="settings_external_interfaces_usb">USB 网络共享</string>
     <string name="settings_external_interfaces_wifi">Wi-Fi 热点</string>
-    <string name="settings_tun_shared_network">网络共享设置</string>
     <string name="settings_tun_shared_network_description">每项填写一个实际的下游接口名（如 ap0、rndis0、rmnet0 或 ppp0）。不支持通配符和 loopback。</string>
-    <string name="settings_tun_shared_network_empty">尚未配置下游接口</string>
     <string name="settings_tun_shared_network_input">下游接口名称</string>
     <string name="settings_tun_shared_network_invalid">无效的接口名</string>
-    <string name="settings_tun_shared_network_none">未启用</string>
     <string name="settings_tun_shared_network_selected">已配置 {count} 个接口</string>
 
     <!-- Interface exclusions -->
     <string name="settings_ignored_interfaces">忽略接口设置</string>
-    <string name="settings_ignored_interfaces_empty">尚未配置忽略接口</string>
     <string name="settings_ignored_interfaces_input">接口名称</string>
     <string name="settings_ignored_interfaces_invalid">请输入 1–15 个 UTF-8 字节，不能包含空格、控制字符、斜杠、引号或反斜杠。使用 + 匹配前缀时，前面需要有名称。</string>
     <string name="settings_ignored_interfaces_none">未选择</string>
@@ -994,9 +963,7 @@
 
     <!-- Private addresses -->
     <string name="settings_private_addresses">私有地址设置</string>
-    <string name="settings_private_addresses_empty">还没有添加 CIDR 地址</string>
     <string name="settings_private_addresses_input">CIDR 地址</string>
-    <string name="settings_private_addresses_invalid">无效 CIDR</string>
     <string name="settings_private_addresses_none">未配置</string>
     <string name="settings_private_addresses_selected">已配置 {count} 条</string>
     <string name="settings_private_addresses_summary">私有地址不会进入代理核心，若需要请添加到下方</string>
@@ -1008,7 +975,6 @@
 
     <!-- Sniffing -->
     <string name="settings_sniffer">域名嗅探</string>
-    <string name="settings_sniffer_cidr_invalid">无效 CIDR</string>
     <string name="settings_sniffer_domain_invalid">无效域名规则</string>
     <string name="settings_sniffer_enable">启用域名嗅探</string>
     <string name="settings_sniffer_force_dns_mapping">强制 DNS 映射</string>
@@ -1016,7 +982,6 @@
     <string name="settings_sniffer_force_domain">强制嗅探域名</string>
     <string name="settings_sniffer_http_override_destination">HTTP 覆写目标地址</string>
     <string name="settings_sniffer_http_ports">HTTP 端口</string>
-    <string name="settings_sniffer_list_empty">还没有添加条目</string>
     <string name="settings_sniffer_override">覆写域名嗅探</string>
     <string name="settings_sniffer_override_summary">替换当前 Mihomo 配置中的 sniffer 配置块</string>
     <string name="settings_sniffer_override_destination">覆写目标地址</string>
@@ -1058,7 +1023,6 @@
     <string name="settings_other_controller_port_fixed_summary">供外部面板使用；端口冲突时启动失败，不再自动更换端口</string>
     <string name="settings_other_controller_secret">密钥</string>
     <string name="settings_other_controller_secret_regenerate">重新生成密钥</string>
-    <string name="settings_other_controller_secret_required">密钥不能为空</string>
     <string name="settings_other_external_ui">面板目录（external-ui）</string>
     <string name="settings_other_external_ui_name">面板名称（external-ui-name）</string>
     <string name="settings_other_external_ui_override">覆写外部面板</string>
@@ -1150,7 +1114,6 @@
     <string name="proxy_app_list_mode_global">全应用模式</string>
     <string name="proxy_app_list_fake_dns_requires_global">ROOT 模式开启 FakeIP 时仅支持全应用模式</string>
     <string name="proxy_app_list_mode_whitelist">白名单模式</string>
-    <string name="proxy_app_list_more_actions">更多操作</string>
     <string name="proxy_app_list_scan_china_apps">扫描中国应用</string>
     <string name="proxy_app_list_scan_china_done">已扫描 %1$d 个应用，发现 %2$d 个中国应用</string>
     <string name="proxy_app_list_scan_china_no_match">已扫描 {scanned} 个应用，未发现中国应用</string>
@@ -1182,7 +1145,6 @@
     <string name="settings_resource_files_core_files">核心文件</string>
     <string name="settings_resource_files_files">资源文件</string>
     <string name="settings_resource_cidr_editor_hint">每行填写一个同地址族的 CIDR，使用 # 添加注释。</string>
-    <string name="settings_resource_cidr_editor_unavailable">此资源文件不可用</string>
     <string name="settings_resource_cidr_editor_empty">资源文件不能为空白</string>
     <string name="settings_resource_cidr_editor_invalid_line">第 %1$d 行的 CIDR 格式或地址族不正确</string>
     <string name="settings_resource_cidr_editor_changed">文件在打开后已发生变化，请重新打开再保存。</string>
@@ -1258,7 +1220,6 @@
     <plurals name="settings_search_match_count">
         <item quantity="other">匹配 %1$d 个设置项</item>
     </plurals>
-    <string name="settings_search_no_results">没有匹配的设置项</string>
     <string name="settings_search_results">搜索结果</string>
     <string name="settings_summary_follow_profile">跟随配置</string>
     <string name="settings_title">设置</string>
@@ -1318,7 +1279,6 @@
     <string name="error_log_export_launcher_missing">日志导出请求器未注册</string>
     <string name="logs_clear_message">此操作会永久移除当前日志中的全部条目。</string>
     <string name="logs_clear_title">清除日志？</string>
-    <string name="logs_copied_to_clipboard">已复制到剪贴板</string>
     <string name="logs_export">导出日志</string>
     <string name="logs_export_failed">日志导出失败</string>
     <string name="logs_exported">日志已导出</string>

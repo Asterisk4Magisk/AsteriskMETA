@@ -219,11 +219,7 @@ private fun RuleProviderStatusCard(
         readiness = readiness,
         providerCount = providerCount,
         readyCount = summaries.size.coerceAtMost(providerCount),
-        status = if (retryAvailable) {
-            stringResource(R.string.mihomo_rule_provider_runtime_unavailable)
-        } else {
-            providerUpdatedStatus(updatedAtMillis)
-        },
+        status = if (retryAvailable) null else providerUpdatedStatus(updatedAtMillis),
         count = pluralStringResource(R.plurals.mihomo_rule_provider_rules_count, ruleCount, ruleCount),
         modifier = modifier,
         onRetry = onRetry.takeIf { retryAvailable },
@@ -255,7 +251,7 @@ private fun ProviderStatusCard(
             ProviderReadiness.Loading -> R.string.mihomo_provider_focus_loading
             ProviderReadiness.Ready -> R.string.mihomo_provider_focus_ready
             ProviderReadiness.Empty -> R.string.mihomo_provider_focus_empty
-            ProviderReadiness.Error -> R.string.mihomo_provider_focus_error
+            ProviderReadiness.Error -> R.string.common_unavailable
         },
     )
     AsteriskStatusCard(
@@ -430,7 +426,7 @@ private fun MihomoRuleProviderCard(
         )
         ruleCountText != null -> ruleCountText
         updatedText != null -> updatedText
-        else -> stringResource(R.string.mihomo_rule_provider_runtime_unavailable)
+        else -> stringResource(R.string.common_unavailable)
     }
 
     AsteriskExpressiveCard(

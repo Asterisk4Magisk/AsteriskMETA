@@ -147,7 +147,7 @@ fun MihomoProxyProviderDetailPage(
     }.collectAsState(initial = ProviderDelayRuntime(emptySet(), 0, MihomoDelayResult()))
     val appContext = LocalContext.current.applicationContext
     val tipNotifier = services.tipNotifier
-    val delayFailedMessage = stringResource(R.string.mihomo_proxies_delay_failed)
+    val delayFailedMessage = stringResource(R.string.common_failed)
     var declarationsState by remember { mutableStateOf(ProviderDeclarationsState(loading = true)) }
     var runtimeDetail by remember { mutableStateOf<MihomoProxyProviderRuntimeDetail?>(null) }
     var runtimeLoading by remember { mutableStateOf(false) }
@@ -367,7 +367,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.providerNodeItems(
             ProviderMessageCard(
                 text = stringResource(
                     R.string.mihomo_provider_runtime_error,
-                    stringResource(R.string.mihomo_provider_runtime_unavailable),
+                    stringResource(R.string.common_unavailable),
                     error,
                 ),
                 actionText = stringResource(R.string.common_retry),
@@ -422,7 +422,7 @@ private fun ProxyProviderNodeFilterChips(
                     when (filter) {
                         ProxyProviderNodeFilter.All -> R.string.common_all
                         ProxyProviderNodeFilter.Available -> R.string.mihomo_provider_filter_available
-                        ProxyProviderNodeFilter.Timeout -> R.string.mihomo_provider_filter_timeout
+                        ProxyProviderNodeFilter.Timeout -> R.string.common_timeout
                     },
                 ),
             )
@@ -514,9 +514,9 @@ private fun MihomoProxyProviderNode.protocolText(): String {
 @Composable
 private fun MihomoProxyProviderNode.delayText(): String {
     return when {
-        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.mihomo_provider_delay_timeout)
-        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.mihomo_proxies_delay_failed)
+        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.common_timeout)
+        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.common_failed)
         delayStatus == null || delay == null -> stringResource(R.string.mihomo_proxies_delay_not_tested)
-        else -> stringResource(R.string.mihomo_provider_delay_value, delay)
+        else -> stringResource(R.string.monitor_milliseconds, delay)
     }
 }

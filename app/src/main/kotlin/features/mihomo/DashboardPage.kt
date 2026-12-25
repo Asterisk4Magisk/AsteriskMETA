@@ -777,8 +777,8 @@ private fun NodeDelayChip(
     // Same reading as the proxy list, so both show one status for the node.
     val text = when {
         testing -> stringResource(R.string.mihomo_dashboard_network_detection_checking)
-        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.mihomo_proxies_delay_timeout)
-        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.mihomo_proxies_delay_failed)
+        delayStatus == MihomoDelayStatus.Timeout -> stringResource(R.string.common_timeout)
+        delayStatus == MihomoDelayStatus.Failed -> stringResource(R.string.common_failed)
         delayStatus == null || delay == null -> stringResource(R.string.mihomo_proxies_delay_not_tested)
         else -> stringResource(R.string.monitor_milliseconds, delay)
     }
@@ -1163,7 +1163,7 @@ private fun HomeProviderUsageSummary(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.mihomo_profile_provider_usage_failed),
+                        text = stringResource(R.string.common_unavailable),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1230,7 +1230,7 @@ private fun HomeProviderUsageItemRow(item: MihomoProviderUsageItem) {
             )
 
             MihomoProviderUsageKind.Unavailable -> ProviderUsageStatus(
-                text = stringResource(R.string.mihomo_profile_provider_usage_unavailable),
+                text = stringResource(R.string.common_unavailable),
                 error = true,
             )
         }

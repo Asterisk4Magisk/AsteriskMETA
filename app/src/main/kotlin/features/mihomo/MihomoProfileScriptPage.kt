@@ -168,7 +168,7 @@ fun MihomoOverrideScriptListPage(
 
     suspend fun downloadUpdate(script: MihomoOverrideScriptState): PendingMihomoScriptContentChange? {
         val url = parseMihomoScriptUrl(script.sourceUrl.orEmpty())
-            ?: throw MihomoScriptImportException(R.string.mihomo_override_script_invalid_url)
+            ?: throw MihomoScriptImportException(R.string.common_error_invalid_url)
         val fetchOptions = stateStore.state.value.toMihomoFetchOptions(script.updateViaProxy)
         val incoming = downloadMihomoScript(url, fetchOptions, transfer::showValidating)
         validateMihomoScriptImportSize(script.name, incoming.content, script.sourceUrl)
@@ -648,7 +648,7 @@ fun MihomoOverrideScriptEditPage(
             }?.id ?: appState.mihomoProfiles.firstOrNull()?.id ?: DefaultMihomoProfileId,
         )
     }
-    val copiedMessage = stringResource(R.string.logs_copied_to_clipboard)
+    val copiedMessage = stringResource(R.string.common_copied)
 
     fun saveScript(allowPlainHttp: Boolean = false) {
         val cleanName = nameState.text.toString().trim()
