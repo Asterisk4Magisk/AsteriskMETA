@@ -97,11 +97,13 @@ internal object AndroidMihomoRuntime {
         tunFileDescriptor: ParcelFileDescriptor,
         markSocket: (Int) -> Boolean,
         querySocketUid: (protocol: Int, source: InetSocketAddress, target: InetSocketAddress) -> Int,
+        onTunFailure: () -> Unit,
     ) {
         runCatching {
             tunFileDescriptor.use {
                 Clash.startTun(
                     fd = it.fd,
+                    mtu = config.mtu,
                     stack = config.mihomoTunStack,
                     congestionController = config.mihomoTunCongestionController,
                     gateway = config.tunGatewayAddresses(),
@@ -109,6 +111,7 @@ internal object AndroidMihomoRuntime {
                     dns = if (config.enableLocalDns) VpnDefaults.IPV4_DNS_HIJACK_ALL else "",
                     markSocket = markSocket,
                     querySocketUid = querySocketUid,
+                    onFailure = onTunFailure,
                 )
             }
         }.onFailure { error ->

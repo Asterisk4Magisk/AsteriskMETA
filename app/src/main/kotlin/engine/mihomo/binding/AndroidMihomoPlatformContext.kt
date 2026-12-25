@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicReference
 // their own platform adapters, and the standalone ROOT core discovers its OS state.
 internal class AndroidMihomoPlatformContext private constructor(
     private val application: Application,
-    private val notifications: MihomoPlatformNotifications,
 ) {
     private val connectivity = application.getSystemService(ConnectivityManager::class.java)
     private val worker = HandlerThread("MihomoPlatformContext").apply { start() }
@@ -114,7 +113,7 @@ internal class AndroidMihomoPlatformContext private constructor(
         runCatching {
             val apps = application.packageManager.getInstalledApplicationsCompat()
                 .map { it.uid to it.packageName }
-            notifications.notifyInstalledAppsChanged(mihomoInstalledAppsSnapshot(apps))
+            Libclash.notifyInstalledAppsChanged(mihomoInstalledAppsSnapshot(apps))
         }.onFailure { AndroidAppLogger.warn(LogTag, "Failed to refresh Mihomo package mapping", it) }
     }
 
@@ -124,7 +123,7 @@ internal class AndroidMihomoPlatformContext private constructor(
             state.copy(active = network == activeNetwork)
         })
         if (snapshot == lastDns) return
-        runCatching { notifications.notifyDnsChanged(snapshot) }
+        runCatching { Libclash.notifyDnsChanged(snapshot) }
             .onSuccess { lastDns = snapshot }
             .onFailure { AndroidAppLogger.warn(LogTag, "Failed to refresh Mihomo system DNS", it) }
     }
@@ -147,21 +146,11 @@ internal class AndroidMihomoPlatformContext private constructor(
     companion object {
         private const val LogTag = "MihomoPlatformContext"
         private var instance: AndroidMihomoPlatformContext? = null
-        private val notifications by lazy { MihomoPlatformNotifications.discover(Libclash::class.java) }
-        private var unavailableWarningLogged = false
 
         @Synchronized
         fun start(application: Application) {
             if (instance != null) return
-            val notifications = notifications
-            if (notifications == null) {
-                if (!unavailableWarningLogged) {
-                    AndroidAppLogger.warn(LogTag, "Mihomo core lacks platform notifications; update the core AAR")
-                    unavailableWarningLogged = true
-                }
-                return
-            }
-            val context = AndroidMihomoPlatformContext(application, notifications)
+            val context = AndroidMihomoPlatformContext(application)
             try {
                 context.initialize()
             } catch (error: Throwable) {
