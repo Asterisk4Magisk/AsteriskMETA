@@ -4,6 +4,10 @@
 
 Android Mihomo/Meow GUI 客户端。
 
+## Google Play
+
+AsteriskMETA 已在 Google Play 开放测试（仅限 Mihomo 版）。请先[加入测试群组](https://groups.google.com/g/asterisk4magisk)，再[前往 Google Play 报名](https://play.google.com/apps/testing/org.asterisk.zcc.ameta)。
+
 ## Telegram 频道
 
 [Asterisk4Magisk](https://t.me/Asterisk4Magisk)
