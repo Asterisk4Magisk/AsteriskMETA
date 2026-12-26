@@ -45,6 +45,7 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.system.exitProcess
 
 @SuppressLint("VpnServicePolicy")
@@ -172,7 +173,8 @@ class AsteriskVpnService : VpnService() {
                             }.onFailure { error ->
                                 AndroidAppLogger.error(
                                     LogTag,
-                                    "Failed to start VPN Service type=${error.javaClass.simpleName}",
+                                    "VPN start failed",
+                                    error,
                                 )
                                 stopVpn()
                                 stopSelfOnMain(startId)
@@ -370,14 +372,13 @@ class AsteriskVpnService : VpnService() {
             tunFileDescriptor = null
         } else {
             val tunFd = tunFileDescriptor?.fd ?: error(getString(R.string.error_vpn_tun_fd_unavailable))
-            AndroidMihomoRuntime.startPreparedLocalProxy(
-                config = config,
-            )
+            AndroidMihomoRuntime.startPreparedLocalProxy()
             hevConfig.writeConfigFile(config.mtu, config.ipv4Address, config.ipv6Address)
             hevTunRuntime = HevTunRuntime().apply { start(hevConfig.configPath, tunFd) }
-            AndroidAppLogger.info(LogTag, "Started Hev TUN with VPN file descriptor")
         }
         running = true
+        val tun = if (hevConfig == null) "native" else "hev"
+        AndroidAppLogger.info(LogTag, "VPN started | core=mihomo | tun=$tun")
     }
 
     private fun handleTunFailure(failedSession: Closeable) {
@@ -445,17 +446,12 @@ class AsteriskVpnService : VpnService() {
 
             else -> Unit
         }
-        AndroidAppLogger.info(LogTag, "Excluded self package from VPN routing: $selfPackageName")
         return this
     }
 
     private fun Builder.applyAppendHttpProxy(config: VpnServiceStartConfig): Builder {
         if (config.appendHttpProxyOptions.enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             setHttpProxy(ProxyInfo.buildDirectProxy(LocalProxyLoopbackAddress, config.appendHttpProxyOptions.port))
-            AndroidAppLogger.info(
-                LogTag,
-                "Appended VPN HTTP proxy: $LocalProxyLoopbackAddress:${config.appendHttpProxyOptions.port}",
-            )
         }
         return this
     }
@@ -499,28 +495,33 @@ class AsteriskVpnService : VpnService() {
 
     private fun stopVpn(removeForeground: Boolean = true) {
         // The session is acquired before native startup, including starts that fail partway.
-        if (session != null) stopNativeRuntimes()
+        val runtimesStopped = session == null || stopNativeRuntimes()
         hevTunRuntime = null
-        runCatching {
+        val tunClosed = runCatching {
             tunFileDescriptor?.close()
         }.onFailure { error ->
             AndroidAppLogger.warn(LogTag, "Failed to close VPN TUN file descriptor", error)
-        }
+        }.isSuccess
         tunFileDescriptor = null
+        val wasRunning = running
         running = false
-        runCatching {
+        val sessionClosed = runCatching {
             session?.close()
         }.onFailure { error ->
             AndroidAppLogger.warn(LogTag, "Failed to close the VPN session", error)
-        }
+        }.isSuccess
         session = null
         if (removeForeground) stopForegroundNotification()
+        if (wasRunning && runtimesStopped && tunClosed && sessionClosed) {
+            AndroidAppLogger.info(LogTag, "VPN stopped")
+        }
     }
 
-    private fun stopNativeRuntimes() {
+    private fun stopNativeRuntimes(): Boolean {
+        val failed = AtomicBoolean()
         val tasks = buildList {
             hevTunRuntime?.let { runtime -> add("Hev TUN" to { runtime.stop() }) }
-            add("mihomo" to { AndroidMihomoRuntime.stop(resetCore = true) })
+            add("mihomo" to { if (!AndroidMihomoRuntime.stop(resetCore = true)) failed.set(true) })
         }
         val completion = CountDownLatch(tasks.size)
         val threads = tasks.map { [name, action] ->
@@ -528,7 +529,8 @@ class AsteriskVpnService : VpnService() {
                 runCatching {
                     action()
                 }.onFailure { error ->
-                    AndroidAppLogger.warn(LogTag, "Failed to stop $name while stopping VPN Service", error)
+                    failed.set(true)
+                    AndroidAppLogger.warn(LogTag, "VPN runtime stop failed | runtime=$name", error)
                 }.also {
                     completion.countDown()
                 }
@@ -550,6 +552,7 @@ class AsteriskVpnService : VpnService() {
             android.os.Process.killProcess(android.os.Process.myPid())
             exitProcess(0)
         }
+        return !failed.get()
     }
 
     private fun querySocketUid(

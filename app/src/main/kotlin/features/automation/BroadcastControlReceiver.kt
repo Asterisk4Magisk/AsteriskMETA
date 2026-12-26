@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import app.AsteriskApplication
 import data.AndroidAppStateStore
-import engine.proxy.DiagnosticRedaction
 import engine.proxy.ProxyServiceResult
 import engine.proxy.ProxyServiceUseCase
 import features.logs.AndroidAppLogger
@@ -37,7 +36,8 @@ class BroadcastControlReceiver : BroadcastReceiver() {
                 }
                 AndroidAppLogger.error(
                     LogTag,
-                    "Broadcast control ${command.actionName} failed unexpectedly: ${DiagnosticRedaction.startFailureMessage(error)}",
+                    "Broadcast command failed unexpectedly | action=${command.actionName}",
+                    error,
                 )
             } finally {
                 pendingResult.finish()
@@ -61,7 +61,7 @@ private class BroadcastControlHandler(
         ProxyServiceUseCase(
             proxyEngine = proxyEngine,
             requestVpnPermission = {
-                AndroidAppLogger.warn(LogTag, "Broadcast control cannot request VPN permission in the background")
+                AndroidAppLogger.warn(LogTag, "VPN permission required for broadcast control")
                 false
             },
         )
@@ -70,7 +70,7 @@ private class BroadcastControlHandler(
     suspend fun handle(command: BroadcastControlCommand) {
         val configuredState = stateStore.state.value
         if (!configuredState.enableBroadcastControl) {
-            AndroidAppLogger.warn(LogTag, "Ignored ${command.actionName} because broadcast control is disabled")
+            AndroidAppLogger.debug(LogTag) { "Broadcast control disabled | action=${command.actionName}" }
             return
         }
 
@@ -80,7 +80,7 @@ private class BroadcastControlHandler(
                 gateway = AndroidBroadcastUpdateGateway(appContext as AsteriskApplication),
             )
         ) {
-            AndroidAppLogger.info(LogTag, "Broadcast control ${command.actionName} dispatched")
+            AndroidAppLogger.debug(LogTag) { "Broadcast command dispatched | action=${command.actionName}" }
             return
         }
 
@@ -137,7 +137,10 @@ private class BroadcastControlHandler(
                         mihomoControlPort = result.appState?.mihomoControlPort ?: state.mihomoControlPort,
                     )
                 }
-                AndroidAppLogger.info(LogTag, "Broadcast control ${command.actionName} completed: running=${result.proxyRunning}")
+                AndroidAppLogger.info(
+                    LogTag,
+                    "Broadcast command completed | action=${command.actionName} running=${result.proxyRunning}",
+                )
             }
 
             is ProxyServiceResult.Failed -> {
@@ -146,7 +149,8 @@ private class BroadcastControlHandler(
                 }
                 AndroidAppLogger.error(
                     LogTag,
-                    "Broadcast control ${command.actionName} failed: ${DiagnosticRedaction.startFailureMessage(result.error)}",
+                    "Broadcast command failed | action=${command.actionName}",
+                    result.error,
                 )
             }
         }

@@ -19,7 +19,6 @@ import engine.mihomo.raw.loadSelectedRawConfig
 import engine.mihomo.raw.usesRawMihomoConfig
 import engine.mihomo.runtime.MihomoControlClient
 import engine.mihomo.runtime.StreamReconnectDelayMillis
-import engine.proxy.DiagnosticRedaction
 import engine.proxy.ProxyEngineStartRequest
 import engine.proxy.ProxyEngineStatus
 import engine.proxy.ProxyStartRequirementException
@@ -81,18 +80,12 @@ internal class VpnMihomoEngine(
                 if (error.cause !is VpnServiceProcessExitedException) throw error
                 // The service process kills itself when the previous core does not shut down
                 // in time, which takes this start with it. A fresh process starts cleanly.
-                AndroidAppLogger.warn(
-                    LogTag,
-                    "VPN Service process exited during the start; starting it again: ${DiagnosticRedaction.startFailureMessage(error)}",
-                )
+                AndroidAppLogger.warn(LogTag, "Retrying VPN start after service process exit", error)
                 AsteriskVpnService.start(context = context, config = config)
             }
         } catch (error: Throwable) {
             if (error is CancellationException) throw error
-            AndroidAppLogger.error(
-                LogTag,
-                "Failed to start VPN Service: ${DiagnosticRedaction.startFailureMessage(error)}",
-            )
+            AndroidAppLogger.error(LogTag, "VPN start request failed", error)
             throw error
         }
     }
@@ -150,18 +143,21 @@ internal class VpnMihomoEngine(
     }
 
     private suspend fun collectLogs(config: VpnLogStreamConfig) {
+        var lastFailure: Class<out Throwable>? = null
         while (currentCoroutineContext().isActive && runtimeRunning()) {
             try {
                 controlClient.streamLogs(config.control, config.level).collect { record ->
                     AndroidCoreLogRepository.appendPersisted(record.level, record.message, record.timestampMillis)
+                    lastFailure = null
                 }
             } catch (error: Throwable) {
                 if (error is CancellationException) throw error
                 currentCoroutineContext().ensureActive()
                 // The session lock is authoritative, including when the service crashed.
                 if (!runtimeRunning()) return
-                if (error !is ConnectException) {
-                    AndroidAppLogger.warn(LogTag, "Failed to collect Mihomo core logs", error)
+                if (error !is ConnectException && error.javaClass != lastFailure) {
+                    lastFailure = error.javaClass
+                    AndroidAppLogger.warn(LogTag, "Mihomo log stream failed", error)
                 }
             }
             if (!runtimeRunning()) return

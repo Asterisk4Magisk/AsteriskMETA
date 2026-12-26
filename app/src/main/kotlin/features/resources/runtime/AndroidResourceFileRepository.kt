@@ -138,7 +138,7 @@ internal class AndroidResourceFileRepository(
             if (error is CancellationException) {
                 throw error
             } else if (error is AndroidResourceFileDownloadCancelledException) {
-                AndroidResourceFileLogger.info("Resource file update cancelled")
+                AndroidResourceFileLogger.debug("Resource update cancelled")
                 val _ = runCatching { notifier.dismiss() }
             } else {
                 AndroidResourceFileLogger.error("Failed to update resource files", error)

@@ -14,7 +14,6 @@ import features.subscription.runtime.AndroidSubscriptionFetchOptions
 import features.subscription.runtime.toMihomoFetchOptions
 import features.subscription.SubscriptionSchedule
 import features.subscription.parseSubscriptionSchedule
-import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -90,6 +89,7 @@ internal suspend fun updateSubscriptions(
     profilePreparer: AndroidMihomoProfilePreparer,
     contentStore: MihomoProfileContentStore,
     fetchOptions: (MihomoProfileState) -> AndroidSubscriptionFetchOptions,
+    logFailures: Boolean = true,
     onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit = { _, _ -> },
     onProfileCompleted: (
         MihomoProfileState,
@@ -105,6 +105,7 @@ internal suspend fun updateSubscriptions(
             contentStore = contentStore,
             fetchOptions = fetchOptions,
             sequential = false,
+            logFailures = logFailures,
             profilesAlreadyLocked = false,
             onStage = onStage,
             onProfileCompleted = onProfileCompleted,
@@ -160,6 +161,7 @@ private suspend fun performSubscriptionUpdates(
     fetchOptions: (MihomoProfileState) -> AndroidSubscriptionFetchOptions,
     sequential: Boolean,
     profilesAlreadyLocked: Boolean,
+    logFailures: Boolean = true,
     onProfileStarted: (MihomoProfileState, Int, Int) -> Unit = { _, _, _ -> },
     onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit,
     onProfileCompleted: (
@@ -208,6 +210,14 @@ private suspend fun performSubscriptionUpdates(
                 error = stagedError?.cause ?: wrappedError,
             )
         }
+    }
+    if (logFailures && failures.isNotEmpty()) {
+        val first = failures.first()
+        AndroidAppLogger.warn(
+            LogTag,
+            "Subscription update failures | failed=${failures.size} total=${results.size} " +
+                "firstStage=${first.stage ?: "unknown"} firstType=${first.error.javaClass.simpleName}",
+        )
     }
     MihomoProfileSubscriptionUpdateResult(
         updates = updates,
@@ -295,14 +305,6 @@ private suspend fun updateMihomoProfile(
         throw error
     } catch (error: Throwable) {
         Result.failure(error)
-    }.also { result ->
-        result.exceptionOrNull()?.let { error ->
-            AndroidAppLogger.warn(
-                LogTag,
-                "Subscription update failed ${profile.logIdentity()}",
-                error,
-            )
-        }
     }
 }
 
@@ -453,16 +455,4 @@ internal fun subscriptionUpdateMessage(
         "profileCount" to result.updatedProfileCount,
         "failedCount" to result.failedProfileCount,
     )
-}
-
-private fun MihomoProfileState.logIdentity(): String {
-    return "profileId=$id profileName=${name.ifBlank { "<blank>" }} " +
-        "urlHost=${url.toLogHost()} userAgent=${userAgent.ifBlank { "<blank>" }}"
-}
-
-private fun String.toLogHost(): String {
-    return runCatching { URI(this).host }
-        .getOrNull()
-        ?.takeIf(String::isNotBlank)
-        ?: "<unknown>"
 }

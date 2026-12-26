@@ -71,6 +71,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.ConnectException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 import app.effects.MihomoRuntimeLifecycleTarget
 import app.effects.RuntimeObservation
@@ -121,8 +122,8 @@ internal class MihomoRuntimeRepository(
     private var proxySnapshotConfigKey: Int? = null
     private var proxySnapshotRevision = 0L
     private var proxySelectionAppliedRevision = 0L
-    @Volatile
-    private var lastLoggedRuntimeError = ""
+    // Independent endpoints can fail on the same poll. A successful request resets only its own warning.
+    private val loggedRuntimeErrors = ConcurrentHashMap<String, Class<out Throwable>>()
 
     val state: StateFlow<MihomoRuntimeState> = mutableState.asStateFlow()
 
@@ -186,7 +187,7 @@ internal class MihomoRuntimeRepository(
         val generation = synchronized(runtimeStateLock) {
             activeSignature = signature
             if (resetProxies) proxySnapshotConfigKey = null
-            lastLoggedRuntimeError = ""
+            loggedRuntimeErrors.clear()
             mutableState.update { current ->
                 current.copy(
                     running = true,
@@ -719,7 +720,7 @@ internal class MihomoRuntimeRepository(
             ensureInteractiveRuntime(appState, backend)
             val generation = currentRuntimeGeneration()
             client.getMemory(control, backend.useBridge()).takeIf { generation == currentRuntimeGeneration() }
-        }.onFailure { reportRuntimeError("Mihomo memory refresh", it) }.getOrNull()
+        }.also { reportRuntimeError("Mihomo memory refresh", it.exceptionOrNull()) }.getOrNull()
     }
 
     fun focusDelayTestGroup(groupName: String?) {
@@ -1171,10 +1172,7 @@ internal class MihomoRuntimeRepository(
                 publishedProfileFile().readText()
             }
             content?.loadMihomoProfileObject().orEmpty()
-        }.getOrElse {
-            AndroidAppLogger.warn(LogTag, "Group provider sources are unavailable")
-            emptyMap()
-        }
+        }.also { reportRuntimeError("Group provider lookup", it.exceptionOrNull()) }.getOrNull().orEmpty()
     }
 
     private suspend fun refreshProxySnapshot(
@@ -1212,10 +1210,8 @@ internal class MihomoRuntimeRepository(
                         !includeProviderNodes && previous != null && snapshot.hasRuleTarget(previous) -> previous
                         useBridge -> snapshot.profileRuleTarget(profile ?: loadProxyProfile(useBridge))
                         else -> runRuntimeRequest { snapshot.runtimeRuleTarget(client.getRules(control)) }
-                            .getOrElse {
-                                AndroidAppLogger.warn(LogTag, "Rule targets are unavailable")
-                                snapshot.profileRuleTarget(profile ?: loadProxyProfile(useBridge))
-                            }
+                            .also { reportRuntimeError("Mihomo API /rules", it.exceptionOrNull()) }
+                            .getOrElse { snapshot.profileRuleTarget(profile ?: loadProxyProfile(useBridge)) }
                     }
                     snapshot.copy(ruleTarget = target)
                 }
@@ -1250,9 +1246,9 @@ internal class MihomoRuntimeRepository(
                     }
                 }
                 if (!committed) return@withLock Result.success(Unit)
-                configs.exceptionOrNull()?.let { error -> reportRuntimeError("Mihomo API /configs", error) }
-                proxies.exceptionOrNull()?.let { error -> reportRuntimeError("Mihomo API /proxies", error) }
-                if (configs.isSuccess && proxies.isSuccess) lastLoggedRuntimeError = ""
+                reportRuntimeError("Mihomo API /configs", configs.exceptionOrNull())
+                reportRuntimeError("Mihomo API /proxies", proxies.exceptionOrNull())
+                loggedRuntimeErrors.remove("Mihomo runtime polling")
                 proxies.map { }
             } finally {
                 updateRuntimeStateIfCurrent(generation, configKey) { current ->
@@ -1304,22 +1300,19 @@ internal class MihomoRuntimeRepository(
             }
     }
 
-    private fun reportRuntimeError(source: String, error: Throwable) {
-        val message = DiagnosticRedaction.startFailureMessage(error)
-        if (error.isTransientControlConnectionFailure()) {
-            val signature = "Mihomo control API unavailable: $message"
-            if (signature != lastLoggedRuntimeError) {
-                lastLoggedRuntimeError = signature
-                AndroidAppLogger.debug(LogTag, signature)
-            }
+    private fun reportRuntimeError(source: String, error: Throwable?) {
+        if (error == null) {
+            loggedRuntimeErrors.remove(source)
             return
         }
-        val signature = "$source: $message"
-        if (signature == lastLoggedRuntimeError) {
-            return
+        val transient = error.isTransientControlConnectionFailure()
+        val type = if (transient) ConnectException::class.java else error.javaClass
+        if (loggedRuntimeErrors.put(source, type) == type) return
+        if (transient) {
+            AndroidAppLogger.debug(LogTag) { "$source unavailable | type=${type.simpleName}" }
+        } else {
+            AndroidAppLogger.warn(LogTag, "$source failed", error)
         }
-        lastLoggedRuntimeError = signature
-        AndroidAppLogger.warn(LogTag, "$source failed: $message")
     }
 
     private fun updateDelayTestProgress(

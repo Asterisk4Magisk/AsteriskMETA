@@ -53,7 +53,7 @@ internal class AndroidResourceFileStore(
             runCatching { restoreBundled(kind) }
                 .onFailure { error ->
                     AndroidResourceFileLogger.warn(
-                        "Failed to restore bundled resource file: ${kind.fileName}",
+                        "Bundled resource restore failed | kind=${kind.name}",
                         error,
                     )
                 }
@@ -304,7 +304,7 @@ private fun File.extractZipEntry(entryName: String, target: File): Boolean {
             false
         }
     }.onFailure { error ->
-        AndroidResourceFileLogger.warn("Failed to extract $entryName from $absolutePath", error)
+        AndroidResourceFileLogger.warn("Resource extraction failed | format=zip", error)
     }.getOrDefault(false)
 }
 
@@ -319,7 +319,7 @@ private fun File.extractGzip(target: File): Boolean {
         }
         true
     }.onFailure { error ->
-        AndroidResourceFileLogger.warn("Failed to extract gzip $absolutePath", error)
+        AndroidResourceFileLogger.warn("Resource extraction failed | format=gzip", error)
     }.getOrDefault(false)
 }
 

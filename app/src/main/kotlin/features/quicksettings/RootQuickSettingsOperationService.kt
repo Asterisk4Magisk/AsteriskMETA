@@ -68,7 +68,7 @@ internal class RootQuickSettingsOperationService : Service() {
                         stopFromNotification()
                     } else if (intent != null && intent.hasExtra(ShouldRunExtra) && runMode != RunModeVpnService) {
                         val _ = runCatching {
-                            AndroidAppLogger.info(LogTag, "root_tile_foreground runMode=$runMode shouldRun=$shouldRun")
+                            AndroidAppLogger.debug(LogTag) { "ROOT tile toggle | mode=$runMode | should_run=$shouldRun" }
                         }
                         ProxyQuickSettingsTileService.runToggle(this@RootQuickSettingsOperationService, runMode, shouldRun)
                     } else {

@@ -33,7 +33,7 @@ internal class MihomoCoreLogSubscriber {
                 }
             }.onFailure { error ->
                 if (error is CancellationException) throw error
-                AndroidAppLogger.warn(LogTag, "Failed to collect Mihomo core logs", error)
+                AndroidAppLogger.warn(LogTag, "Mihomo log stream failed", error)
             }
         }
     }

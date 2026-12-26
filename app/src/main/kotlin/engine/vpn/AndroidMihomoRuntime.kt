@@ -120,19 +120,23 @@ internal object AndroidMihomoRuntime {
             throw error
         }
         markProxyRunning(nativeTun = true)
-        AndroidAppLogger.info(LogTag, "Started mihomo VPN runtime with profile ${config.mihomoProfilePath}")
     }
 
     @Synchronized
-    fun startPreparedLocalProxy(
-        config: VpnServiceStartConfig,
-    ) {
+    fun startPreparedLocalProxy() {
         markProxyRunning(nativeTun = false)
-        AndroidAppLogger.info(LogTag, "Started mihomo VPN runtime without native TUN using profile ${config.mihomoProfilePath}")
     }
 
     @Synchronized
-    fun stop(resetCore: Boolean = true) {
+    fun stop(resetCore: Boolean = true): Boolean {
+        var stopped = true
+        fun cleanup(step: String, action: () -> Unit) {
+            runCatching(action).onFailure { error ->
+                stopped = false
+                AndroidAppLogger.warn(LogTag, "Mihomo cleanup failed | step=$step", error)
+            }
+        }
+
         if (!loaded) {
             serviceStartedElapsedMillis = 0L
             running = false
@@ -140,11 +144,10 @@ internal object AndroidMihomoRuntime {
             tunContextRunning = false
             activeProfile = null
             owner = MihomoRuntimeOwner.None
-            runCatching { Clash.setAgeSecretKey(null) }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to clear mihomo age secret key", error) }
+            cleanup("clear_age_key") { Clash.setAgeSecretKey(null) }
             coreLogSubscriber?.stop()
             coreLogSubscriber = null
-            return
+            return stopped
         }
         val shouldStopTun = nativeTunRunning
         val shouldStopTunContext = tunContextRunning
@@ -153,26 +156,18 @@ internal object AndroidMihomoRuntime {
         nativeTunRunning = false
         tunContextRunning = false
         owner = MihomoRuntimeOwner.None
-        if (shouldStopTun) {
-            runCatching { Clash.stopTun() }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to stop mihomo TUN runtime", error) }
-        }
-        if (shouldStopTunContext) {
-            runCatching { Clash.stopTunContext() }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to stop mihomo TUN context", error) }
-        }
+        if (shouldStopTun) cleanup("stop_tun") { Clash.stopTun() }
+        if (shouldStopTunContext) cleanup("stop_tun_context") { Clash.stopTunContext() }
         if (resetCore) {
-            runCatching { Clash.reset() }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to reset mihomo runtime", error) }
-            runCatching { Clash.clearSessionOverride() }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to clear mihomo session override", error) }
-            runCatching { Clash.setAgeSecretKey(null) }
-                .onFailure { error -> AndroidAppLogger.warn(LogTag, "Failed to clear mihomo age secret key", error) }
+            cleanup("reset") { Clash.reset() }
+            cleanup("clear_override") { Clash.clearSessionOverride() }
+            cleanup("clear_age_key") { Clash.setAgeSecretKey(null) }
             coreLogSubscriber?.stop()
             coreLogSubscriber = null
             loaded = false
             activeProfile = null
         }
+        return stopped
     }
 
     fun isLoaded(): Boolean {
@@ -268,8 +263,6 @@ internal object AndroidMihomoRuntime {
         nativeTunRunning = false
         tunContextRunning = tunCallbacks != null
         activeProfile = LoadedMihomoProfile(profileDir, profileContent, signature)
-        val source = if (profileContent == null) "file" else "memory"
-        AndroidAppLogger.info(LogTag, "Loaded mihomo runtime profile source=$source")
     }
 
     private fun syncCoreLogSubscriber(subscribe: Boolean) {

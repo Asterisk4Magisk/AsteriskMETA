@@ -5,7 +5,6 @@ package features.automation
 
 import app.AsteriskApplication
 import app.MihomoProfileType
-import features.logs.AndroidAppLogger
 import features.subscription.usecase.commitMihomoProfileSubscriptionUpdates
 import features.subscription.usecase.toSubscriptionFetchOptions
 import features.subscription.usecase.updateSubscriptions
@@ -22,6 +21,7 @@ internal suspend fun AsteriskApplication.updateBroadcastSubscriptions(progress: 
         val profile = stateStore.state.value.mihomoProfiles.firstOrNull { it.id == id } ?: continue
         if (profile.type != MihomoProfileType.Url || profile.url.isBlank()) continue
         val result = updateSubscriptions(
+            logFailures = false, // The worker reports the entire broadcast once.
             profiles = listOf(profile),
             profilePreparer = mihomoProfilePreparer,
             contentStore = mihomoProfileContentStore,
@@ -42,7 +42,6 @@ internal suspend fun AsteriskApplication.updateBroadcastSubscriptions(progress: 
         stateStore.awaitPersistence()
         progress.record(id.toString(), result.failures.isEmpty())
         failures += result.failedProfileCount
-        AndroidAppLogger.info("BroadcastControl", "Subscription item=$id success=${result.failures.isEmpty()}")
     }
     return failures == 0 && progress.succeeded()
 }

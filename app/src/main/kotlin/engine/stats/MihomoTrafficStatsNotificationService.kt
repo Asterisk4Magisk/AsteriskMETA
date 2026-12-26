@@ -165,6 +165,7 @@ class MihomoTrafficStatsNotificationService : Service() {
             var nodeName = runtime.nodeName.ifBlank { getString(R.string.proxy_traffic_stats_notification_title) }
             var lastNodeRefreshAt = 0L
             var consecutiveFailures = 0
+            var failureLogged = false
 
             while (currentCoroutineContext().isActive) {
                 val result = runCatching {
@@ -178,17 +179,24 @@ class MihomoTrafficStatsNotificationService : Service() {
                             lastNodeRefreshAt = now
                         }
                         publish { updateNotification(nodeName, accumulator.accept(sample)) }
+                        failureLogged = false
                     }
                 }
 
                 result.onFailure { error ->
                     if (error is CancellationException) throw error
-                    AndroidAppLogger.debug(LogTag, "Traffic stats notification stream failed: ${error.message}")
+                    if (!failureLogged) {
+                        failureLogged = true
+                        AndroidAppLogger.warn(LogTag, "Traffic stats update failed", error)
+                    }
                 }
                 currentCoroutineContext().ensureActive()
                 consecutiveFailures += 1
                 if (consecutiveFailures >= MaxConsecutiveFailures) {
-                    AndroidAppLogger.warn(LogTag, "Stopping traffic stats notification after repeated stream failures")
+                    AndroidAppLogger.warn(
+                        LogTag,
+                        "Traffic stats notification stopped | failures=$consecutiveFailures",
+                    )
                     publish {
                         stopStats()
                         // A newer start request keeps the service alive and is still

@@ -29,6 +29,7 @@ internal class AndroidMihomoPlatformContext private constructor(
     private val handler = Handler(worker.looper)
     private val networks = mutableMapOf<Network, MihomoDnsNetwork>()
     private var lastDns: String? = null
+    private var lastDnsFailure: Class<out Throwable>? = null
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -122,10 +123,21 @@ internal class AndroidMihomoPlatformContext private constructor(
         val snapshot = mihomoSystemDnsSnapshot(networks.map { [network, state] ->
             state.copy(active = network == activeNetwork)
         })
-        if (snapshot == lastDns) return
+        if (snapshot == lastDns) {
+            lastDnsFailure = null
+            return
+        }
         runCatching { Libclash.notifyDnsChanged(snapshot) }
-            .onSuccess { lastDns = snapshot }
-            .onFailure { AndroidAppLogger.warn(LogTag, "Failed to refresh Mihomo system DNS", it) }
+            .onSuccess {
+                lastDns = snapshot
+                lastDnsFailure = null
+            }
+            .onFailure { error ->
+                if (error.javaClass != lastDnsFailure) {
+                    lastDnsFailure = error.javaClass
+                    AndroidAppLogger.warn(LogTag, "Mihomo DNS refresh failed", error)
+                }
+            }
     }
 
     private fun emptyNetwork(network: Network) =

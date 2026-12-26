@@ -206,13 +206,13 @@ internal class MonitoringRepository(
             connection.id == connectionId
         }
         if (!connectionIsVisible) {
-            AndroidAppLogger.debug(LogTag, "Discarded close request for vanished connection: $connectionId")
+            AndroidAppLogger.debug(LogTag) { "Close skipped | Connection already closed" }
             return Result.success(Unit)
         }
         val result = mihomoRuntime.closeConnection(stateStore.state.value, connectionId)
         if (result.isFailure) return result.map { }
         if (result.getOrNull() == false) {
-            AndroidAppLogger.debug(LogTag, "Connection vanished before it could be closed: $connectionId")
+            AndroidAppLogger.debug(LogTag) { "Connection closed before request completed" }
         }
         refreshConnections()
         return Result.success(Unit)

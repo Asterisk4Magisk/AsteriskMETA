@@ -16,7 +16,7 @@ import java.net.URI
 internal suspend fun <T> ResourceFileUpdateOptions.withResourceProxy(request: (ProxyCredentials?) -> T): T {
     fun send(proxy: ProxyCredentials?): T {
         if (proxy != null) {
-            AndroidResourceFileLogger.info("Resource file update will use local proxy ${proxy.host}:${proxy.port}")
+            AndroidResourceFileLogger.debug("Downloading resource via local proxy")
         }
         return proxy.withProxyAuthenticator { request(proxy) }
     }

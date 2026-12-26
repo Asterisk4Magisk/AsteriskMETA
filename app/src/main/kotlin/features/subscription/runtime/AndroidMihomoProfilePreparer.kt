@@ -145,7 +145,7 @@ internal class AndroidMihomoProfilePreparer(
                 if (content != null && lastAction == FetchStatus.Action.Verifying &&
                     appContext.skipsBundledCoreConfigCheck(AndroidAppStateStore.get(appContext).state.value.runMode)
                 ) {
-                    AndroidAppLogger.warn(LogTag, "Bundled core check skipped for a custom ROOT core", error)
+                    AndroidAppLogger.debug(LogTag, "Bundled check skipped for custom ROOT core")
                     withContext(Dispatchers.IO) {
                         copyProcessingProvidersBack(processingDir = processingDir, dataDir = dataDir)
                     }

@@ -64,6 +64,7 @@ import app.modes.ProxyAppListModeGlobal
 import app.modes.ProxyAppListModeWhitelist
 import app.modes.RunModeVpnService
 import app.requiresGlobalProxyAppMode
+import features.logs.AndroidAppLogger
 import features.proxy.app.model.ProxyAppListItem
 import features.proxy.app.model.ProxyAppListUserSpaceTabUi
 import features.proxy.app.model.name
@@ -321,6 +322,9 @@ fun ProxyAppListPage(
                                                     }
                                                 }
                                                 val finalMatched = matchedEntries.values.toList()
+                                                AndroidAppLogger.debug("AppScanner") {
+                                                    "App scan completed | scanned=${snapshot.size} | matched=${finalMatched.size}"
+                                                }
                                                 val finalKeys = expandSelectionToSharedUids(finalMatched.map { it.key }, appSelectionKeyGroups)
                                                 updateAppState { state ->
                                                     if (state.proxyAppListMode != currentMode) return@updateAppState state
