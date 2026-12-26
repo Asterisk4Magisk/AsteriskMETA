@@ -3,14 +3,6 @@
 
 package features.mihomo
 
-internal data class MihomoCodeEditorBehavior(
-    val readOnly: Boolean,
-) {
-    val editable: Boolean = !readOnly
-    val enabled: Boolean = true
-    val selectionEnabled: Boolean = true
-}
-
 internal enum class MihomoCodeLanguage {
     JavaScript,
     Yaml,

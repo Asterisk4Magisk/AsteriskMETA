@@ -19,7 +19,7 @@ import features.subscription.usecase.prepareMihomoProfile
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import utils.resolveSubscriptionName
+import features.subscription.resolveSubscriptionName
 
 internal data class MihomoProfileSaveDraft(
     val desiredProfile: MihomoProfileState,
@@ -62,21 +62,23 @@ internal fun saveMihomoProfileRuleOverride(
 }
 
 internal sealed interface MihomoProfileSavePreparation {
+    val content: String?
+    val subscriptionInfo: MihomoSubscriptionInfo?
+    val remoteName: String?
+
     data class Success(
-        val content: String?,
-        val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        val updateIntervalMillis: Long? = null,
+        override val content: String?,
+        override val subscriptionInfo: MihomoSubscriptionInfo? = null,
         val synchronized: Boolean,
-        val remoteName: String? = null,
+        override val remoteName: String? = null,
     ) : MihomoProfileSavePreparation
 
     data class Failure(
         val stage: MihomoProfileSyncStage,
         val error: Throwable,
-        val content: String? = null,
-        val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        val updateIntervalMillis: Long? = null,
-        val remoteName: String? = null,
+        override val content: String? = null,
+        override val subscriptionInfo: MihomoSubscriptionInfo? = null,
+        override val remoteName: String? = null,
     ) : MihomoProfileSavePreparation
 }
 
@@ -113,7 +115,7 @@ internal class MihomoProfileSaveUseCase(
         val desired = draft.desiredProfile
         val original = draft.originalProfile
         val failed = preparation is MihomoProfileSavePreparation.Failure
-        val preparedContent = preparation.contentOrNull()
+        val preparedContent = preparation.content
         val urlChanged = original != null && desired.url != original.url
         val editsUrlContent = desired.type == MihomoProfileType.Url && draft.localContent != null
         val clearContent = when {
@@ -137,7 +139,7 @@ internal class MihomoProfileSaveUseCase(
                 )
             }
         }
-        val preparedSubscriptionInfo = preparation.subscriptionInfoOrNull()
+        val preparedSubscriptionInfo = preparation.subscriptionInfo
         val subscriptionInfo = when {
             preparedSubscriptionInfo != null -> preparedSubscriptionInfo
             desired.type == MihomoProfileType.Url && urlChanged && clearContent -> MihomoSubscriptionInfo()
@@ -153,7 +155,7 @@ internal class MihomoProfileSaveUseCase(
         }
         val name = resolveAutoAssignedName(
             draft = draft,
-            remoteName = preparation.remoteNameOrNull(),
+            remoteName = preparation.remoteName,
         ) ?: desired.name
         return desired.copy(
             name = name,
@@ -188,7 +190,6 @@ internal class MihomoProfileSaveUseCase(
             is MihomoProfilePreparation.Success -> MihomoProfileSavePreparation.Success(
                 content = result.content,
                 subscriptionInfo = result.subscriptionInfo,
-                updateIntervalMillis = result.updateIntervalMillis,
                 synchronized = true,
                 remoteName = result.remoteName,
             )
@@ -198,7 +199,6 @@ internal class MihomoProfileSaveUseCase(
                 error = result.error,
                 content = result.content,
                 subscriptionInfo = result.subscriptionInfo,
-                updateIntervalMillis = result.updateIntervalMillis,
                 remoteName = result.remoteName,
             )
         }
@@ -209,7 +209,7 @@ internal class MihomoProfileSaveUseCase(
      *
      * Returns `null` when the user supplied a name, so later saves never rename
      * the profile. Otherwise prefers the server's `Content-Disposition` filename
-     * and falls back to the URL host; see utils.SubscriptionNaming, shared with
+     * and falls back to the URL host; see features.subscription.SubscriptionNaming, shared with
      * AsteriskBOX's outbound group naming.
      */
     private fun resolveAutoAssignedName(
@@ -242,7 +242,6 @@ internal class MihomoProfileSaveUseCase(
         return when (val result = prepareProfile(draft.desiredProfile, content, fetchOptions, onStage)) {
             is MihomoProfilePreparation.Success -> MihomoProfileSavePreparation.Success(
                 content = content.takeIf { draft.contentChanged },
-                updateIntervalMillis = result.updateIntervalMillis,
                 synchronized = true,
             )
 
@@ -250,7 +249,6 @@ internal class MihomoProfileSaveUseCase(
                 stage = result.stage,
                 error = result.error,
                 content = content,
-                updateIntervalMillis = result.updateIntervalMillis,
             )
         }
     }
@@ -289,27 +287,6 @@ internal class MihomoProfileSaveUseCase(
                 formatDuplicateName = formatDuplicateName,
             )
         }
-    }
-}
-
-private fun MihomoProfileSavePreparation.contentOrNull(): String? {
-    return when (this) {
-        is MihomoProfileSavePreparation.Success -> content
-        is MihomoProfileSavePreparation.Failure -> content
-    }
-}
-
-private fun MihomoProfileSavePreparation.subscriptionInfoOrNull(): MihomoSubscriptionInfo? {
-    return when (this) {
-        is MihomoProfileSavePreparation.Success -> subscriptionInfo
-        is MihomoProfileSavePreparation.Failure -> subscriptionInfo
-    }
-}
-
-private fun MihomoProfileSavePreparation.remoteNameOrNull(): String? {
-    return when (this) {
-        is MihomoProfileSavePreparation.Success -> remoteName
-        is MihomoProfileSavePreparation.Failure -> remoteName
     }
 }
 

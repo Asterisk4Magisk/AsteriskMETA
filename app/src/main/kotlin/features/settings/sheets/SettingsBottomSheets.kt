@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import app.R
 import app.modes.MihomoTunStackMips
 import engine.mihomo.MihomoTunCongestionControllers
+import features.settings.SettingsDropdownRow
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.icons.AsteriskIcons as Icons
@@ -126,7 +127,7 @@ internal fun TunSettingsBottomSheet(
                     label = "tun-stack",
                 ) {
                     Column(Modifier.padding(bottom = 12.dp)) {
-                        WindowDropdownPreference(
+                        SettingsDropdownRow(
                             title = stringResource(R.string.settings_tun_stack),
                             icon = Icons.Rounded.AccountTree,
                             items = tunStackOptions,
@@ -139,7 +140,7 @@ internal fun TunSettingsBottomSheet(
                             exit = AsteriskMotion.contentExit(),
                             label = "tun-congestion-controller",
                         ) {
-                            WindowDropdownPreference(
+                            SettingsDropdownRow(
                                 title = stringResource(R.string.settings_tun_congestion_controller),
                                 icon = Icons.Rounded.Speed,
                                 items = MihomoTunCongestionControllers,

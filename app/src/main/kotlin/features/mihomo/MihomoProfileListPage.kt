@@ -1336,7 +1336,6 @@ private fun MihomoProfilePreviewEditor(
                 modifier = Modifier.fillMaxSize().then(editorModifier),
                 readOnly = onDismissRequest == null,
                 searchState = searchState,
-                showFormatButton = false,
             )
         }
     }

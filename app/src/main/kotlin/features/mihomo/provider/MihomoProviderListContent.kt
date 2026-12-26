@@ -143,35 +143,27 @@ internal fun MihomoProviderManagementList(
                     placementSpec = AsteriskMotion.spatial(),
                     fadeOutSpec = AsteriskMotion.effects(),
                 )
-                when (tab) {
-                    MihomoProviderManagementTab.Proxy -> MihomoProxyProviderCard(
-                        modifier = modifier,
-                        provider = provider,
-                        runtimeDetail = proxyRuntimeDetails[provider.name],
-                        refreshing = provider.name in refreshingNames,
-                        refreshEnabled = refreshEnabled,
-                        onClick = { onOpenProxy(provider) },
-                        onAction = { action ->
-                            when (action) {
-                                MihomoProviderAction.Preview -> onPreview(provider)
-                                MihomoProviderAction.Sync -> onRefresh(provider)
-                            }
-                        },
-                    )
-                    MihomoProviderManagementTab.Rule -> MihomoRuleProviderCard(
-                        modifier = modifier,
-                        provider = provider,
-                        runtimeSummary = currentRuleSummaries[provider.name],
-                        refreshing = provider.name in refreshingNames,
-                        refreshEnabled = refreshEnabled,
-                        onClick = { onPreview(provider) },
-                        onAction = { action ->
-                            when (action) {
-                                MihomoProviderAction.Preview -> onPreview(provider)
-                                MihomoProviderAction.Sync -> onRefresh(provider)
-                            }
-                        },
-                    )
+                val isProxy = tab == MihomoProviderManagementTab.Proxy
+                MihomoProviderCard(
+                    modifier = modifier,
+                    provider = provider,
+                    icon = if (isProxy) Icons.Rounded.CloudSync else Icons.Rounded.Description,
+                    refreshing = provider.name in refreshingNames,
+                    refreshEnabled = refreshEnabled,
+                    onClick = { if (isProxy) onOpenProxy(provider) else onPreview(provider) },
+                    onPreview = { onPreview(provider) },
+                    onRefresh = { onRefresh(provider) },
+                ) {
+                    when (tab) {
+                        MihomoProviderManagementTab.Proxy -> MihomoProxyProviderDetails(
+                            provider = provider,
+                            runtimeDetail = proxyRuntimeDetails[provider.name],
+                        )
+                        MihomoProviderManagementTab.Rule -> MihomoRuleProviderDetails(
+                            provider = provider,
+                            runtimeSummary = currentRuleSummaries[provider.name],
+                        )
+                    }
                 }
             }
         }
@@ -311,16 +303,17 @@ private fun ProviderStatusCard(
 private val ProviderStatusRowHeight = 24.dp
 
 @Composable
-private fun MihomoProxyProviderCard(
+private fun MihomoProviderCard(
     modifier: Modifier = Modifier,
     provider: MihomoProviderDeclaration,
-    runtimeDetail: MihomoProxyProviderRuntimeDetail?,
+    icon: ImageVector,
     refreshing: Boolean,
     refreshEnabled: Boolean,
     onClick: () -> Unit,
-    onAction: (MihomoProviderAction) -> Unit,
+    onPreview: () -> Unit,
+    onRefresh: () -> Unit,
+    details: @Composable () -> Unit,
 ) {
-    val vehicleText = runtimeDetail?.vehicleType?.ifBlank { null } ?: provider.vehicleType
     AsteriskExpressiveCard(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -336,7 +329,7 @@ private fun MihomoProxyProviderCard(
                 color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.CloudSync,
+                    imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.padding(12.dp).size(24.dp),
@@ -363,45 +356,50 @@ private fun MihomoProxyProviderCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                runtimeDetail?.subscriptionInfo
-                    ?.takeIf { info -> info.hasProviderTrafficInfo() }
-                    ?.let { info -> MihomoProxyProviderTrafficInfo(info = info) }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = provider.proxyRuntimeSummaryText(runtimeDetail),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    AsteriskInfoChip(text = vehicleText)
-                }
+                details()
             }
             ProviderCardActions(
                 refreshing = refreshing,
                 refreshEnabled = refreshEnabled,
-                onAction = onAction,
+                onPreview = onPreview,
+                onRefresh = onRefresh,
             )
         }
     }
 }
 
 @Composable
-private fun MihomoRuleProviderCard(
-    modifier: Modifier = Modifier,
+private fun MihomoProxyProviderDetails(
+    provider: MihomoProviderDeclaration,
+    runtimeDetail: MihomoProxyProviderRuntimeDetail?,
+) {
+    val vehicleText = runtimeDetail?.vehicleType?.ifBlank { null } ?: provider.vehicleType
+    runtimeDetail?.subscriptionInfo
+        ?.takeIf { info -> info.hasProviderTrafficInfo() }
+        ?.let { info -> MihomoProxyProviderTrafficInfo(info = info) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = provider.proxyRuntimeSummaryText(runtimeDetail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        AsteriskInfoChip(text = vehicleText)
+    }
+}
+
+@Composable
+private fun MihomoRuleProviderDetails(
     provider: MihomoProviderDeclaration,
     runtimeSummary: MihomoRuleProviderRuntimeSummary?,
-    refreshing: Boolean,
-    refreshEnabled: Boolean,
-    onClick: () -> Unit,
-    onAction: (MihomoProviderAction) -> Unit,
 ) {
     val metadata = provider.ruleMetadata
     val vehicleText = runtimeSummary?.vehicleType?.ifBlank { null } ?: provider.vehicleType
@@ -429,79 +427,26 @@ private fun MihomoRuleProviderCard(
         else -> stringResource(R.string.common_unavailable)
     }
 
-    AsteriskExpressiveCard(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        role = ExpressiveShapeRole.ContentCard,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    Text(
+        text = runtimeText,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 10.dp),
+    )
+    Row(
+        modifier = Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.secondaryContainer,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Description,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(12.dp).size(24.dp),
-                )
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = provider.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (provider.sourceSummary.isNotBlank()) {
-                    Text(
-                        text = provider.sourceSummary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    text = runtimeText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 10.dp),
-                )
-                Row(
-                    modifier = Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ruleProviderChipLabels(
-                        vehicle = vehicleText,
-                        behavior = behaviorText,
-                        format = formatText,
-                    ).forEach { label ->
-                        AsteriskInfoChip(text = label)
-                    }
-                }
-            }
-            ProviderCardActions(
-                refreshing = refreshing,
-                refreshEnabled = refreshEnabled,
-                onAction = onAction,
-            )
+        ruleProviderChipLabels(
+            vehicle = vehicleText,
+            behavior = behaviorText,
+            format = formatText,
+        ).forEach { label ->
+            AsteriskInfoChip(text = label)
         }
     }
-}
-
-private enum class MihomoProviderAction {
-    Preview,
-    Sync,
 }
 
 /** Refresh progress and the Preview/Sync overflow menu shared by proxy and rule provider cards. */
@@ -509,7 +454,8 @@ private enum class MihomoProviderAction {
 private fun ProviderCardActions(
     refreshing: Boolean,
     refreshEnabled: Boolean,
-    onAction: (MihomoProviderAction) -> Unit,
+    onPreview: () -> Unit,
+    onRefresh: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Spacer(modifier = Modifier.width(4.dp))
@@ -532,7 +478,7 @@ private fun ProviderCardActions(
                 text = { Text(stringResource(R.string.mihomo_profile_preview)) },
                 onClick = {
                     menuExpanded = false
-                    onAction(MihomoProviderAction.Preview)
+                    onPreview()
                 },
                 leadingIcon = { Icon(Icons.Rounded.Visibility, contentDescription = null) },
             )
@@ -541,7 +487,7 @@ private fun ProviderCardActions(
                     text = { Text(stringResource(R.string.mihomo_profile_sync)) },
                     onClick = {
                         menuExpanded = false
-                        onAction(MihomoProviderAction.Sync)
+                        onRefresh()
                     },
                     leadingIcon = { Icon(Icons.Rounded.Sync, contentDescription = null) },
                 )

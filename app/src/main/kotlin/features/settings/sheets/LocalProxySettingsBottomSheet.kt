@@ -15,6 +15,7 @@ import app.modes.RunModeBpf2Socks
 import app.modes.RunModeTproxy
 import app.modes.usesRootSocksBridge
 import features.settings.LocalProxySettingsDraft
+import features.settings.SettingsSwitchRow
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.icons.AsteriskIcons as Icons
@@ -113,14 +114,14 @@ internal fun LocalProxySettingsBottomSheet(
                     keyboardOptions = fiveDigitKeyboardOptions(),
                     sanitizeInput = ::sanitizeFiveDigitInput,
                 )
-                SwitchPreference(
+                SettingsSwitchRow(
                     title = stringResource(R.string.settings_local_proxy_dynamic_port),
                     icon = Icons.Rounded.Refresh,
                     summary = stringResource(R.string.settings_local_proxy_dynamic_port_summary),
                     checked = draft.enableDynamicPort,
                     onCheckedChange = { onDraftChange(draft.copy(enableDynamicPort = it)) },
                 )
-                SwitchPreference(
+                SettingsSwitchRow(
                     title = stringResource(R.string.settings_local_proxy_listen_all_interfaces),
                     icon = Icons.Rounded.Lan,
                     summary = stringResource(R.string.settings_local_proxy_listen_all_interfaces_summary),

@@ -886,7 +886,6 @@ fun MihomoOverrideScriptEditPage(
                         ) { modifier ->
                             JavaScriptCodeEditor(
                                 state = scriptEditorState,
-                                showFormatButton = false,
                                 searchState = codeSearch,
                                 modifier = modifier.then(editorModifier),
                             )
@@ -1072,7 +1071,6 @@ private fun MihomoOverrideScriptDebugDialog(
                     if (showingOutput) {
                         YamlCodeEditor(
                             state = outputEditorState,
-                            showFormatButton = false,
                             searchState = searchState,
                             modifier = Modifier.fillMaxSize().then(editorModifier),
                         )

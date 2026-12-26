@@ -3,6 +3,7 @@
 
 package utils
 
+import java.security.MessageDigest
 import kotlin.io.encoding.Base64
 
 internal fun ByteArray.encodeBase64(): String {
@@ -23,3 +24,8 @@ internal fun String.decodeBase64StringOrNull(): String? {
     return decodeBase64OrNull()?.toString(Charsets.UTF_8)
 }
 
+internal fun ByteArray.sha256Digest(): ByteArray = MessageDigest.getInstance("SHA-256").digest(this)
+
+internal fun ByteArray.sha256Hex(): String = sha256Digest().toHexString()
+
+internal fun String.sha256Hex(): String = toByteArray(Charsets.UTF_8).sha256Hex()

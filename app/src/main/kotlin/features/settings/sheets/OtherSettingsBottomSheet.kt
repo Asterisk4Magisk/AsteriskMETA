@@ -26,6 +26,8 @@ import engine.mihomo.MihomoGeodataLoaderValues
 import engine.mihomo.normalizeMihomoGeodataLoader
 import engine.network.toPortOrNull
 import features.settings.OtherSettingsDraft
+import features.settings.SettingsDropdownRow
+import features.settings.SettingsSwitchRow
 import java.util.UUID
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
@@ -80,14 +82,14 @@ internal fun OtherSettingsBottomSheet(
         key(show) {
             SettingsSheetContent {
                 SettingsSheetSection(title = stringResource(R.string.settings_other_section_geodata)) {
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_geodata_mode),
                         icon = Icons.Rounded.Public,
                         summary = stringResource(R.string.settings_geodata_mode_summary),
                         checked = draft.enableGeodataMode,
                         onCheckedChange = { onDraftChange(draft.copy(enableGeodataMode = it)) },
                     )
-                    WindowDropdownPreference(
+                    SettingsDropdownRow(
                         title = stringResource(R.string.settings_geodata_loader),
                         icon = Icons.Rounded.Storage,
                         summary = stringResource(R.string.settings_geodata_loader_summary),
@@ -98,7 +100,7 @@ internal fun OtherSettingsBottomSheet(
                 }
 
                 SettingsSheetSection(title = stringResource(R.string.settings_other_section_process)) {
-                    WindowDropdownPreference(
+                    SettingsDropdownRow(
                         title = stringResource(R.string.settings_other_find_process_mode),
                         icon = Icons.Rounded.Apps,
                         summary = stringResource(R.string.settings_other_find_process_mode_summary),
@@ -110,7 +112,7 @@ internal fun OtherSettingsBottomSheet(
 
                 // The VPN core only serves the app's controller socket, so these keys would have no effect.
                 if (showExternalControl) SettingsSheetSection(title = stringResource(R.string.settings_other_section_external_control)) {
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_other_controller_port_fixed),
                         icon = Icons.Rounded.Lock,
                         summary = stringResource(R.string.settings_other_controller_port_fixed_summary),
@@ -159,14 +161,14 @@ internal fun OtherSettingsBottomSheet(
                             },
                         )
                     }
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_other_controller_listen_all_interfaces),
                         icon = Icons.Rounded.Lan,
                         summary = stringResource(R.string.settings_other_controller_listen_all_interfaces_summary),
                         checked = draft.mihomoControlListenAllInterfaces,
                         onCheckedChange = { onDraftChange(draft.copy(mihomoControlListenAllInterfaces = it)) },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_other_controller_cors_allow_private_network),
                         icon = Icons.Rounded.Security,
                         summary = stringResource(R.string.settings_other_controller_cors_allow_private_network_summary),
@@ -184,7 +186,7 @@ internal fun OtherSettingsBottomSheet(
                         validateInput = { if (isControllerCorsOrigin(it)) null else originInvalidMessage },
                     )
                     Spacer(Modifier.height(8.dp))
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_other_external_ui_override),
                         icon = Icons.Rounded.Language,
                         summary = stringResource(R.string.settings_other_external_ui_override_summary),

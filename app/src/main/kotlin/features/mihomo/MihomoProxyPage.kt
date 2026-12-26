@@ -185,6 +185,14 @@ private fun MihomoRuntimeState.toProxyPageRuntimeState() = MihomoProxyPageRuntim
     lastError = lastError,
 )
 
+private class MihomoProxyPageRefreshOwnership {
+    private var refreshId = 0L
+
+    fun beginRefresh(): Long = ++refreshId
+
+    fun isCurrent(candidateRefreshId: Long): Boolean = candidateRefreshId == refreshId
+}
+
 private data class MihomoProviderDetectionSignature(
     val profileId: Int,
     val contentSha256: String,

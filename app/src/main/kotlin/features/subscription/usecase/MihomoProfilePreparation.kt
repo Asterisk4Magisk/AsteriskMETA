@@ -21,7 +21,6 @@ internal sealed interface MihomoProfilePreparation {
     data class Success(
         val content: String,
         val subscriptionInfo: MihomoSubscriptionInfo,
-        val updateIntervalMillis: Long? = null,
         val remoteName: String? = null,
     ) : MihomoProfilePreparation
 
@@ -30,7 +29,6 @@ internal sealed interface MihomoProfilePreparation {
         val error: Throwable,
         val content: String? = null,
         val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        val updateIntervalMillis: Long? = null,
         val remoteName: String? = null,
     ) : MihomoProfilePreparation
 }
@@ -58,7 +56,6 @@ internal suspend fun prepareMihomoProfile(
         is AndroidMihomoProfilePreparation.Success -> MihomoProfilePreparation.Success(
             content = result.content,
             subscriptionInfo = result.subscriptionInfo,
-            updateIntervalMillis = result.updateIntervalMillis,
             remoteName = result.remoteName,
         )
 
@@ -67,7 +64,6 @@ internal suspend fun prepareMihomoProfile(
             error = result.error,
             content = result.content,
             subscriptionInfo = result.subscriptionInfo,
-            updateIntervalMillis = result.updateIntervalMillis,
             remoteName = result.remoteName,
         )
     }

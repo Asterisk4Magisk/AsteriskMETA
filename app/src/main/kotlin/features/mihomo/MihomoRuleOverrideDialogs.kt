@@ -263,7 +263,6 @@ internal fun MihomoRuleOverridePreviewDialog(
             ) { modifier ->
                 YamlCodeEditor(
                     state = editorState,
-                    showFormatButton = false,
                     searchState = searchState,
                     modifier = modifier.then(editorModifier),
                 )

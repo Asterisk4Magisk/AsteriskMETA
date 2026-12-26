@@ -4,6 +4,7 @@
 package features.settings.sheets
 
 import android.os.Build
+import features.settings.SettingsSwitchRow
 import features.settings.servicecontrol.ServiceControlKeyguardRule
 import features.settings.servicecontrol.supportsKeyguardControl
 import features.settings.servicecontrol.withRule
@@ -84,14 +85,14 @@ internal fun ServiceControlBottomSheet(
         key(show) {
             SettingsSheetContent {
                 ServiceControlSection(stringResource(R.string.common_basic)) {
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_service_control_enable),
                         summary = stringResource(R.string.settings_service_control_enable_summary),
                         icon = Icons.Rounded.PowerSettingsNew,
                         checked = draft.enabled,
                         onCheckedChange = { onDraftChange(draft.copy(enabled = it)) },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_service_control_schedule_enable),
                         icon = Icons.Rounded.Sync,
                         checked = draft.schedule.enabled,
@@ -100,7 +101,7 @@ internal fun ServiceControlBottomSheet(
                             onDraftChange(draft.copy(schedule = draft.schedule.copy(enabled = it)))
                         },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_service_control_wifi_enable),
                         icon = Icons.Rounded.Wifi,
                         checked = draft.wifi.enabled,
@@ -110,7 +111,7 @@ internal fun ServiceControlBottomSheet(
                         },
                     )
                     if (keyguardSupported) {
-                        SwitchPreference(
+                        SettingsSwitchRow(
                             title = stringResource(R.string.settings_service_control_keyguard_enable),
                             icon = Icons.Rounded.Lock,
                             checked = draft.keyguard.enabled,
@@ -194,7 +195,7 @@ internal fun ServiceControlBottomSheet(
                                     ServiceControlKeyguardRule.UnlockStart -> R.string.settings_service_control_unlock_start to draft.keyguard.unlockStart
                                     ServiceControlKeyguardRule.UnlockStop -> R.string.settings_service_control_unlock_stop to draft.keyguard.unlockStop
                                 }
-                                SwitchPreference(
+                                SettingsSwitchRow(
                                     title = stringResource(title),
                                     icon = Icons.Rounded.Lock,
                                     checked = checked,
@@ -244,7 +245,7 @@ private fun ServiceControlRuleEditor(
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        SwitchPreference(
+        SettingsSwitchRow(
             title = title,
             icon = Icons.Rounded.Wifi,
             checked = rule.enabled,

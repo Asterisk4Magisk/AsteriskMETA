@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.R
+import features.settings.SettingsDropdownRow
+import features.settings.SettingsSwitchRow
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.icons.AsteriskIcons as Icons
@@ -98,21 +100,21 @@ internal fun SnifferSettingsBottomSheet(
         key(show) {
             SettingsSheetContent {
                 SettingsSheetSection(title = stringResource(R.string.common_basic)) {
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_sniffer_override),
                         icon = Icons.Rounded.Tune,
                         summary = stringResource(R.string.settings_sniffer_override_summary),
                         checked = draft.overrideSniffer,
                         onCheckedChange = { onDraftChange(draft.copy(overrideSniffer = it)) },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_sniffer_enable),
                         icon = Icons.Rounded.TravelExplore,
                         summary = stringResource(R.string.settings_sniffer_summary),
                         checked = draft.enableSniffer,
                         onCheckedChange = { onDraftChange(draft.copy(enableSniffer = it)) },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_sniffer_override_destination),
                         icon = Icons.AutoMirrored.Rounded.AltRoute,
                         summary = stringResource(R.string.settings_sniffer_override_destination_summary),
@@ -121,14 +123,14 @@ internal fun SnifferSettingsBottomSheet(
                             onDraftChange(draft.copy(enableSnifferOverrideDestination = it))
                         },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_sniffer_force_dns_mapping),
                         icon = Icons.Rounded.Dns,
                         summary = stringResource(R.string.settings_sniffer_force_dns_mapping_summary),
                         checked = draft.snifferForceDnsMapping,
                         onCheckedChange = { onDraftChange(draft.copy(snifferForceDnsMapping = it)) },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_sniffer_parse_pure_ip),
                         icon = Icons.Rounded.Public,
                         summary = stringResource(R.string.settings_sniffer_parse_pure_ip_summary),
@@ -258,7 +260,7 @@ private fun SnifferProtocolFields(
     onOverrideModeChange: (Int) -> Unit,
     portInvalidMessage: String,
 ) {
-    WindowDropdownPreference(
+    SettingsDropdownRow(
         title = overrideTitle,
         icon = overrideIcon,
         items = overrideOptions,

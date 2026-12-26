@@ -11,33 +11,26 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
-internal enum class MainTransitionDirection { Backward, None, Forward }
-
-internal data class MainDestinationSelection(
-    val current: MainDestination,
-    val previous: MainDestination = current,
+internal enum class MainDestination(
+    val id: String,
 ) {
-    val direction: MainTransitionDirection
-        get() = when {
-            current.index > previous.index -> MainTransitionDirection.Forward
-            current.index < previous.index -> MainTransitionDirection.Backward
-            else -> MainTransitionDirection.None
-        }
+    Home("home"),
+    Proxies("proxies"),
+    Configurations("configurations"),
+    Settings("settings"),
+    ;
 
-    fun select(target: MainDestination): MainDestinationSelection =
-        if (target == current) this else MainDestinationSelection(current = target, previous = current)
+    val index: Int
+        get() = ordinal
 }
 
 @Stable
 internal class MainDestinationState(initialDestination: MainDestination = MainDestination.Home) {
-    var selection by mutableStateOf(MainDestinationSelection(initialDestination))
+    var current by mutableStateOf(initialDestination)
         private set
 
-    val current: MainDestination
-        get() = selection.current
-
     fun select(destination: MainDestination) {
-        selection = selection.select(destination)
+        current = destination
     }
 }
 

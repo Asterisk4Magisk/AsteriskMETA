@@ -25,6 +25,7 @@ import features.settings.ConnectionTestTimeoutBounds
 import features.settings.ConnectionTestTimeoutStepMillis
 import app.R
 import features.settings.ConnectionTestSettingsDraft
+import features.settings.SettingsSwitchRow
 import features.settings.isValidConnectionTestUrl
 import kotlin.math.roundToInt
 import ui.components.AsteriskCancelButton
@@ -97,7 +98,7 @@ internal fun ConnectionTestSettingsBottomSheet(
                     steps = (ConnectionTestTimeoutBounds.max - ConnectionTestTimeoutBounds.min) /
                         ConnectionTestTimeoutStepMillis - 1,
                 )
-                SwitchPreference(
+                SettingsSwitchRow(
                     title = stringResource(R.string.connection_test_override_unified_delay),
                     icon = Icons.Rounded.Speed,
                     summary = stringResource(

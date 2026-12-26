@@ -63,6 +63,9 @@ internal data class MihomoRawConfigSnapshot(
     val controller: MihomoRawControllerConfig = MihomoRawControllerConfig(),
 )
 
+internal fun MihomoRawConfigSnapshot?.runtimeIpv6Enabled(applicationValue: Boolean): Boolean =
+    if (this == null) applicationValue else ipv6.value == true
+
 internal data class MihomoRawConfigParseResult(
     val snapshot: MihomoRawConfigSnapshot? = null,
     val error: String? = null,

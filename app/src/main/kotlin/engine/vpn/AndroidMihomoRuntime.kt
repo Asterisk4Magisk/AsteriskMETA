@@ -313,6 +313,14 @@ private fun setRuntimeAgeSecretKey(ageSecretKey: String) {
     Clash.setAgeSecretKey(ageSecretKey.trim().takeIf(String::isNotBlank))
 }
 
+private enum class MihomoRuntimeOwner {
+    None,
+    Standby,
+    ProxyService,
+}
+
+private fun MihomoRuntimeOwner.canLifecycleRelease(): Boolean = this == MihomoRuntimeOwner.Standby
+
 private data class TunCallbacks(
     val markSocket: (Int) -> Boolean,
     val querySocketUid: (protocol: Int, source: InetSocketAddress, target: InetSocketAddress) -> Int,

@@ -17,6 +17,8 @@ import engine.root.runtime.RootRequestedAction
 import engine.root.runtime.RootSupervisorController
 import engine.root.runtime.toAppLogMessage
 import features.logs.AndroidAppLogger
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import system.AndroidRootShellGateway
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -149,6 +151,23 @@ internal sealed interface RootBootScriptResult {
     data object RootUnavailable : RootBootScriptResult
 
     data class Failed(val error: Throwable) : RootBootScriptResult
+}
+
+internal class RootBootScriptOperationGate(
+    private val lifecycleLock: ProxyLifecycleLock,
+) {
+    private val mutex = Mutex()
+
+    /** Boot script removal touches no runtime configuration file. */
+    suspend fun <T> exclusive(action: suspend () -> T): T =
+        mutex.withLock { action() }
+
+    /**
+     * Boot publication writes the runtime configuration a running or launching cycle reads,
+     * so it waits for any lifecycle operation. The lifecycle lock is always taken first.
+     */
+    suspend fun <T> exclusiveWithLifecycle(action: suspend () -> T): T =
+        lifecycleLock.withLifecycleLock { mutex.withLock { action() } }
 }
 
 private const val RootBootLogTag = "RootBootScript"

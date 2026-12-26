@@ -59,62 +59,6 @@ internal val LocalSettingsSearchQuery = compositionLocalOf { "" }
 internal val LocalRawConfigState = compositionLocalOf { SettingsRawConfigState(enabled = false) }
 
 @Composable
-internal fun SmallTitle(text: String) = SettingsSectionTitle(text)
-
-@Composable
-internal fun ArrowPreference(
-    title: String,
-    onClick: () -> Unit,
-    summary: String = "",
-    icon: ImageVector = Icons.Rounded.Tune,
-    enabled: Boolean = true,
-    accent: IconAccent = IconAccent.Surface,
-) = SettingsActionRow(
-    title = title,
-    summary = summary,
-    icon = icon,
-    onClick = onClick,
-    enabled = enabled,
-    accent = accent,
-)
-
-@Composable
-internal fun SwitchPreference(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    summary: String = "",
-    icon: ImageVector = Icons.Rounded.Tune,
-    accent: IconAccent = IconAccent.Surface,
-) = SettingsSwitchRow(
-    accent = accent,
-    title = title,
-    summary = summary,
-    icon = icon,
-    checked = checked,
-    onCheckedChange = onCheckedChange,
-)
-
-@Composable
-internal fun OverlayDropdownPreference(
-    title: String,
-    items: List<String>,
-    selectedIndex: Int,
-    onSelectedIndexChange: (Int) -> Unit,
-    summary: String = "",
-    icon: ImageVector = Icons.Rounded.Tune,
-    accent: IconAccent = IconAccent.Surface,
-) = SettingsDropdownRow(
-    accent = accent,
-    title = title,
-    summary = summary,
-    icon = icon,
-    items = items,
-    selectedIndex = selectedIndex,
-    onSelectedIndexChange = onSelectedIndexChange,
-)
-
-@Composable
 internal fun SettingsSearchProvider(query: String, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSettingsSearchQuery provides query, content = content)
 }

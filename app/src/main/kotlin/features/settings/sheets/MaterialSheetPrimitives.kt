@@ -16,8 +16,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import features.settings.SettingsDropdownRow
-import features.settings.SettingsSwitchRow
 import ui.components.AsteriskModalBottomSheet
 import ui.components.AsteriskActionButton
 
@@ -67,44 +65,6 @@ internal fun TextButton(
         icon = icon,
         onClick = onClick,
         enabled = enabled,
-    )
-}
-
-@Composable
-internal fun WindowDropdownPreference(
-    title: String,
-    icon: ImageVector,
-    items: List<String>,
-    selectedIndex: Int,
-    onSelectedIndexChange: (Int) -> Unit,
-    summary: String = "",
-) {
-    SettingsDropdownRow(
-        title = title,
-        summary = summary,
-        icon = icon,
-        items = items,
-        selectedIndex = selectedIndex,
-        onSelectedIndexChange = onSelectedIndexChange,
-    )
-}
-
-@Composable
-internal fun SwitchPreference(
-    title: String,
-    icon: ImageVector,
-    summary: String = "",
-    checked: Boolean,
-    enabled: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    SettingsSwitchRow(
-        title = title,
-        summary = summary,
-        icon = icon,
-        checked = checked,
-        enabled = enabled,
-        onCheckedChange = onCheckedChange,
     )
 }
 

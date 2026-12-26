@@ -69,7 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ui.KeyColors
-import ui.components.AsteriskContentHeader
+import ui.components.AsteriskStatusRow
 import ui.components.AsteriskScaffold
 import ui.components.AsteriskSearchTopAppBar
 import ui.layout.canShowTwoColumns
@@ -814,7 +814,7 @@ private fun SettingsSearchStatus(
     modifier: Modifier = Modifier,
 ) {
     val summary = when (state.status) {
-        SettingsSearchFocusStatus.Idle -> null
+        SettingsSearchFocusStatus.Idle -> return
         SettingsSearchFocusStatus.Matches -> pluralStringResource(
             R.plurals.settings_search_match_count,
             state.matchCount,
@@ -822,8 +822,8 @@ private fun SettingsSearchStatus(
         )
         SettingsSearchFocusStatus.NoResults -> stringResource(R.string.common_no_matches)
     }
-    AsteriskContentHeader(
+    AsteriskStatusRow(
         status = summary,
         modifier = modifier,
-    ) {}
+    )
 }

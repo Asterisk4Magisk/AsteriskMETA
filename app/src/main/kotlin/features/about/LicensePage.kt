@@ -37,7 +37,7 @@ import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
 import ui.layout.SingleColumnPageMaxWidth
 import ui.layout.singleColumnPageWidth
-import ui.components.AsteriskContentHeader
+import ui.components.AsteriskStatusRow
 
 private sealed interface LicenseLoadState {
     data object Loading : LicenseLoadState
@@ -141,7 +141,7 @@ private fun LicenseLoadStatus(
         is LicenseLoadState.Failed -> loadState.message.ifBlank { stringResource(R.string.license_load_failed) }
         is LicenseLoadState.Ready -> return
     }
-    AsteriskContentHeader(
+    AsteriskStatusRow(
         status = summary,
         controls = {
             when (loadState) {
@@ -155,5 +155,5 @@ private fun LicenseLoadStatus(
                 is LicenseLoadState.Ready -> Unit
             }
         },
-    ) {}
+    )
 }

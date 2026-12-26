@@ -181,7 +181,6 @@ private fun ProviderPreviewTextContent(
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             YamlCodeEditor(
                 state = state,
-                showFormatButton = false,
                 searchState = searchState,
                 modifier = Modifier.fillMaxSize().then(modifier),
             )

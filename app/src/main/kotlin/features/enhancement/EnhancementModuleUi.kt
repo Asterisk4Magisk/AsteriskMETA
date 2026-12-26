@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0
 package features.enhancement
 
+import features.settings.SettingsSwitchRow
 import kotlin.coroutines.cancellation.CancellationException
 
 import androidx.compose.runtime.Composable
@@ -17,7 +18,6 @@ import app.LocalAppServices
 import app.LocalAppStateStore
 import app.R
 import app.modes.supportsAppListEnhancement
-import features.settings.SwitchPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import ui.components.IconAccent
@@ -54,7 +54,7 @@ internal fun EnhancementModulePreference() {
     LaunchedEffect(appState.runMode) {
         pendingInstall = null
     }
-    SwitchPreference(
+    SettingsSwitchRow(
         title = stringResource(R.string.settings_app_list_enhancement),
         icon = Icons.Rounded.Apps,
         accent = IconAccent.MaskPurple,

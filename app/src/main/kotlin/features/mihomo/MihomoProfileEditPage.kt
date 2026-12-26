@@ -709,7 +709,6 @@ fun MihomoProfileEditPage(
                                         modifier = modifier.then(editorModifier),
                                         readOnly = saving,
                                         searchState = codeSearch,
-                                        showFormatButton = false,
                                     )
                                 }
                             }

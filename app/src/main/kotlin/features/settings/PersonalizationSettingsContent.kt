@@ -127,7 +127,7 @@ internal fun PersonalizationSettingsContent(
         selectedIndex = quickSettingsTileLongPress,
         onSelectedIndexChange = onQuickSettingsTileLongPressChange,
     )
-    SwitchPreference(
+    SettingsSwitchRow(
         title = stringResource(R.string.settings_auto_hide_navigation_bar),
         summary = stringResource(R.string.settings_auto_hide_navigation_bar_summary),
         icon = Icons.Rounded.ExpandMore,

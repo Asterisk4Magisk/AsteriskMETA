@@ -29,7 +29,7 @@ internal fun AsteriskStatusCard(
     modifier: Modifier = Modifier,
     status: String? = null,
     compactStatus: Boolean = false,
-    controls: @Composable RowScope.() -> Unit = EmptyStatusCardControls,
+    controls: (@Composable RowScope.() -> Unit)? = null,
     statusRowOffset: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -39,33 +39,48 @@ internal fun AsteriskStatusCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             content()
-            if (status != null || controls !== EmptyStatusCardControls) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = if (compactStatus) 0.dp else 40.dp)
-                        .offset(y = statusRowOffset),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = if (compactStatus) Alignment.Bottom else Alignment.CenterVertically,
-                ) {
-                    if (status == null) {
-                        Spacer(Modifier.weight(1f))
-                    } else {
-                        Text(
-                            text = status,
-                            modifier = if (compactStatus) {
-                                Modifier.weight(1f).alignByBaseline()
-                            } else {
-                                Modifier.weight(1f)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    controls()
-                }
-            }
+            AsteriskStatusRow(
+                status = status,
+                compactStatus = compactStatus,
+                statusRowOffset = statusRowOffset,
+                controls = controls,
+            )
         }
+    }
+}
+
+@Composable
+internal fun AsteriskStatusRow(
+    status: String?,
+    modifier: Modifier = Modifier,
+    compactStatus: Boolean = false,
+    statusRowOffset: Dp = 0.dp,
+    controls: (@Composable RowScope.() -> Unit)? = null,
+) {
+    if (status == null && controls == null) return
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = if (compactStatus) 0.dp else 40.dp)
+            .offset(y = statusRowOffset),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = if (compactStatus) Alignment.Bottom else Alignment.CenterVertically,
+    ) {
+        if (status == null) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            Text(
+                text = status,
+                modifier = if (compactStatus) {
+                    Modifier.weight(1f).alignByBaseline()
+                } else {
+                    Modifier.weight(1f)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        controls?.invoke(this)
     }
 }
 
@@ -95,5 +110,3 @@ internal fun AsteriskStatusCardHeader(
         )
     }
 }
-
-private val EmptyStatusCardControls: @Composable RowScope.() -> Unit = {}

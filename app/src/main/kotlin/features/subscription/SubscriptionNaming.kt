@@ -1,9 +1,10 @@
 // Copyright 2026, AsteriskMETA contributors
 // SPDX-License-Identifier: GPL-3.0
 
-package utils
+package features.subscription
 
 import java.net.URI
+import utils.decodeUrlComponentPreservingPlus
 
 /**
  * Resolve a display name for a subscription profile from a remote HTTP response.

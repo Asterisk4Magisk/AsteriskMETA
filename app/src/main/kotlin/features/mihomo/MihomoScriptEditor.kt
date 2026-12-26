@@ -8,7 +8,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.LocalAppServices
@@ -23,9 +22,7 @@ import android.view.ViewGroup
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,7 +33,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
@@ -154,14 +150,12 @@ internal fun JavaScriptCodeEditor(
     modifier: Modifier = Modifier,
     readOnly: Boolean = false,
     searchState: AsteriskCodeSearchState? = null,
-    showFormatButton: Boolean = true,
 ) {
     SoraCodeEditor(
         state = state,
         language = MihomoCodeLanguage.JavaScript,
         searchState = searchState,
         readOnly = readOnly,
-        showFormatButton = showFormatButton,
         modifier = modifier,
     )
 }
@@ -172,12 +166,10 @@ internal fun YamlCodeEditor(
     modifier: Modifier = Modifier,
     readOnly: Boolean = false,
     searchState: AsteriskCodeSearchState? = null,
-    showFormatButton: Boolean = true,
 ) {
     SoraCodeEditor(
         state = state,
         language = MihomoCodeLanguage.Yaml,
-        showFormatButton = showFormatButton,
         searchState = searchState,
         readOnly = readOnly,
         modifier = modifier,
@@ -207,7 +199,6 @@ private fun SoraCodeEditor(
     readOnly: Boolean,
     modifier: Modifier = Modifier,
     searchState: AsteriskCodeSearchState? = null,
-    showFormatButton: Boolean = true,
 ) {
     val focusManager = LocalFocusManager.current
     val colors = rememberCodeEditorColors()
@@ -227,55 +218,43 @@ private fun SoraCodeEditor(
         color = colors.background,
         border = BorderStroke(borderWidth, borderColor),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            AndroidView(
-                factory = { context ->
-                    MihomoSoraEditor(context).also { editor ->
-                        if (searchState != null) {
-                            // Sora ignores extra scroll space for WRAP_CONTENT; the reader fills this viewport.
-                            editor.layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                            )
-                        }
-                        editor.configure(language, colors, colorScheme)
-                        editor.bindState(state, focusManager)
-                        editor.bindSearchState(searchState)
+        AndroidView(
+            factory = { context ->
+                MihomoSoraEditor(context).also { editor ->
+                    if (searchState != null) {
+                        // Sora ignores extra scroll space for WRAP_CONTENT; the reader fills this viewport.
+                        editor.layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                        )
                     }
-                },
-                update = { editor ->
+                    editor.configure(language, colors, colorScheme)
                     editor.bindState(state, focusManager)
                     editor.bindSearchState(searchState)
-                    editor.updateLanguage(language)
-                    if (editor.colorScheme !== colorScheme) {
-                        editor.colorScheme = colorScheme
-                    }
-                    val behavior = MihomoCodeEditorBehavior(readOnly)
-                    editor.isEnabled = behavior.enabled
-                    editor.isFocusable = behavior.selectionEnabled
-                    editor.isFocusableInTouchMode = behavior.selectionEnabled
-                    // Sora hides the IME whenever setEditable(false) is called, including unchanged updates.
-                    if (editor.isEditable != behavior.editable) editor.isEditable = behavior.editable
-                    searchState?.updateEditable(editor)
-                },
-                onRelease = { editor ->
-                    editor.bindSearchState(null)
-                    editor.bindState(null, focusManager)
-                    editor.release()
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (!readOnly && showFormatButton && language != null) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
-                    shape = AsteriskShapeTokens.InnerContainer,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    tonalElevation = 3.dp,
-                ) {
-                    MihomoCodeFormatButton(state, language, readOnly)
                 }
-            }
-        }
+            },
+            update = { editor ->
+                editor.bindState(state, focusManager)
+                editor.bindSearchState(searchState)
+                editor.updateLanguage(language)
+                if (editor.colorScheme !== colorScheme) {
+                    editor.colorScheme = colorScheme
+                }
+                val editable = !readOnly
+                editor.isEnabled = true
+                editor.isFocusable = true
+                editor.isFocusableInTouchMode = true
+                // isEditable also becomes false during layout. Compare the configured flag instead.
+                if (editor.editable != editable) editor.isEditable = editable
+                searchState?.updateEditable(editor)
+            },
+            onRelease = { editor ->
+                editor.bindSearchState(null)
+                editor.bindState(null, focusManager)
+                editor.release()
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -283,12 +262,10 @@ private fun SoraCodeEditor(
 internal fun MihomoCodeFormatButton(
     state: MihomoCodeEditorState,
     language: MihomoCodeLanguage,
-    readOnly: Boolean = false,
 ) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val tipNotifier = LocalAppServices.current.tipNotifier
-    val currentReadOnly by rememberUpdatedState(readOnly)
     var formatting by remember(state, language) { mutableStateOf(false) }
     val formatLabel = stringResource(
         when (language) {
@@ -306,12 +283,10 @@ internal fun MihomoCodeFormatButton(
             scope.launch {
                 try {
                     val formatted = formatMihomoCode(context, source, language)
-                    if (!currentReadOnly) {
-                        if (state.snapshotText() == source) {
-                            state.replaceFormattedText(formatted)
-                        } else {
-                            tipNotifier.show(contentChanged)
-                        }
+                    if (state.snapshotText() == source) {
+                        state.replaceFormattedText(formatted)
+                    } else {
+                        tipNotifier.show(contentChanged)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled

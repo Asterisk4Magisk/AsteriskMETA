@@ -19,3 +19,6 @@ internal fun String.toIntInRangeOrDefault(range: IntRange, default: Int): Int {
     return toIntInRangeOrNull(range) ?: default
 }
 
+internal fun String.shellQuote(): String {
+    return "'${replace("'", "'\"'\"'")}'"
+}

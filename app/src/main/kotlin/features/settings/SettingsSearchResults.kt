@@ -302,7 +302,7 @@ internal fun SettingsNestedSearchResults(
 ) {
     val results = filterSettingsSearchEntries(entries, query)
     if (results.isEmpty()) return
-    SmallTitle(text = stringResource(R.string.settings_search_results))
+    SettingsSectionTitle(text = stringResource(R.string.settings_search_results))
     SettingsSectionCard {
         results.forEach { entry ->
             SettingsActionRow(

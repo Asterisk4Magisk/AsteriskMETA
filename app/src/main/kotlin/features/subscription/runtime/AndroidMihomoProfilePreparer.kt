@@ -24,13 +24,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import utils.decodeContentDispositionFilename
+import features.subscription.decodeContentDispositionFilename
 
 internal sealed interface AndroidMihomoProfilePreparation {
     data class Success(
         val content: String,
         val subscriptionInfo: MihomoSubscriptionInfo,
-        val updateIntervalMillis: Long? = null,
         val remoteName: String? = null,
     ) : AndroidMihomoProfilePreparation
 
@@ -39,7 +38,6 @@ internal sealed interface AndroidMihomoProfilePreparation {
         val error: Throwable,
         val content: String? = null,
         val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        val updateIntervalMillis: Long? = null,
         val remoteName: String? = null,
     ) : AndroidMihomoProfilePreparation
 }
@@ -68,7 +66,6 @@ internal class AndroidMihomoProfilePreparer(
             FetchStatus.Action.Decrypting
         }
         var subscriptionInfo: MihomoSubscriptionInfo? = null
-        var updateIntervalMillis: Long? = null
         var remoteName: String? = null
         try {
             withContext(Dispatchers.IO) {
@@ -87,7 +84,6 @@ internal class AndroidMihomoProfilePreparer(
                             lastAction = status.action
                             if (status.action == FetchStatus.Action.SubscriptionInfo) {
                                 subscriptionInfo = status.toSubscriptionInfo()
-                                updateIntervalMillis = status.subUpdateInterval
                                 remoteName = decodeContentDispositionFilename(status.subContentDisposition)
                             }
                             onStatus(status)
@@ -129,7 +125,6 @@ internal class AndroidMihomoProfilePreparer(
                 AndroidMihomoProfilePreparation.Success(
                     content = content,
                     subscriptionInfo = subscriptionInfo ?: MihomoSubscriptionInfo(),
-                    updateIntervalMillis = updateIntervalMillis,
                     remoteName = remoteName,
                 )
             } catch (error: CancellationException) {
@@ -152,7 +147,6 @@ internal class AndroidMihomoProfilePreparer(
                     AndroidMihomoProfilePreparation.Success(
                         content = content,
                         subscriptionInfo = subscriptionInfo ?: MihomoSubscriptionInfo(),
-                        updateIntervalMillis = updateIntervalMillis,
                         remoteName = remoteName,
                     )
                 } else {
@@ -161,7 +155,6 @@ internal class AndroidMihomoProfilePreparer(
                         error = localizeHwidError(error),
                         content = content,
                         subscriptionInfo = subscriptionInfo,
-                        updateIntervalMillis = updateIntervalMillis,
                         remoteName = remoteName,
                     )
                 }

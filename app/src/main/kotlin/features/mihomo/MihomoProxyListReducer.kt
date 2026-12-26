@@ -152,6 +152,21 @@ internal fun reduceMihomoProxyGroupSections(
     }
 }
 
+internal enum class MihomoProxyLoadingPresentation {
+    None,
+    Initial,
+    ContentRefresh,
+}
+
+internal fun resolveMihomoProxyLoadingPresentation(
+    pageRefreshInProgress: Boolean,
+    hasProxySnapshot: Boolean,
+): MihomoProxyLoadingPresentation = when {
+    !pageRefreshInProgress -> MihomoProxyLoadingPresentation.None
+    hasProxySnapshot -> MihomoProxyLoadingPresentation.ContentRefresh
+    else -> MihomoProxyLoadingPresentation.Initial
+}
+
 internal fun resolveMihomoProxyLayout(layout: Int, isWideScreen: Boolean): Int {
     return when (layout) {
         MihomoProxyLayoutSingle, MihomoProxyLayoutDouble, MihomoProxyLayoutMultiple -> layout

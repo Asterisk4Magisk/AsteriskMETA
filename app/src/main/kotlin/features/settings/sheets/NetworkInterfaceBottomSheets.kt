@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import app.R
+import features.settings.SettingsSwitchRow
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.icons.AsteriskIcons as Icons
@@ -86,7 +87,7 @@ internal fun ExternalInterfacesBottomSheet(
             SheetStatusText(stringResource(R.string.settings_external_interfaces_summary))
             ExternalInterfaceGroups.forEach { group ->
                 val sanitizedSelection = selectedInterfaces.sanitizeExternalInterfaces()
-                SwitchPreference(
+                SettingsSwitchRow(
                     title = externalInterfaceGroupTitle(group),
                     icon = externalInterfaceGroupIcon(group),
                     summary = group.prefixes.joinToString(),

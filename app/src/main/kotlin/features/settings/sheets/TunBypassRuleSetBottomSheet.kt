@@ -30,6 +30,7 @@ import engine.mihomo.MihomoProviderType
 import features.mihomo.provider.ProviderDeclarationsState
 import features.mihomo.provider.loadProviderDeclarationsByType
 import features.mihomo.provider.mihomoProviderDataDir
+import features.settings.SettingsSwitchRow
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.components.AsteriskSearchField
@@ -129,7 +130,7 @@ internal fun TunBypassRuleSetBottomSheet(
                             )
                         }
                         filteredProviders.forEach { provider ->
-                            SwitchPreference(
+                            SettingsSwitchRow(
                                 title = provider.name,
                                 icon = Icons.Rounded.Route,
                                 summary = listOfNotNull(
@@ -146,7 +147,7 @@ internal fun TunBypassRuleSetBottomSheet(
                             )
                         }
                         unavailableTags.forEach { tag ->
-                            SwitchPreference(
+                            SettingsSwitchRow(
                                 title = tag,
                                 icon = Icons.Rounded.Block,
                                 summary = stringResource(R.string.settings_tun_bypass_rule_set_unavailable),

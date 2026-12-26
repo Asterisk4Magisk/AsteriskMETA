@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.R
+import features.settings.SettingsDropdownRow
+import features.settings.SettingsSwitchRow
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskSaveButton
 import ui.icons.AsteriskIcons as Icons
@@ -109,34 +111,34 @@ internal fun DnsSettingsBottomSheet(
         key(show) {
             SettingsSheetContent {
                 SettingsSheetSection(title = stringResource(R.string.common_basic)) {
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_vpn_local_dns),
                         icon = Icons.Rounded.Dns,
                         summary = stringResource(R.string.settings_vpn_local_dns_summary),
                         checked = draft.enableLocalDns,
                         onCheckedChange = { onDraftChange(draft.copy(enableLocalDns = it)) },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_dns_override),
                         icon = Icons.AutoMirrored.Rounded.AltRoute,
                         summary = stringResource(R.string.settings_dns_override_summary),
                         checked = draft.overrideDns,
                         onCheckedChange = { onDraftChange(draft.copy(overrideDns = it)) },
                     )
-                    WindowDropdownPreference(
+                    SettingsDropdownRow(
                         title = stringResource(R.string.settings_dns_enhanced_mode),
                         icon = Icons.Rounded.Tune,
                         items = MihomoDnsModeValues,
                         selectedIndex = draft.dnsEnhancedMode.coerceIn(MihomoDnsModeValues.indices),
                         onSelectedIndexChange = { onDraftChange(draft.copy(dnsEnhancedMode = it)) },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_dns_respect_rules),
                         icon = Icons.Rounded.Policy,
                         checked = draft.dnsRespectRules,
                         onCheckedChange = { onDraftChange(draft.copy(dnsRespectRules = it)) },
                     )
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_dns_prefer_h3),
                         icon = Icons.Rounded.Speed,
                         checked = draft.dnsPreferH3,
@@ -150,7 +152,7 @@ internal fun DnsSettingsBottomSheet(
                     exit = AsteriskMotion.contentExit(),
                 ) {
                     SettingsSheetSection(title = stringResource(R.string.settings_dns_section_fake_ip)) {
-                        SwitchPreference(
+                        SettingsSwitchRow(
                             title = stringResource(R.string.settings_dns_store_fake_ip),
                             icon = Icons.Rounded.Storage,
                             summary = stringResource(R.string.settings_dns_store_fake_ip_summary),
@@ -225,7 +227,7 @@ internal fun DnsSettingsBottomSheet(
                 }
 
                 SettingsSheetSection(title = stringResource(R.string.settings_dns_section_fallback_filter)) {
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_dns_geoip_filter),
                         icon = Icons.Rounded.Public,
                         checked = draft.dnsFallbackFilterGeoip,
@@ -275,7 +277,7 @@ internal fun DnsSettingsBottomSheet(
                 }
 
                 SettingsSheetSection(title = stringResource(R.string.settings_dns_section_hosts)) {
-                    SwitchPreference(
+                    SettingsSwitchRow(
                         title = stringResource(R.string.settings_dns_use_hosts),
                         icon = Icons.Rounded.Storage,
                         checked = draft.dnsUseHosts,
@@ -287,7 +289,7 @@ internal fun DnsSettingsBottomSheet(
                     exit = AsteriskMotion.contentExit(),
                     ) {
                         Column {
-                            SwitchPreference(
+                            SettingsSwitchRow(
                                 title = stringResource(R.string.settings_dns_use_system_hosts),
                                 icon = Icons.Rounded.HomeWork,
                                 checked = draft.dnsUseSystemHosts,

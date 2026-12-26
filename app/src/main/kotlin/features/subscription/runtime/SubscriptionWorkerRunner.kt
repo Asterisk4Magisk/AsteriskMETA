@@ -6,10 +6,10 @@ package features.subscription.runtime
 import app.AppState
 import app.MihomoProfileType
 import features.subscription.SubscriptionSchedule
-import features.subscription.isTransientSubscriptionFailure
 import features.subscription.parseSubscriptionSchedule
 import features.subscription.usecase.MihomoProfileSubscriptionUpdateResult
 import features.subscription.usecase.MihomoProfileSyncStage
+import utils.isTransientDownloadFailure
 
 internal enum class SubscriptionWorkerResult {
     SUCCESS,
@@ -54,3 +54,6 @@ internal class SubscriptionWorkerRunner(
         )
     }
 }
+
+private fun isTransientSubscriptionFailure(error: Throwable): Boolean =
+    generateSequence(error) { it.cause }.any(Throwable::isTransientDownloadFailure)

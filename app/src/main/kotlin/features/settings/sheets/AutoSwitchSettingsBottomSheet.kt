@@ -41,9 +41,10 @@ import app.LocalAppServices
 import app.R
 import engine.mihomo.runtime.MihomoProxyGroup
 import features.logs.AutoSwitchLogDialog
-import features.settings.ArrowPreference
 import features.settings.AutoSwitchRegionLabels
+import features.settings.SettingsActionRow
 import features.settings.SettingsSearchProvider
+import features.settings.SettingsSwitchRow
 import kotlinx.coroutines.ensureActive
 import ui.components.AsteriskActionButton
 import ui.components.AsteriskSaveButton
@@ -128,13 +129,13 @@ internal fun AutoSwitchSettingsBottomSheet(
                 SettingsSearchProvider("") {
                     SettingsSheetContent {
                         AutoSwitchSectionTitle(stringResource(R.string.common_basic)) { info = AutoSwitchInfo.Policy }
-                        SwitchPreference(
+                        SettingsSwitchRow(
                             title = stringResource(R.string.auto_switch_enabled),
                             icon = Icons.Rounded.Sync,
                             checked = draft.enabled,
                             onCheckedChange = { onDraftChange(draft.copy(enabled = it)) },
                         )
-                        SwitchPreference(
+                        SettingsSwitchRow(
                             title = stringResource(R.string.auto_switch_restore),
                             summary = stringResource(R.string.auto_switch_restore_summary),
                             icon = Icons.Rounded.Refresh,
@@ -142,7 +143,7 @@ internal fun AutoSwitchSettingsBottomSheet(
                             enabled = draft.enabled,
                             onCheckedChange = { onDraftChange(draft.copy(restore = it)) },
                         )
-                        ArrowPreference(
+                        SettingsActionRow(
                             title = stringResource(R.string.auto_switch_log_title),
                             summary = stringResource(R.string.auto_switch_log_summary),
                             icon = Icons.Rounded.History,
@@ -177,7 +178,7 @@ internal fun AutoSwitchSettingsBottomSheet(
                             else -> Column {
                                 // Saved names missing from this profile stay visible so they can be cleared.
                                 (groups.map { it.name } + draft.groups).distinct().forEach { name ->
-                                    SwitchPreference(
+                                    SettingsSwitchRow(
                                         title = name,
                                         icon = Icons.Rounded.Tune,
                                         checked = name in draft.groups,
@@ -190,7 +191,7 @@ internal fun AutoSwitchSettingsBottomSheet(
                         }
                         AutoSwitchSectionTitle(stringResource(R.string.auto_switch_regions))
                         AutoSwitchRegionLabels.forEach { [code, label] ->
-                            SwitchPreference(
+                            SettingsSwitchRow(
                                 title = stringResource(label),
                                 icon = Icons.Rounded.Public,
                                 checked = code in draft.preferredRegions,

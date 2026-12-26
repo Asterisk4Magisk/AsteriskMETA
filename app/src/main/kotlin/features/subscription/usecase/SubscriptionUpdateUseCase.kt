@@ -45,7 +45,6 @@ internal data class MihomoProfileSubscriptionUpdate(
     val sourceIdentity: MihomoProfileSubscriptionFetchIdentity,
     val contentRef: MihomoProfileContentRef,
     val subscriptionInfo: app.MihomoSubscriptionInfo,
-    val updateInterval: String? = null,
 )
 
 internal data class MihomoProfileSubscriptionFetchIdentity(
@@ -355,19 +354,12 @@ internal fun CoroutineScope.launchMihomoProfileSubscriptionUpdate(
 internal fun AppState.toSubscriptionFetchOptions(profile: MihomoProfileState): AndroidSubscriptionFetchOptions =
     toMihomoFetchOptions(profile.updateViaProxy)
 
-internal fun AppState.withUpdatedMihomoProfiles(
+private fun AppState.withAcceptedMihomoProfileUpdates(
     updates: List<MihomoProfileSubscriptionUpdate>,
     updatedAtMillis: Long,
-    requireScheduled: Boolean = true,
 ): AppState {
     if (updates.isEmpty()) return this
-    val currentProfilesById = mihomoProfiles.associateBy { profile -> profile.id }
-    val updatesById = updates
-        .filter { update ->
-            currentProfilesById[update.profileId]?.isApplicableTo(update, requireScheduled) == true
-        }
-        .associateBy { update -> update.profileId }
-    if (updatesById.isEmpty()) return this
+    val updatesById = updates.associateBy(MihomoProfileSubscriptionUpdate::profileId)
     return copy(
         mihomoProfiles = mihomoProfiles.map { profile ->
             val update = updatesById[profile.id] ?: return@map profile
@@ -399,10 +391,9 @@ internal fun commitMihomoProfileSubscriptionUpdates(
         acceptedUpdates = updates.filter { update ->
             profilesById[update.profileId]?.isApplicableTo(update, requireScheduled) == true
         }
-        state.withUpdatedMihomoProfiles(
+        state.withAcceptedMihomoProfileUpdates(
             updates = acceptedUpdates,
             updatedAtMillis = updatedAtMillis,
-            requireScheduled = requireScheduled,
         ).also { updatedState ->
             referencedPaths = updatedState.mihomoProfiles
                 .mapNotNullTo(mutableSetOf()) { profile -> profile.contentPath.takeIf(String::isNotBlank) }

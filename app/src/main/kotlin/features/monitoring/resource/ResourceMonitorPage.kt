@@ -45,8 +45,6 @@ import features.monitoring.MonitoringStatusHeader
 import features.monitoring.MonitoringValueRow
 import features.monitoring.ObserveMonitoring
 import app.R
-import ui.charts.ChartAxisLabelMinWidth
-import ui.charts.ChartAxisLabelSpacing
 import ui.charts.drawSmoothAreaLine
 import ui.components.AsteriskSegmentItem
 import ui.components.AsteriskSegmentedControl
@@ -436,6 +434,15 @@ private const val ResourceChartSlots = 64
 private const val ResourceChartHeadroom = 1.1
 private const val ResourceChartMinBucketIntervals = 2L
 private const val ResourceCpuScaleFloorPercent = 5.0
+
+/** Space between an axis label gutter and the plot; shared by every chart style here. */
+private val ChartAxisLabelSpacing = 6.dp
+
+/**
+ * Minimum gutter width. The label text changes size as the scale changes, and the plot is laid out
+ * next to it, so a content-sized gutter would make the chart jump horizontally every update.
+ */
+private val ChartAxisLabelMinWidth = 58.dp
 
 private val ResourceChartHeight = 160.dp
 private val ResourceChartLineWidth = 2.dp
