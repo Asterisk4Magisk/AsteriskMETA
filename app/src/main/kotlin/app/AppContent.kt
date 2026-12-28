@@ -170,6 +170,7 @@ internal val LocalMainDestinationState = staticCompositionLocalOf<MainDestinatio
 fun AppContent(
     padding: PaddingValues,
     openAppProxyGroups: Boolean = false,
+    appProxyGroupsPackageName: String? = null,
     onAppProxyGroupsOpened: () -> Unit = {},
 ) {
     val mainDestinationState = rememberMainDestinationState()
@@ -177,10 +178,10 @@ fun AppContent(
 
     val backStack = rememberNavBackStack(Route.Main)
     val navigator = remember { Navigator(backStack) }
-    LaunchedEffect(openAppProxyGroups) {
+    LaunchedEffect(openAppProxyGroups, appProxyGroupsPackageName) {
         if (openAppProxyGroups) {
             while (navigator.current() != Route.Main && navigator.backStackSize() > 1) navigator.pop()
-            navigator.push(Route.AppProxyGroupAssociations)
+            navigator.push(Route.AppProxyGroupAssociations(appProxyGroupsPackageName))
             onAppProxyGroupsOpened()
         }
     }
@@ -261,8 +262,8 @@ fun AppContent(
                 entry<Route.NetworkMonitor> {
                     NetworkMonitorPage(padding = padding)
                 }
-                entry<Route.AppProxyGroupAssociations> {
-                    AppProxyGroupAssociationsPage(padding)
+                entry<Route.AppProxyGroupAssociations> { route ->
+                    AppProxyGroupAssociationsPage(padding, route.packageName)
                 }
                 entry<Route.ProxyAppList> {
                     ProxyAppListPage(

@@ -52,7 +52,7 @@ sealed interface Route : NavKey {
     data object ProxyAppList : Route
 
     @Serializable
-    data object AppProxyGroupAssociations : Route
+    data class AppProxyGroupAssociations(val packageName: String? = null) : Route
 
     @Serializable
     data object MihomoProfileList : Route

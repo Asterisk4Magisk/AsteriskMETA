@@ -49,6 +49,7 @@ import ui.feedback.AndroidToastTipNotifier
 
 class MainActivity : ComponentActivity() {
     private var openAppProxyGroups by mutableStateOf(false)
+    private var appProxyGroupsPackageName by mutableStateOf<String?>(null)
     private var pendingAutoConnect = false
     private var overlayPermissionPending = false
 
@@ -188,6 +189,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("openAppProxyGroups", openAppProxyGroups)
+        outState.putString(AppProxyGroupsPackageExtra, appProxyGroupsPackageName)
         if (overlayPermissionPending) outState.putBoolean(OverlayPermissionPendingKey, true)
     }
 
@@ -219,6 +221,7 @@ class MainActivity : ComponentActivity() {
             backupFileCreatorLauncher.launch(fileName)
         }
         openAppProxyGroups = savedInstanceState?.getBoolean("openAppProxyGroups") == true
+        appProxyGroupsPackageName = savedInstanceState?.getString(AppProxyGroupsPackageExtra)
         readAppProxyGroupsRequest(intent)
         showAppContent()
         requestStartupPermissions()
@@ -307,6 +310,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.action != OpenAppProxyGroupsAction) return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         intent.action = null
+        appProxyGroupsPackageName = intent.getStringExtra(AppProxyGroupsPackageExtra)
         openAppProxyGroups = true
     }
 
@@ -329,6 +333,7 @@ class MainActivity : ComponentActivity() {
                 requestVpnPermission = vpnPermissionRequester::request,
                 requestConnectionOverlayPermission = ::requestConnectionOverlayPermission,
                 openAppProxyGroups = openAppProxyGroups,
+                appProxyGroupsPackageName = appProxyGroupsPackageName,
                 onAppProxyGroupsOpened = { openAppProxyGroups = false },
             )
         }
@@ -371,3 +376,4 @@ private val BackupFileMimeTypes = arrayOf(
 private const val OverlayPermissionPendingKey = "connectionOverlayPermissionPending"
 
 internal const val OpenAppProxyGroupsAction = "app.action.OPEN_APP_PROXY_GROUPS"
+internal const val AppProxyGroupsPackageExtra = "app.extra.APP_PROXY_GROUPS_PACKAGE"

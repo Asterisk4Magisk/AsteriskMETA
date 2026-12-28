@@ -112,6 +112,7 @@ internal fun SettingsActionRow(
     horizontalPadding: Dp = 16.dp,
     showNavigationIcon: Boolean = true,
     leadingContent: (@Composable () -> Unit)? = null,
+    summaryContent: (@Composable () -> Unit)? = null,
 ) {
     if (!matchesSettingsQuery(title, summary, LocalSettingsSearchQuery.current)) return
     val rowAlpha by animateFloatAsState(
@@ -127,6 +128,7 @@ internal fun SettingsActionRow(
         value = value,
         horizontalPadding = horizontalPadding,
         leadingContent = leadingContent,
+        summaryContent = summaryContent,
         modifier = modifier
             .graphicsLayer { alpha = rowAlpha }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
@@ -260,6 +262,7 @@ private fun SettingsRow(
     icon: ImageVector,
     modifier: Modifier,
     summary: String = "",
+    summaryContent: (@Composable () -> Unit)? = null,
     value: String = "",
     trailing: (@Composable () -> Unit)? = null,
     accent: IconAccent = IconAccent.Surface,
@@ -284,7 +287,9 @@ private fun SettingsRow(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            if (summary.isNotBlank()) {
+            if (summaryContent != null) {
+                summaryContent()
+            } else if (summary.isNotBlank()) {
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodySmall,

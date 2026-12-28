@@ -1326,9 +1326,9 @@
     <string name="app_proxy_groups_search">搜索应用或包名</string>
     <string name="app_proxy_groups_search_groups">搜索代理组</string>
     <string name="app_proxy_groups_no_match">没有匹配的代理组</string>
-    <string name="app_proxy_groups_not_set">未设置</string>
-    <string name="app_proxy_groups_unbound">未关联代理组</string>
-    <string name="app_proxy_groups_disabled">不自动定位</string>
+    <string name="app_proxy_groups_linked">关联组：%1$s</string>
+    <string name="app_proxy_groups_unbound">未设置关联代理组</string>
+    <string name="app_proxy_groups_no_link">不关联</string>
     <string name="app_proxy_groups_missing">关联组不可用：%1$s</string>
     <string name="app_proxy_groups_no_groups">尚未加载可选择的代理组，请检查当前配置或重试。</string>
     <string name="app_proxy_groups_detecting">正在识别此前的应用…</string>

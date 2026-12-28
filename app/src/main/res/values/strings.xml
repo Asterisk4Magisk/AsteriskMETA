@@ -1376,9 +1376,9 @@
     <string name="app_proxy_groups_search">Search apps or packages</string>
     <string name="app_proxy_groups_search_groups">Search proxy groups</string>
     <string name="app_proxy_groups_no_match">No matching proxy groups</string>
-    <string name="app_proxy_groups_not_set">Not set</string>
+    <string name="app_proxy_groups_linked">Linked group: %1$s</string>
     <string name="app_proxy_groups_unbound">No linked group</string>
-    <string name="app_proxy_groups_disabled">Do not locate automatically</string>
+    <string name="app_proxy_groups_no_link">None</string>
     <string name="app_proxy_groups_missing">Linked group unavailable: %1$s</string>
     <string name="app_proxy_groups_no_groups">No selectable groups loaded. Check the current profile or retry.</string>
     <string name="app_proxy_groups_detecting">Identifying previous app…</string>

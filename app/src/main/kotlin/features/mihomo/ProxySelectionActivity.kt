@@ -30,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +44,7 @@ import app.AppState
 import app.AsteriskApplication
 import app.LocalIsWideScreen
 import app.OpenAppProxyGroupsAction
+import app.AppProxyGroupsPackageExtra
 import app.R
 import app.collectAppChromeState
 import app.collectAppState
@@ -55,7 +55,6 @@ import app.observeScreenshotProtection
 import data.AppSettingsPreferences
 import features.quicksettings.ProxyQuickSettingsTileService
 import features.mihomo.context.ProxyGroupPositionRequest
-import features.mihomo.context.ProxyGroupPositionResult
 import features.settings.locale.ProvideAppLanguage
 import features.settings.locale.localizedAppContext
 import kotlinx.coroutines.launch
@@ -111,7 +110,9 @@ class ProxySelectionActivity : ComponentActivity() {
                 foregroundApp = foregroundApp,
                 openingProfileId = openingProfileId,
                 onManageAssociations = {
-                    startActivity(AndroidLauncherIcon.launchIntent(this).setAction(OpenAppProxyGroupsAction))
+                    startActivity(AndroidLauncherIcon.launchIntent(this)
+                        .setAction(OpenAppProxyGroupsAction)
+                        .putExtra(AppProxyGroupsPackageExtra, (foregroundApp as? ForegroundAppResult.Resolved)?.packageName))
                     finishAndRemoveTask()
                 },
                 onDismiss = ::finishAndRemoveTask,
@@ -196,7 +197,6 @@ private fun ProxySelectionSheet(
     val binding = appState.appProxyGroupBindings.firstOrNull {
         it.profileId == openingProfileId && it.userSerial == userSerial && it.packageName == sourcePackage
     }
-    var positionResult by rememberSaveable { mutableStateOf(ProxyGroupPositionResult.Waiting) }
     val positionRequest = if (appState.enableAppProxyGroupSelection) binding?.groupName?.let {
         ProxyGroupPositionRequest(openingProfileId, it)
     } else null
@@ -248,7 +248,6 @@ private fun ProxySelectionSheet(
                             containerColor = sheetColor,
                             trackAutomaticPosition = appState.enableAppProxyGroupSelection,
                             groupPositionRequest = positionRequest,
-                            onGroupPositionResult = { positionResult = it },
                             contextMenuContent = { dismissMenu ->
                                 if (appState.enableAppProxyGroupSelection) {
                                     val message = when {
@@ -256,10 +255,8 @@ private fun ProxySelectionSheet(
                                         foregroundApp == ForegroundAppResult.Loading -> stringResource(R.string.app_proxy_groups_detecting)
                                         foregroundApp == ForegroundAppResult.PermissionRequired -> stringResource(R.string.app_proxy_groups_not_granted)
                                         sourceLabel == null -> stringResource(R.string.app_proxy_groups_unknown)
-                                        binding == null -> stringResource(R.string.app_proxy_groups_not_set)
-                                        binding.groupName == null -> stringResource(R.string.app_proxy_groups_disabled)
-                                        positionResult == ProxyGroupPositionResult.Missing -> stringResource(R.string.app_proxy_groups_missing, binding.groupName)
-                                        else -> binding.groupName
+                                        binding?.groupName == null -> stringResource(R.string.app_proxy_groups_unbound)
+                                        else -> stringResource(R.string.app_proxy_groups_linked, binding.groupName)
                                     }
                                     DropdownMenuItem(
                                         text = {

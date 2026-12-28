@@ -53,6 +53,7 @@ fun App(
     requestVpnPermission: VpnPermissionRequester,
     requestConnectionOverlayPermission: () -> Boolean,
     openAppProxyGroups: Boolean = false,
+    appProxyGroupsPackageName: String? = null,
     onAppProxyGroupsOpened: () -> Unit = {},
 ) {
     val appContext = LocalContext.current.applicationContext
@@ -235,7 +236,12 @@ fun App(
                 LocalUpdateAppState provides updateAppState,
                 LocalAppServices provides services,
             ) {
-                AppContent(padding = padding, openAppProxyGroups = openAppProxyGroups, onAppProxyGroupsOpened = onAppProxyGroupsOpened)
+                AppContent(
+                    padding = padding,
+                    openAppProxyGroups = openAppProxyGroups,
+                    appProxyGroupsPackageName = appProxyGroupsPackageName,
+                    onAppProxyGroupsOpened = onAppProxyGroupsOpened,
+                )
                 EnhancementModulePrompt()
                 features.resources.SharedCoreMigrationPrompt()
             }

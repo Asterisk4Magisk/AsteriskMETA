@@ -10,7 +10,7 @@ data class AppProxyGroupBinding(
     val profileId: Int,
     val userSerial: Long,
     val packageName: String,
-    // Null is an explicit choice to keep normal group navigation for this app.
+    // Null in saved bindings also means no linked group.
     val groupName: String? = null,
 )
 
