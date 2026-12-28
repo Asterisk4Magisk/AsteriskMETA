@@ -9,6 +9,8 @@ import features.logs.AndroidAppLogger
 import features.mihomo.context.AppProxyGroupBinding
 import kotlinx.serialization.json.Json
 
+private const val LogTag = "AppStateJson"
+
 private val appStateJson = Json {
     encodeDefaults = true
     ignoreUnknownKeys = true
@@ -26,8 +28,6 @@ internal object StringListJson {
             AndroidAppLogger.warn(LogTag, "Failed to decode persisted string list", error)
         }.getOrDefault(emptyList())
     }
-
-    private const val LogTag = "AppStateJson"
 }
 
 internal object MihomoRuleOverrideJson {
@@ -58,8 +58,6 @@ internal object MihomoRuleOverrideJson {
     }
 
     private class InvalidRuleOverride(reason: String) : IllegalArgumentException(reason)
-
-    private const val LogTag = "AppStateJson"
 }
 
 internal object AppProxyGroupBindingsJson {
@@ -68,6 +66,6 @@ internal object AppProxyGroupBindingsJson {
     fun decode(payload: String): List<AppProxyGroupBinding> = runCatching {
         appStateJson.decodeFromString<List<AppProxyGroupBinding>>(payload)
     }.onFailure {
-        AndroidAppLogger.warn("AppStateJson", "Failed to decode app proxy group bindings")
+        AndroidAppLogger.warn(LogTag, "Failed to decode app proxy group bindings")
     }.getOrDefault(emptyList())
 }

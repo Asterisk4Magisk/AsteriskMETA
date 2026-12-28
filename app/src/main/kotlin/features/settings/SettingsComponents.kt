@@ -262,12 +262,12 @@ private fun SettingsRow(
     icon: ImageVector,
     modifier: Modifier,
     summary: String = "",
-    summaryContent: (@Composable () -> Unit)? = null,
     value: String = "",
     trailing: (@Composable () -> Unit)? = null,
     accent: IconAccent = IconAccent.Surface,
     horizontalPadding: Dp = 16.dp,
     leadingContent: (@Composable () -> Unit)? = null,
+    summaryContent: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -276,7 +276,11 @@ private fun SettingsRow(
             .padding(horizontal = horizontalPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leadingContent != null) leadingContent() else MaskedPreferenceIcon(icon = icon, accent = accent)
+        if (leadingContent != null) {
+            leadingContent()
+        } else {
+            MaskedPreferenceIcon(icon = icon, accent = accent)
+        }
         Spacer(Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),

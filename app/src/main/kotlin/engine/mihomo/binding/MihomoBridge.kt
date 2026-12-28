@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.core.net.toUri
 import engine.mihomo.binding.model.*
 import engine.mihomo.binding.util.parseInetSocketAddress
+import features.resources.runtime.mihomoResourceFilesDir
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -26,7 +27,7 @@ internal object MihomoBridge {
     private lateinit var application: Application
     private val initialized by lazy {
         AndroidPlatform.initialize(application)
-        val home = application.filesDir.resolve("clash").apply { mkdirs() }
+        val home = application.mihomoResourceFilesDir().apply { mkdirs() }
         Libclash.init(home.absolutePath, app.ProjectInfo.VERSION_NAME, Build.VERSION.SDK_INT
         ) { uri ->
             val parsed = uri.toUri()

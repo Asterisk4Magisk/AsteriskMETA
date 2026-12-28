@@ -38,7 +38,6 @@ import engine.vpn.AndroidMihomoRuntime
 import engine.vpn.AsteriskVpnService
 import engine.vpn.VpnMihomoConfigFactory
 import engine.vpn.vpnSessionOverride
-import features.resources.runtime.mihomoResourceFilePaths
 import features.resources.runtime.mihomoResourceFilesDir
 import features.resources.runtime.skipsBundledCoreConfigCheck
 import features.logs.AndroidAppLogger
@@ -1188,7 +1187,7 @@ internal class MihomoRuntimeRepository(
         )
     }
 
-    private fun publishedProfileFile(): File = File(appContext.mihomoResourceFilePaths().dataDir, "config.yaml")
+    private fun publishedProfileFile(): File = File(appContext.mihomoResourceFilesDir(), "config.yaml")
 
     private suspend fun loadProxyProfile(useBridge: Boolean): Map<String, Any?> {
         return runRuntimeRequest {

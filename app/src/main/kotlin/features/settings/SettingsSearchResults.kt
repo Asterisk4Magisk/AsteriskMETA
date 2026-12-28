@@ -13,7 +13,7 @@ import app.modes.RunModeTun
 import app.modes.RunModeTun2Socks
 import app.modes.RunModeVpnService
 import app.modes.isRootRunMode
-import app.modes.supportsRootDeepSleep
+import app.modes.isRootSleepSupportAvailable
 import app.modes.supportsRootEbpfMatcher
 import app.modes.usesRootSocksBridge
 import system.AndroidLauncherIcon
@@ -184,7 +184,11 @@ internal fun settingsTopLevelSearchItems(
             stringResource(R.string.settings_start_on_boot),
             stringResource(R.string.settings_auto_connect_summary),
         ),
-        SettingsSearchItem(SettingsSectionId.Vpn, stringResource(R.string.app_proxy_groups_title), stringResource(R.string.app_proxy_groups_summary)),
+        SettingsSearchItem(
+            SettingsSectionId.Proxy,
+            stringResource(R.string.app_proxy_groups_title),
+            stringResource(R.string.app_proxy_groups_summary),
+        ),
         SettingsSearchItem(
             SettingsSectionId.Proxy,
             stringResource(R.string.settings_traffic_stats_notification),
@@ -224,10 +228,10 @@ internal fun settingsTopLevelSearchItems(
             stringResource(R.string.settings_service_control),
             stringResource(R.string.settings_service_control_summary),
         ),
-        if (runMode.supportsRootDeepSleep()) SettingsSearchItem(
+        if (runMode.isRootSleepSupportAvailable()) SettingsSearchItem(
             SettingsSectionId.Tproxy,
-            stringResource(R.string.settings_root_deep_sleep),
-            stringResource(R.string.settings_root_deep_sleep_summary),
+            stringResource(R.string.settings_root_sleep_support),
+            stringResource(R.string.settings_root_sleep_support_summary),
         ) else null,
         SettingsSearchItem(
             SettingsSectionId.Tproxy,

@@ -3,7 +3,14 @@
 
 package system
 
-internal enum class ForegroundEventType { Resumed, Paused, Stopped, Barrier }
+internal const val ForegroundAppLookbackMillis = 10_000L
+
+internal enum class ForegroundEventType {
+    Resumed,
+    Paused,
+    Stopped,
+    Barrier,
+}
 
 internal data class ForegroundAppEvent(
     val packageName: String,
@@ -19,25 +26,33 @@ internal fun resolveForegroundAppTransition(
     openedAtMillis: Long,
 ): String? {
     val panelIndex = events.indexOfLast { event ->
-        event.packageName == panelPackage && event.className == panelClass &&
-            event.type == ForegroundEventType.Resumed && event.timestampMillis >= openedAtMillis - 10_000L
+        event.packageName == panelPackage &&
+            event.className == panelClass &&
+            event.type == ForegroundEventType.Resumed &&
+            event.timestampMillis >= openedAtMillis - ForegroundAppLookbackMillis
     }
     if (panelIndex < 0) return null
-    if (events.drop(panelIndex + 1).any { event ->
-            event.type == ForegroundEventType.Barrier ||
-                (event.packageName == panelPackage && event.className == panelClass &&
-                    event.type != ForegroundEventType.Resumed)
-        }) return null
+
+    val panelInterrupted = events.drop(panelIndex + 1).any { event ->
+        event.type == ForegroundEventType.Barrier ||
+            (event.packageName == panelPackage && event.className == panelClass &&
+                event.type != ForegroundEventType.Resumed)
+    }
+    if (panelInterrupted) return null
+
     val beforePanel = events.take(panelIndex)
     val pauseIndex = beforePanel.indexOfLast { it.type == ForegroundEventType.Paused }
     if (pauseIndex < 0) return null
     val source = beforePanel[pauseIndex]
     if (source.packageName.isBlank() || source.packageName == panelPackage) return null
-    if (events[panelIndex].timestampMillis - source.timestampMillis !in 0..10_000L) return null
+    if (events[panelIndex].timestampMillis - source.timestampMillis !in 0..ForegroundAppLookbackMillis) return null
+
     // A different activity taking the foreground breaks the direct hand-off.
-    if (beforePanel.drop(pauseIndex + 1).any { event ->
-            event.type == ForegroundEventType.Barrier || event.type == ForegroundEventType.Resumed ||
-                (event.type == ForegroundEventType.Stopped && event.packageName != source.packageName)
-        }) return null
+    val handoffInterrupted = beforePanel.drop(pauseIndex + 1).any { event ->
+        event.type == ForegroundEventType.Barrier ||
+            event.type == ForegroundEventType.Resumed ||
+            (event.type == ForegroundEventType.Stopped && event.packageName != source.packageName)
+    }
+    if (handoffInterrupted) return null
     return source.packageName
 }

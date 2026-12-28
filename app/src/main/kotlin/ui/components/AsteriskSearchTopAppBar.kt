@@ -152,7 +152,12 @@ internal fun AsteriskSearchTopAppBar(
                 actions = {
                     beforeSearch()
                     if (searchAvailable) {
-                        IconButton(onClick = { onSearchOpened(); searchActive = true }) {
+                        IconButton(
+                            onClick = {
+                                onSearchOpened()
+                                searchActive = true
+                            },
+                        ) {
                             Icon(Icons.Rounded.Search, stringResource(R.string.common_search))
                         }
                     }

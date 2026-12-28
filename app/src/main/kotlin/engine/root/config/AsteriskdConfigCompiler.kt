@@ -114,7 +114,7 @@ internal fun RootStartConfig.buildAsteriskdConfig(
         matcher = matcher,
         helper = helper,
         serviceControl = serviceControl.toAsteriskdServiceControlConfig(),
-        deepSleep = deepSleep,
+        sleepSupport = sleepSupport,
         dnsEnhancement = rootDnsEnhancementConfig(enableAppListEnhancement, mode, enableLocalDns, mihomoProfileBytes),
         runtimeEventReceiver = runtimeEventReceiver,
     )

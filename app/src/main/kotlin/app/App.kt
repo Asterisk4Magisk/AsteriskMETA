@@ -23,6 +23,7 @@ import features.enhancement.EnhancementModuleCoordinator
 import features.enhancement.EnhancementModulePrompt
 import app.effects.RootBootScriptSynchronizer
 import app.effects.TrafficStatsNotificationSynchronizer
+import app.navigation.Route
 import engine.proxy.VpnPermissionRequester
 import engine.proxy.ProxyServiceUseCase
 import features.logs.AndroidCoreLogRepository
@@ -52,9 +53,8 @@ fun App(
     logFileCreator: suspend (String) -> Uri?,
     requestVpnPermission: VpnPermissionRequester,
     requestConnectionOverlayPermission: () -> Boolean,
-    openAppProxyGroups: Boolean = false,
-    appProxyGroupsPackageName: String? = null,
-    onAppProxyGroupsOpened: () -> Unit = {},
+    pendingAppProxyGroups: Route.AppProxyGroupAssociations?,
+    onAppProxyGroupsOpened: () -> Unit,
 ) {
     val appContext = LocalContext.current.applicationContext
     val systemUiSnapshot = appContext.currentSystemUiSnapshot()
@@ -238,8 +238,7 @@ fun App(
             ) {
                 AppContent(
                     padding = padding,
-                    openAppProxyGroups = openAppProxyGroups,
-                    appProxyGroupsPackageName = appProxyGroupsPackageName,
+                    pendingAppProxyGroups = pendingAppProxyGroups,
                     onAppProxyGroupsOpened = onAppProxyGroupsOpened,
                 )
                 EnhancementModulePrompt()

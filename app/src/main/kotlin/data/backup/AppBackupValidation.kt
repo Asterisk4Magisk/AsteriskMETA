@@ -11,8 +11,12 @@ internal fun AppBackupData.validateForRestore() {
     requireValidIds("override script", mihomoOverrideScripts, AppBackupMihomoOverrideScript::id)
     val bindingKeys = mutableSetOf<Triple<Int, Long, String>>()
     appProxyGroupBindings.forEach { binding ->
-        require(mihomoProfiles.any { it.id == binding.profileId } && binding.userSerial >= 0L &&
-            binding.packageName.isNotBlank() && binding.groupName?.isBlank() != true) { "Invalid app proxy group binding" }
+        require(
+            mihomoProfiles.any { it.id == binding.profileId } &&
+                binding.userSerial >= 0L &&
+                binding.packageName.isNotBlank() &&
+                binding.groupName?.isBlank() != true,
+        ) { "Invalid app proxy group binding" }
         require(bindingKeys.add(Triple(binding.profileId, binding.userSerial, binding.packageName))) {
             "Duplicate app proxy group binding"
         }

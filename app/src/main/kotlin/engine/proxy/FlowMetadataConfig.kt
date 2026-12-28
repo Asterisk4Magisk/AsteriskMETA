@@ -8,6 +8,7 @@ import app.AppState
 import app.modes.RunModeVpnService
 import app.modes.usesRootSocksBridge
 import engine.network.toPortOrNull
+import features.resources.runtime.mihomoResourceFilesDir
 import java.io.File
 import java.util.UUID
 import utils.writeAtomically
@@ -29,7 +30,7 @@ internal fun AppState.flowMetadataPort(runMode: Int = this.runMode): Int? = when
 /** Compiled in the app process; the service only receives the resulting config. */
 @Synchronized
 internal fun Context.flowMetadataOptions(port: Int): LocalProxyOptions {
-    val file = File(applicationContext.filesDir, "flow-metadata-token")
+    val file = File(applicationContext.mihomoResourceFilesDir(), "flow-metadata.token")
     val token = if (file.isFile) {
         file.readText().trim()
     } else {

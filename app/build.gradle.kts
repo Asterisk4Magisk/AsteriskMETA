@@ -123,7 +123,6 @@ android {
 }
 
 dependencies {
-    testImplementation(libs.junit)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material.icons.extended)

@@ -12,7 +12,7 @@ import engine.mihomo.binding.model.FetchOptions
 import engine.mihomo.binding.model.FetchStatus
 import engine.mihomo.requireMihomoProfileSize
 import features.logs.AndroidAppLogger
-import features.resources.runtime.prepareMihomoResourceFilePaths
+import features.resources.runtime.mihomoResourceFilesDir
 import features.resources.runtime.skipsBundledCoreConfigCheck
 import features.subscription.resolveSubscriptionRequestHeaders
 import java.io.File
@@ -57,7 +57,7 @@ internal class AndroidMihomoProfilePreparer(
         onStatus: (FetchStatus) -> Unit = {},
     ): AndroidMihomoProfilePreparation = mihomoCoreFetchLock.withLock {
         val dataDir = withContext(Dispatchers.IO) {
-            File(appContext.prepareMihomoResourceFilePaths().dataDir)
+            appContext.mihomoResourceFilesDir().apply { mkdirs() }
         }
         val processingDir = File(appContext.cacheDir, "$ProcessingDirPrefix-${System.nanoTime()}")
         var lastAction = if (profileContent == null) {

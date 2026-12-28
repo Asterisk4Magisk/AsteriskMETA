@@ -41,7 +41,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import system.AndroidRootShellGateway
-import features.resources.runtime.mihomoResourceFilePaths
+import features.resources.runtime.mihomoResourceFilesDir
 import utils.writeAtomically
 import java.io.File
 
@@ -179,7 +179,7 @@ internal class AndroidProxyEngine(
 
     private suspend fun hotReloadManagedProfile(appState: app.AppState) = withContext(Dispatchers.IO) {
         val isVpn = appState.runMode == RunModeVpnService
-        val dataDir = File(appContext.mihomoResourceFilePaths().dataDir)
+        val dataDir = appContext.mihomoResourceFilesDir()
         // The candidate stays in the data directory so relative provider paths resolve as they
         // do for `config.yaml`, and the core's safe-path check accepts it.
         val candidate = File(dataDir, "$ProfileCandidatePrefix${java.util.UUID.randomUUID()}$ProfileCandidateSuffix")

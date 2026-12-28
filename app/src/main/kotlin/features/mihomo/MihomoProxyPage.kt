@@ -125,9 +125,6 @@ import ui.components.asteriskLongPressOnly
 import app.navigation.Route
 import app.navigation.MainDestination
 import engine.mihomo.MihomoProfileFactory
-import features.mihomo.context.ProxyGroupPositionGate
-import features.mihomo.context.ProxyGroupPositionRequest
-import features.mihomo.context.ProxyGroupPositionResult
 import engine.mihomo.MihomoProviderMetadataCache
 import engine.mihomo.hasUsableMihomoProfile
 import engine.mihomo.selectedMihomoProfileOrNull
@@ -146,14 +143,16 @@ import engine.mihomo.runtime.canStartSharedProxyDelayTest
 import engine.mihomo.runtime.canShareProxyDelay
 import engine.mihomo.runtime.delayTestingNodeIds
 import engine.mihomo.runtime.individualDelayTests
+import features.mihomo.context.ProxyGroupPositionGate
+import features.mihomo.context.ProxyGroupPositionRequest
 import features.proxy.ProxyGroupLocator
 import features.proxy.ProxySearchTypes
 import features.proxy.proxyNodeTarget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -167,6 +166,7 @@ import ui.theme.AsteriskMotion
 
 private data class MihomoProxyPageRuntimeState(
     val proxies: MihomoProxiesState,
+    val hasCurrentSnapshot: Boolean,
     val delayTestingTarget: MihomoDelayTarget?,
     val delayTestingPending: Set<MihomoProxyNodeId>,
     val groupDelayTesting: Map<String, MihomoDelayProgress>,
@@ -181,6 +181,7 @@ private data class MihomoProxyPageRuntimeState(
 
 private fun MihomoRuntimeState.toProxyPageRuntimeState() = MihomoProxyPageRuntimeState(
     proxies = proxies,
+    hasCurrentSnapshot = hasCurrentProxySnapshot,
     delayTestingTarget = delayTestingTarget,
     delayTestingPending = delayTestingNodeIds,
     groupDelayTesting = groupDelayTesting,
@@ -255,13 +256,17 @@ internal fun MihomoProxyContent(
     containerColor: Color = MaterialTheme.colorScheme.background,
     trackAutomaticPosition: Boolean = false,
     groupPositionRequest: ProxyGroupPositionRequest? = null,
-    onGroupPositionResult: (ProxyGroupPositionResult) -> Unit = {},
-    contextMenuContent: @Composable (onDismiss: () -> Unit) -> Unit = {},
+    contextMenuContent: @Composable (onDismiss: () -> Unit, linkedGroupMissing: Boolean) -> Unit = { _, _ -> },
 ) {
     val appContext = LocalContext.current.applicationContext
-    val positionGate = rememberSaveable(saver = Saver<ProxyGroupPositionGate, Boolean>(
-        save = { it.completed }, restore = { ProxyGroupPositionGate(it) },
-    )) { ProxyGroupPositionGate() }
+    val positionGate = if (trackAutomaticPosition) {
+        rememberSaveable(
+            saver = Saver<ProxyGroupPositionGate, Boolean>(
+                save = { it.completed },
+                restore = { ProxyGroupPositionGate(it) },
+            ),
+        ) { ProxyGroupPositionGate() }
+    } else null
     val initialRuntimeState = remember(runtime) { runtime.state.value.toProxyPageRuntimeState() }
     val runtimeState by remember(runtime) {
         runtime.state
@@ -277,10 +282,6 @@ internal fun MihomoProxyContent(
     val hasProfiles = appState.mihomoProfiles.isNotEmpty()
     val hasUsableProfile = appState.hasUsableMihomoProfile()
     val selectedProfile = appState.selectedMihomoProfileOrNull()
-    var positionSnapshotGroups by remember(appState.selectedMihomoProfileId, selectedProfile?.contentSha256,
-        selectedProfile?.contentPath, appState.runMode, appState.mihomoMode) {
-        mutableStateOf<List<MihomoProxyGroup>?>(null)
-    }
     var pageRefreshInProgress by remember { mutableStateOf(false) }
     val pageRefreshOwnership = remember { MihomoProxyPageRefreshOwnership() }
     LaunchedEffect(
@@ -296,13 +297,10 @@ internal fun MihomoProxyContent(
         appState.mihomoMode,
     ) {
         val refreshId = pageRefreshOwnership.beginRefresh()
-        positionSnapshotGroups = null
         if (hasUsableProfile) {
             pageRefreshInProgress = true
             try {
-                if (runtime.refreshProxies(appState).isSuccess) {
-                    positionSnapshotGroups = runtime.state.value.proxies.groups
-                }
+                runtime.refreshProxies(appState)
             } finally {
                 if (pageRefreshOwnership.isCurrent(refreshId)) {
                     pageRefreshInProgress = false
@@ -442,21 +440,23 @@ internal fun MihomoProxyContent(
         )
     }
 
-    LaunchedEffect(groupPositionRequest, positionSnapshotGroups, groupNames, appState.selectedMihomoProfileId) {
-        val available = visibleProxies.groups.filter { !it.hidden && isMihomoProxyGroupSelectable(it) }
-            .mapTo(mutableSetOf()) { it.name }
-        val snapshotNames = positionSnapshotGroups?.filter {
-            !appState.mihomoProxyExcludeNotSelectable || isMihomoProxyGroupSelectable(it)
-        }?.map { it.name }
-        val snapshotReady = snapshotNames != null && snapshotNames == groupNames
-        val result = positionGate.resolve(groupPositionRequest, appState.selectedMihomoProfileId, snapshotReady, available)
-        if (result == ProxyGroupPositionResult.Applied && groupPositionRequest != null) {
-            selectedGroupName = groupPositionRequest.groupName
-            expandedGroupNames = expandedGroupNames + groupPositionRequest.groupName
-            locator.locate(groupPositionRequest.groupName)
+    // A refresh may be superseded. Only the runtime can tell which snapshot was committed.
+    val linkedGroupMissing = if (positionGate != null && groupPositionRequest != null) {
+        val available = remember(visibleGroups) { visibleGroups.linkableGroupNames() }
+        val ready = hasUsableProfile && runtimeState.hasCurrentSnapshot && !pageRefreshInProgress
+        LaunchedEffect(groupPositionRequest, ready, available, appState.selectedMihomoProfileId) {
+            val target = positionGate.resolve(
+                request = groupPositionRequest,
+                profileId = appState.selectedMihomoProfileId,
+                snapshotReady = ready,
+                groupNames = available,
+            ) ?: return@LaunchedEffect
+            selectedGroupName = target
+            expandedGroupNames = expandedGroupNames + target
+            locator.locate(target)
         }
-        if (result != ProxyGroupPositionResult.Waiting) onGroupPositionResult(result)
-    }
+        ready && groupPositionRequest.groupName !in available
+    } else false
 
     LaunchedEffect(resolvedSelectedGroupName, runtime) {
         runtime.focusDelayTestGroup(resolvedSelectedGroupName.takeIf(String::isNotBlank))
@@ -490,11 +490,11 @@ internal fun MihomoProxyContent(
         }
     }
 
-    LaunchedEffect(groupPagerState, groupNames) {
+    LaunchedEffect(groupPagerState, groupNames, trackAutomaticPosition) {
         if (groupLayout != MihomoProxyGroupLayoutTabs) return@LaunchedEffect
         snapshotFlow { groupPagerState.targetPage }
-            // The initial page already comes from selectedGroupName.
-            .drop(1)
+            // Only the panel can have a pending request that supersedes the initial page.
+            .drop(if (trackAutomaticPosition) 1 else 0)
             .collect { page ->
                 groupNames.getOrNull(page)?.let { groupName ->
                     if (selectedGroupName != groupName) {
@@ -605,8 +605,8 @@ internal fun MihomoProxyContent(
 
     AsteriskScaffold(
         containerColor = containerColor,
-        modifier = Modifier.pointerInput(trackAutomaticPosition) {
-            if (trackAutomaticPosition) awaitEachGesture {
+        modifier = if (positionGate == null) Modifier else Modifier.pointerInput(positionGate) {
+            awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
                 positionGate.userInteracted()
             }
@@ -617,7 +617,7 @@ internal fun MihomoProxyContent(
                 AsteriskSearchTopAppBar(
                     query = searchQuery,
                     onQueryChange = { query ->
-                        positionGate.userInteracted()
+                        positionGate?.userInteracted()
                         if (searchQuery != query) {
                             searchQuery = query
                             locator.cancel()
@@ -639,7 +639,7 @@ internal fun MihomoProxyContent(
                             )
                         }
                     },
-                    onSearchOpened = { positionGate.userInteracted() },
+                    onSearchOpened = { positionGate?.userInteracted() },
                     actions = {
                         extraActions()
                         if (hasProviders && onOpenProviders != null) {
@@ -681,7 +681,7 @@ internal fun MihomoProxyContent(
                                     state.copy(mihomoProxySort = sort)
                                 }
                             },
-                            contextMenuContent = contextMenuContent,
+                            contextMenuContent = { onDismiss -> contextMenuContent(onDismiss, linkedGroupMissing) },
                         )
                     },
                 )
@@ -691,7 +691,7 @@ internal fun MihomoProxyContent(
                             groups = visibleProxies.groups,
                             selectedGroupName = resolvedSelectedGroupName,
                             onSelectedGroupNameChange = { groupName ->
-                                positionGate.userInteracted()
+                                positionGate?.userInteracted()
                                 locator.cancel()
                                 selectedGroupName = groupName
                             },
@@ -790,7 +790,7 @@ internal fun MihomoProxyContent(
                                 canLocate = nodes.any { it.name == currentName },
                                 pulseHighlightId = locator.highlightId(group.name),
                                 onToggle = {
-                                    positionGate.userInteracted()
+                                    positionGate?.userInteracted()
                                     selectedGroupName = group.name
                                     if (keyword.isNotEmpty()) {
                                         searchCollapsedGroupNames = if (expanded) searchCollapsedGroupNames + group.name

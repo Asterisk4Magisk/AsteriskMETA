@@ -169,19 +169,31 @@ internal val LocalMainDestinationState = staticCompositionLocalOf<MainDestinatio
 @Composable
 fun AppContent(
     padding: PaddingValues,
-    openAppProxyGroups: Boolean = false,
-    appProxyGroupsPackageName: String? = null,
-    onAppProxyGroupsOpened: () -> Unit = {},
+    pendingAppProxyGroups: Route.AppProxyGroupAssociations?,
+    onAppProxyGroupsOpened: () -> Unit,
 ) {
     val mainDestinationState = rememberMainDestinationState()
     val serviceControl = rememberHomeServiceControl()
 
     val backStack = rememberNavBackStack(Route.Main)
     val navigator = remember { Navigator(backStack) }
-    LaunchedEffect(openAppProxyGroups, appProxyGroupsPackageName) {
-        if (openAppProxyGroups) {
-            while (navigator.current() != Route.Main && navigator.backStackSize() > 1) navigator.pop()
-            navigator.push(Route.AppProxyGroupAssociations(appProxyGroupsPackageName))
+
+    if (pendingAppProxyGroups != null) {
+        // Even covering an editor can dispose its unsaved, composition-owned draft.
+        val editing = backStack.any { it.isFullScreenEditor }
+        val notifier = LocalAppServices.current.tipNotifier
+        val deferredMessage = stringResource(R.string.app_proxy_groups_after_edit)
+        LaunchedEffect(editing, pendingAppProxyGroups) {
+            if (editing) {
+                notifier.show(deferredMessage)
+                return@LaunchedEffect
+            }
+            val current = navigator.current() as? Route.AppProxyGroupAssociations
+            if (current == null) {
+                navigator.push(pendingAppProxyGroups)
+            } else {
+                backStack[backStack.lastIndex] = pendingAppProxyGroups.copy(requestId = current.requestId + 1)
+            }
             onAppProxyGroupsOpened()
         }
     }
@@ -262,13 +274,16 @@ fun AppContent(
                 entry<Route.NetworkMonitor> {
                     NetworkMonitorPage(padding = padding)
                 }
-                entry<Route.AppProxyGroupAssociations> { route ->
-                    AppProxyGroupAssociationsPage(padding, route.packageName)
-                }
                 entry<Route.ProxyAppList> {
                     ProxyAppListPage(
                         padding = padding,
                         onBack = { navigator.pop() },
+                    )
+                }
+                entry<Route.AppProxyGroupAssociations> { route ->
+                    AppProxyGroupAssociationsPage(
+                        padding = padding,
+                        packageName = route.packageName,
                     )
                 }
                 entry<Route.MihomoProfileList> {

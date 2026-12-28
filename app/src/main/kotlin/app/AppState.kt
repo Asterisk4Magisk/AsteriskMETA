@@ -4,7 +4,6 @@
 package app
 
 import engine.network.withoutIpv6FakeIpPool
-import features.mihomo.context.AppProxyGroupBinding
 
 import app.modes.ColorModeSystem
 import app.modes.LanguageModeSystem
@@ -43,6 +42,7 @@ import engine.mihomo.DefaultMihomoGeodataLoader
 import engine.mihomo.MihomoDnsModeFakeIp
 import engine.mihomo.MihomoDnsModeRedirHost
 import engine.mihomo.MihomoSnifferProtocolOverrideFollowGlobal
+import features.mihomo.context.AppProxyGroupBinding
 import features.resources.ResourceFileSourceMetaCubeXGithub
 import features.settings.servicecontrol.ServiceControlSettings
 import features.settings.AutoSwitchSettings
@@ -185,7 +185,7 @@ data class AppState(
     val enableAppListEnhancement: Boolean = false,
     val enableRootEbpfRules: Boolean = false,
     val enableRootEbpfDirectCidrBypass: Boolean = false,
-    val enableRootDeepSleep: Boolean = false,
+    val enableRootSleepSupport: Boolean = false,
     val enableRootFakeIcmp: Boolean = false,
     val enableRootIpv6Disabler: Boolean = false,
     val socks5ProxyPort: String = DefaultRootSocks5Port.toString(),

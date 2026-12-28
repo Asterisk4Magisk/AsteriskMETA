@@ -11,7 +11,7 @@ import app.modes.RunModeVpnService
 import features.enhancement.EnhancementModulePreference
 import app.modes.supportsAppListEnhancement
 import app.modes.isRootRunMode
-import app.modes.supportsRootDeepSleep
+import app.modes.isRootSleepSupportAvailable
 import app.modes.supportsRootEbpfMatcher
 import app.modes.usesRootSocksBridge
 import androidx.compose.animation.AnimatedVisibility
@@ -368,7 +368,7 @@ internal fun SettingsProxyModeSections(
     enableRootEbpfRules: Boolean,
     enableRootEbpfDirectCidrBypass: Boolean,
     enableIpv6: Boolean,
-    enableRootDeepSleep: Boolean,
+    enableRootSleepSupport: Boolean,
     enableRootFakeIcmp: Boolean,
     enableRootIpv6Disabler: Boolean,
     externalInterfacesSummary: String,
@@ -377,8 +377,8 @@ internal fun SettingsProxyModeSections(
     tunBypassRuleSetsSummary: String,
     onOpenTunBypassRuleSets: () -> Unit,
     onOpenLocalProxySettings: () -> Unit,
-    onEnableTrafficStatsNotificationChange: (Boolean) -> Unit,
     onOpenAppProxyGroups: () -> Unit,
+    onEnableTrafficStatsNotificationChange: (Boolean) -> Unit,
     onEnableVpnPrivateAddressBypassChange: (Boolean) -> Unit,
     onEnableVpnAppendHttpProxyChange: (Boolean) -> Unit,
     onEnableVpnHevTunChange: (Boolean) -> Unit,
@@ -387,7 +387,7 @@ internal fun SettingsProxyModeSections(
     onEnableRootBootScriptChange: (Boolean) -> Unit,
     onEnableRootEbpfRulesChange: (Boolean) -> Unit,
     onEnableRootEbpfDirectCidrBypassChange: (Boolean) -> Unit,
-    onEnableRootDeepSleepChange: (Boolean) -> Unit,
+    onEnableRootSleepSupportChange: (Boolean) -> Unit,
     onEnableRootFakeIcmpChange: (Boolean) -> Unit,
     onEnableRootIpv6DisablerChange: (Boolean) -> Unit,
     onOpenExternalInterfaces: () -> Unit,
@@ -397,6 +397,23 @@ internal fun SettingsProxyModeSections(
 ) {
     val rawState = LocalRawConfigState.current
     val raw = rawState.snapshot
+    val notificationPreferences: @Composable () -> Unit = {
+        SettingsActionRow(
+            title = stringResource(R.string.app_proxy_groups_title),
+            summary = stringResource(R.string.app_proxy_groups_summary),
+            icon = Icons.Rounded.Apps,
+            onClick = onOpenAppProxyGroups,
+        )
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_traffic_stats_notification),
+            accent = IconAccent.MaskPink,
+            icon = Icons.Rounded.Notifications,
+            summary = stringResource(R.string.settings_traffic_stats_notification_summary),
+            checked = enableTrafficStatsNotification,
+            onCheckedChange = onEnableTrafficStatsNotificationChange,
+        )
+    }
+
     AnimatedVisibility(
         visible = runMode == RunModeVpnService,
         enter = AsteriskMotion.contentEnter(),
@@ -417,20 +434,7 @@ internal fun SettingsProxyModeSections(
                     summary = localProxySettingsSummary,
                     onClick = onOpenLocalProxySettings,
                 )
-                SettingsActionRow(
-                    title = stringResource(R.string.app_proxy_groups_title),
-                    summary = stringResource(R.string.app_proxy_groups_summary),
-                    icon = Icons.Rounded.Apps,
-                    onClick = onOpenAppProxyGroups,
-                )
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_traffic_stats_notification),
-                    accent = IconAccent.MaskPink,
-                    icon = Icons.Rounded.Notifications,
-                    summary = stringResource(R.string.settings_traffic_stats_notification_summary),
-                    checked = enableTrafficStatsNotification,
-                    onCheckedChange = onEnableTrafficStatsNotificationChange,
-                )
+                notificationPreferences()
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_vpn_bypass_private_addresses),
                     summary = stringResource(R.string.settings_vpn_bypass_private_addresses_summary),
@@ -505,14 +509,14 @@ internal fun SettingsProxyModeSections(
                     summary = stringResource(R.string.settings_service_control_summary),
                     onClick = onOpenServiceControl,
                 )
-                if (runMode.supportsRootDeepSleep()) {
+                if (runMode.isRootSleepSupportAvailable()) {
                     SettingsSwitchRow(
-                        title = stringResource(R.string.settings_root_deep_sleep),
+                        title = stringResource(R.string.settings_root_sleep_support),
                         icon = Icons.Rounded.Bedtime,
                         accent = IconAccent.MaskGreen,
-                        summary = stringResource(R.string.settings_root_deep_sleep_summary),
-                        checked = enableRootDeepSleep,
-                        onCheckedChange = onEnableRootDeepSleepChange,
+                        summary = stringResource(R.string.settings_root_sleep_support_summary),
+                        checked = enableRootSleepSupport,
+                        onCheckedChange = onEnableRootSleepSupportChange,
                     )
                 }
                 SettingsSwitchRow(
@@ -577,20 +581,7 @@ internal fun SettingsProxyModeSections(
                         onCheckedChange = onEnableRootIpv6DisablerChange,
                     )
                 }
-                SettingsActionRow(
-                    title = stringResource(R.string.app_proxy_groups_title),
-                    summary = stringResource(R.string.app_proxy_groups_summary),
-                    icon = Icons.Rounded.Apps,
-                    onClick = onOpenAppProxyGroups,
-                )
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_traffic_stats_notification),
-                    accent = IconAccent.MaskPink,
-                    icon = Icons.Rounded.Notifications,
-                    summary = stringResource(R.string.settings_traffic_stats_notification_summary),
-                    checked = enableTrafficStatsNotification,
-                    onCheckedChange = onEnableTrafficStatsNotificationChange,
-                )
+                notificationPreferences()
                 LocalProxyPreference(
                     summary = localProxySettingsSummary,
                     onClick = onOpenLocalProxySettings,

@@ -11,26 +11,27 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -40,11 +41,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import app.AppProxyGroupsPackageExtra
 import app.AppState
 import app.AsteriskApplication
 import app.LocalIsWideScreen
 import app.OpenAppProxyGroupsAction
-import app.AppProxyGroupsPackageExtra
 import app.R
 import app.collectAppChromeState
 import app.collectAppState
@@ -53,11 +54,13 @@ import app.effects.ProxyStatusSynchronizer
 import app.modes.QuickSettingsTileLongPressOpenApp
 import app.observeScreenshotProtection
 import data.AppSettingsPreferences
-import features.quicksettings.ProxyQuickSettingsTileService
 import features.mihomo.context.ProxyGroupPositionRequest
+import features.quicksettings.ProxyQuickSettingsTileService
 import features.settings.locale.ProvideAppLanguage
 import features.settings.locale.localizedAppContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import system.AndroidForegroundAppResolver
 import system.AndroidLauncherIcon
 import system.ForegroundAppResult
@@ -66,9 +69,9 @@ import system.currentUserSerial
 import system.getApplicationInfoCompat
 import system.setRecentTasksHidden
 import ui.AppTheme
+import ui.components.AndroidAppIcon
 import ui.components.AsteriskModalBottomSheet
 import ui.components.LocalSheetDragHandleModifier
-import ui.components.AndroidAppIcon
 import ui.feedback.AndroidToastTipNotifier
 import ui.icons.AsteriskIcons as Icons
 import ui.keyColorFor
@@ -98,8 +101,8 @@ class ProxySelectionActivity : ComponentActivity() {
         openingProfileId = savedInstanceState?.getInt("openingProfileId") ?: state.selectedMihomoProfileId
         if (savedInstanceState != null) {
             captureStarted = true
-            foregroundApp = savedInstanceState.getString("foregroundPackage")?.let { ForegroundAppResult.Resolved(it) }
-                ?: ForegroundAppResult.Unknown
+            foregroundApp = savedInstanceState.getString("foregroundPackage")
+                ?.let(ForegroundAppResult::Resolved) ?: ForegroundAppResult.Unknown
         }
         setRecentTasksHidden(true)
         enableEdgeToEdge()
@@ -110,9 +113,12 @@ class ProxySelectionActivity : ComponentActivity() {
                 foregroundApp = foregroundApp,
                 openingProfileId = openingProfileId,
                 onManageAssociations = {
-                    startActivity(AndroidLauncherIcon.launchIntent(this)
-                        .setAction(OpenAppProxyGroupsAction)
-                        .putExtra(AppProxyGroupsPackageExtra, (foregroundApp as? ForegroundAppResult.Resolved)?.packageName))
+                    val source = (foregroundApp as? ForegroundAppResult.Resolved)?.packageName
+                    startActivity(
+                        AndroidLauncherIcon.launchIntent(this)
+                            .setAction(OpenAppProxyGroupsAction)
+                            .putExtra(AppProxyGroupsPackageExtra, source),
+                    )
                     finishAndRemoveTask()
                 },
                 onDismiss = ::finishAndRemoveTask,
@@ -152,14 +158,19 @@ class ProxySelectionActivity : ComponentActivity() {
             return
         }
         lifecycleScope.launch {
-            foregroundApp = AndroidForegroundAppResolver(applicationContext).resolve(openedAtMillis, this@ProxySelectionActivity.javaClass.name)
+            foregroundApp = AndroidForegroundAppResolver(applicationContext).resolve(
+                openedAtMillis = openedAtMillis,
+                panelClass = this@ProxySelectionActivity.javaClass.name,
+            )
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("openingProfileId", openingProfileId)
-        (foregroundApp as? ForegroundAppResult.Resolved)?.let { outState.putString("foregroundPackage", it.packageName) }
+        (foregroundApp as? ForegroundAppResult.Resolved)?.let {
+            outState.putString("foregroundPackage", it.packageName)
+        }
     }
 
     companion object {
@@ -189,16 +200,23 @@ private fun ProxySelectionSheet(
     val notifier = remember(application) { AndroidToastTipNotifier(application) }
     val userSerial = remember(application) { application.currentUserSerial() }
     val sourcePackage = (foregroundApp as? ForegroundAppResult.Resolved)?.packageName
-    val sourceLabel = remember(sourcePackage) {
-        sourcePackage?.let { name -> runCatching {
-            application.packageManager.getApplicationLabel(application.packageManager.getApplicationInfoCompat(name)).toString()
-        }.getOrDefault(name) }
+    val sourceLabel by produceState(sourcePackage, sourcePackage) {
+        val name = sourcePackage ?: return@produceState
+        value = withContext(Dispatchers.IO) {
+            val manager = application.packageManager
+            runCatching { manager.getApplicationLabel(manager.getApplicationInfoCompat(name)).toString() }
+                .getOrDefault(name)
+        }
     }
-    val binding = appState.appProxyGroupBindings.firstOrNull {
-        it.profileId == openingProfileId && it.userSerial == userSerial && it.packageName == sourcePackage
+    val linkedGroup = remember(appState.appProxyGroupBindings, openingProfileId, userSerial, sourcePackage) {
+        sourcePackage?.let { name ->
+            appState.appProxyGroupBindings.firstOrNull {
+                it.profileId == openingProfileId && it.userSerial == userSerial && it.packageName == name
+            }?.groupName
+        }
     }
-    val positionRequest = if (appState.enableAppProxyGroupSelection) binding?.groupName?.let {
-        ProxyGroupPositionRequest(openingProfileId, it)
+    val positionRequest = if (appState.enableAppProxyGroupSelection && linkedGroup != null) {
+        ProxyGroupPositionRequest(openingProfileId, linkedGroup)
     } else null
 
     // The sheet can be the first UI opened after the app process was reclaimed.
@@ -248,28 +266,19 @@ private fun ProxySelectionSheet(
                             containerColor = sheetColor,
                             trackAutomaticPosition = appState.enableAppProxyGroupSelection,
                             groupPositionRequest = positionRequest,
-                            contextMenuContent = { dismissMenu ->
+                            contextMenuContent = { dismissMenu, linkedGroupMissing ->
                                 if (appState.enableAppProxyGroupSelection) {
-                                    val message = when {
-                                        appState.selectedMihomoProfileId != openingProfileId -> stringResource(R.string.app_proxy_groups_profile_changed)
-                                        foregroundApp == ForegroundAppResult.Loading -> stringResource(R.string.app_proxy_groups_detecting)
-                                        foregroundApp == ForegroundAppResult.PermissionRequired -> stringResource(R.string.app_proxy_groups_not_granted)
-                                        sourceLabel == null -> stringResource(R.string.app_proxy_groups_unknown)
-                                        binding?.groupName == null -> stringResource(R.string.app_proxy_groups_unbound)
-                                        else -> stringResource(R.string.app_proxy_groups_linked, binding.groupName)
-                                    }
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(sourceLabel ?: stringResource(R.string.app_proxy_groups_title),
-                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(message, style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            }
+                                    AppProxyGroupMenuItem(
+                                        foregroundApp = foregroundApp,
+                                        packageName = sourcePackage,
+                                        appLabel = sourceLabel,
+                                        groupName = linkedGroup,
+                                        profileChanged = appState.selectedMihomoProfileId != openingProfileId,
+                                        groupMissing = linkedGroupMissing,
+                                        onClick = {
+                                            dismissMenu()
+                                            onManageAssociations()
                                         },
-                                        leadingIcon = { AndroidAppIcon(sourcePackage, size = 24.dp) },
-                                        onClick = { dismissMenu(); onManageAssociations() },
                                     )
                                     HorizontalDivider()
                                 }
@@ -294,6 +303,47 @@ private fun ProxySelectionSheet(
             }
         }
     }
+}
+
+@Composable
+private fun AppProxyGroupMenuItem(
+    foregroundApp: ForegroundAppResult,
+    packageName: String?,
+    appLabel: String?,
+    groupName: String?,
+    profileChanged: Boolean,
+    groupMissing: Boolean,
+    onClick: () -> Unit,
+) {
+    val message = when {
+        profileChanged -> stringResource(R.string.app_proxy_groups_profile_changed)
+        foregroundApp == ForegroundAppResult.Loading -> stringResource(R.string.app_proxy_groups_detecting)
+        foregroundApp == ForegroundAppResult.PermissionRequired -> stringResource(R.string.app_proxy_groups_not_granted)
+        packageName == null -> stringResource(R.string.app_proxy_groups_unknown)
+        groupName == null -> stringResource(R.string.app_proxy_groups_unbound)
+        groupMissing -> stringResource(R.string.app_proxy_groups_missing, groupName)
+        else -> stringResource(R.string.app_proxy_groups_linked, groupName)
+    }
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(
+                    text = appLabel ?: packageName ?: stringResource(R.string.app_proxy_groups_title),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        leadingIcon = { AndroidAppIcon(packageName, size = 24.dp) },
+        onClick = onClick,
+    )
 }
 
 private const val ProxySelectionPortraitHeightFraction = 0.75f
