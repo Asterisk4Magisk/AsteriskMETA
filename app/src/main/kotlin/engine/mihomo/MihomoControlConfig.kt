@@ -14,6 +14,7 @@ import engine.network.toPortOrNull
 import engine.proxy.flowMetadataPort
 import engine.root.RootModeEngine
 import engine.vpn.VpnDefaults
+import features.resources.runtime.mihomoResourceFilesDir
 import java.io.File
 
 internal const val MihomoControlHost = "127.0.0.1"
@@ -46,7 +47,7 @@ internal fun AppState.mihomoControlConfig(): MihomoControlConfig {
     )
 }
 
-internal fun Context.mihomoControllerSocket(): File = File(filesDir, "clash/controller.sock")
+internal fun Context.mihomoControllerSocket(): File = File(mihomoResourceFilesDir(), "controller.sock")
 
 internal fun AppState.mihomoControlConfig(context: Context, runMode: Int = this.runMode): MihomoControlConfig {
     val control = mihomoControlConfig()

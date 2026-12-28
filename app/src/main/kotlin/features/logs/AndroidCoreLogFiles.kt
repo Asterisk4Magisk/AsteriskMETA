@@ -4,6 +4,7 @@
 package features.logs
 
 import android.content.Context
+import features.resources.runtime.mihomoResourceFilesDir
 import java.io.File
 
 internal fun Context.androidCoreLogErrorFile(): File {
@@ -15,9 +16,7 @@ internal fun Context.androidAppLogcatFile(): File {
 }
 
 private fun Context.androidClashLogDirectory(): File {
-    return File(filesDir, AndroidClashLogDirectoryPath).apply {
+    return File(mihomoResourceFilesDir(), "logs").apply {
         mkdirs()
     }
 }
-
-private const val AndroidClashLogDirectoryPath = "clash/logs"

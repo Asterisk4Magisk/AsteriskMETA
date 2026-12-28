@@ -9,7 +9,7 @@ import engine.mihomo.MihomoProviderDeclaration
 import engine.mihomo.MihomoProviderRawContent
 import engine.mihomo.MihomoProviderRawSource
 import engine.mihomo.MihomoRuleSetMrs
-import features.resources.runtime.prepareMihomoResourceFilePaths
+import features.resources.runtime.mihomoResourceFilesDir
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -125,7 +125,7 @@ internal fun providerDeclarationFallbackContent(
 }
 
 internal fun Context.mihomoProviderDataDir(): File {
-    return File(applicationContext.prepareMihomoResourceFilePaths().dataDir)
+    return applicationContext.mihomoResourceFilesDir().apply { mkdirs() }
 }
 
 private fun String.decryptAge(ageSecretKey: String): String {

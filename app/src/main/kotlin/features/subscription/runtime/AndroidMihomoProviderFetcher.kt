@@ -9,7 +9,7 @@ import engine.mihomo.binding.model.FetchOptions
 import engine.mihomo.MihomoProviderType
 import engine.mihomo.mihomoRemoteProviderFiles
 import engine.mihomo.requireMihomoProfileSize
-import features.resources.runtime.prepareMihomoResourceFilePaths
+import features.resources.runtime.mihomoResourceFilesDir
 import utils.writeAtomically
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
@@ -39,7 +39,7 @@ internal class AndroidMihomoProviderFetcher(
     ): MihomoProviderRefreshResult {
         if (profileContent.isBlank()) return MihomoProviderRefreshResult()
         return withContext(Dispatchers.IO) {
-            val dataDir = File(appContext.prepareMihomoResourceFilePaths().dataDir)
+            val dataDir = appContext.mihomoResourceFilesDir().apply { mkdirs() }
             val processingDir = File(appContext.cacheDir, "$ProcessingDirPrefix-${System.nanoTime()}")
             try {
                 val refreshedFiles = prepareProcessingProfileDir(
