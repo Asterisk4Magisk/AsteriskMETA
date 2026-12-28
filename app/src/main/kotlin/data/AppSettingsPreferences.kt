@@ -109,6 +109,13 @@ internal class AppSettingsPreferences(
             mihomoProxyLayout = preferences.getInt(KeyMihomoProxyLayout, defaults.mihomoProxyLayout),
             mihomoProxyGroupLayout = preferences.getInt(KeyMihomoProxyGroupLayout, defaults.mihomoProxyGroupLayout),
             mihomoProxySort = preferences.getInt(KeyMihomoProxySort, defaults.mihomoProxySort),
+            enableAppProxyGroupSelection = preferences.getBoolean(
+                KeyEnableAppProxyGroupSelection,
+                defaults.enableAppProxyGroupSelection,
+            ),
+            appProxyGroupBindings = preferences.getString(KeyAppProxyGroupBindings, null)
+                ?.let(AppProxyGroupBindingsJson::decode)
+                ?: defaults.appProxyGroupBindings,
             autoSwitch = AutoSwitchSettings(
                 enabled = preferences.getBoolean(KeyAutoSwitchEnabled, defaults.autoSwitch.enabled),
                 restore = preferences.getBoolean(KeyAutoSwitchRestore, defaults.autoSwitch.restore),
@@ -395,6 +402,8 @@ internal class AppSettingsPreferences(
             .putInt(KeyMihomoProxyLayout, state.mihomoProxyLayout)
             .putInt(KeyMihomoProxyGroupLayout, state.mihomoProxyGroupLayout)
             .putInt(KeyMihomoProxySort, state.mihomoProxySort)
+            .putBoolean(KeyEnableAppProxyGroupSelection, state.enableAppProxyGroupSelection)
+            .putString(KeyAppProxyGroupBindings, AppProxyGroupBindingsJson.encode(state.appProxyGroupBindings))
             .putBoolean(KeyAutoSwitchEnabled, state.autoSwitch.enabled)
             .putBoolean(KeyAutoSwitchRestore, state.autoSwitch.restore)
             .putInt(KeyAutoSwitchProfileId, state.autoSwitch.profileId)
@@ -649,6 +658,8 @@ private const val KeyMihomoProxyExcludeNotSelectable = "mihomo_proxy_exclude_not
 private const val KeyMihomoProxyLayout = "mihomo_proxy_layout"
 private const val KeyMihomoProxyGroupLayout = "mihomo_proxy_group_layout"
 private const val KeyMihomoProxySort = "mihomo_proxy_sort"
+private const val KeyEnableAppProxyGroupSelection = "enable_app_proxy_group_selection"
+private const val KeyAppProxyGroupBindings = "app_proxy_group_bindings"
 private const val KeyAutoSwitchEnabled = "auto_switch_enabled"
 private const val KeyAutoSwitchRestore = "auto_switch_restore"
 private const val KeyAutoSwitchProfileId = "auto_switch_profile_id"

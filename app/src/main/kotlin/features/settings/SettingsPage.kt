@@ -539,6 +539,7 @@ private fun SettingsContent(
                     ignoredInterfacesSummary = ignoredInterfacesSummary,
                     privateAddressCidrsSummary = privateAddressCidrsSummary,
                     onOpenLocalProxySettings = { sheetState.openLocalProxySettings(appState) },
+                    onOpenAppProxyGroups = { navigator.push(Route.AppProxyGroupAssociations()) },
                     onEnableTrafficStatsNotificationChange = { enabled ->
                         updateAppState { state -> state.copy(enableTrafficStatsNotification = enabled) }
                     },

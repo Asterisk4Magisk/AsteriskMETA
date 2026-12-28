@@ -377,6 +377,7 @@ internal fun SettingsProxyModeSections(
     tunBypassRuleSetsSummary: String,
     onOpenTunBypassRuleSets: () -> Unit,
     onOpenLocalProxySettings: () -> Unit,
+    onOpenAppProxyGroups: () -> Unit,
     onEnableTrafficStatsNotificationChange: (Boolean) -> Unit,
     onEnableVpnPrivateAddressBypassChange: (Boolean) -> Unit,
     onEnableVpnAppendHttpProxyChange: (Boolean) -> Unit,
@@ -396,6 +397,23 @@ internal fun SettingsProxyModeSections(
 ) {
     val rawState = LocalRawConfigState.current
     val raw = rawState.snapshot
+    val notificationPreferences: @Composable () -> Unit = {
+        SettingsActionRow(
+            title = stringResource(R.string.app_proxy_groups_title),
+            summary = stringResource(R.string.app_proxy_groups_summary),
+            icon = Icons.Rounded.Apps,
+            onClick = onOpenAppProxyGroups,
+        )
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_traffic_stats_notification),
+            accent = IconAccent.MaskPink,
+            icon = Icons.Rounded.Notifications,
+            summary = stringResource(R.string.settings_traffic_stats_notification_summary),
+            checked = enableTrafficStatsNotification,
+            onCheckedChange = onEnableTrafficStatsNotificationChange,
+        )
+    }
+
     AnimatedVisibility(
         visible = runMode == RunModeVpnService,
         enter = AsteriskMotion.contentEnter(),
@@ -416,14 +434,7 @@ internal fun SettingsProxyModeSections(
                     summary = localProxySettingsSummary,
                     onClick = onOpenLocalProxySettings,
                 )
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_traffic_stats_notification),
-                    accent = IconAccent.MaskPink,
-                    icon = Icons.Rounded.Notifications,
-                    summary = stringResource(R.string.settings_traffic_stats_notification_summary),
-                    checked = enableTrafficStatsNotification,
-                    onCheckedChange = onEnableTrafficStatsNotificationChange,
-                )
+                notificationPreferences()
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_vpn_bypass_private_addresses),
                     summary = stringResource(R.string.settings_vpn_bypass_private_addresses_summary),
@@ -570,14 +581,7 @@ internal fun SettingsProxyModeSections(
                         onCheckedChange = onEnableRootIpv6DisablerChange,
                     )
                 }
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_traffic_stats_notification),
-                    accent = IconAccent.MaskPink,
-                    icon = Icons.Rounded.Notifications,
-                    summary = stringResource(R.string.settings_traffic_stats_notification_summary),
-                    checked = enableTrafficStatsNotification,
-                    onCheckedChange = onEnableTrafficStatsNotificationChange,
-                )
+                notificationPreferences()
                 LocalProxyPreference(
                     summary = localProxySettingsSummary,
                     onClick = onOpenLocalProxySettings,

@@ -186,6 +186,11 @@ internal fun settingsTopLevelSearchItems(
         ),
         SettingsSearchItem(
             SettingsSectionId.Proxy,
+            stringResource(R.string.app_proxy_groups_title),
+            stringResource(R.string.app_proxy_groups_summary),
+        ),
+        SettingsSearchItem(
+            SettingsSectionId.Proxy,
             stringResource(R.string.settings_traffic_stats_notification),
             stringResource(R.string.settings_traffic_stats_notification_summary),
         ),

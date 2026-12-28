@@ -111,6 +111,8 @@ internal fun SettingsActionRow(
     accent: IconAccent = IconAccent.Surface,
     horizontalPadding: Dp = 16.dp,
     showNavigationIcon: Boolean = true,
+    leadingContent: (@Composable () -> Unit)? = null,
+    summaryContent: (@Composable () -> Unit)? = null,
 ) {
     if (!matchesSettingsQuery(title, summary, LocalSettingsSearchQuery.current)) return
     val rowAlpha by animateFloatAsState(
@@ -125,6 +127,8 @@ internal fun SettingsActionRow(
         summary = summary,
         value = value,
         horizontalPadding = horizontalPadding,
+        leadingContent = leadingContent,
+        summaryContent = summaryContent,
         modifier = modifier
             .graphicsLayer { alpha = rowAlpha }
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
@@ -262,6 +266,8 @@ private fun SettingsRow(
     trailing: (@Composable () -> Unit)? = null,
     accent: IconAccent = IconAccent.Surface,
     horizontalPadding: Dp = 16.dp,
+    leadingContent: (@Composable () -> Unit)? = null,
+    summaryContent: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -270,7 +276,11 @@ private fun SettingsRow(
             .padding(horizontal = horizontalPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MaskedPreferenceIcon(icon = icon, accent = accent)
+        if (leadingContent != null) {
+            leadingContent()
+        } else {
+            MaskedPreferenceIcon(icon = icon, accent = accent)
+        }
         Spacer(Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),
@@ -281,7 +291,9 @@ private fun SettingsRow(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            if (summary.isNotBlank()) {
+            if (summaryContent != null) {
+                summaryContent()
+            } else if (summary.isNotBlank()) {
                 Text(
                     text = summary,
                     style = MaterialTheme.typography.bodySmall,

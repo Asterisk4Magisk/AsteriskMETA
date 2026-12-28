@@ -282,6 +282,7 @@ fun MihomoProfileListPage(
             val nextProfiles = state.mihomoProfiles.filterNot { it.id == profile.id }
             state.copy(
                 mihomoProfiles = nextProfiles,
+                appProxyGroupBindings = state.appProxyGroupBindings.filterNot { it.profileId == profile.id },
                 selectedMihomoProfileId = if (nextProfiles.any { it.id == state.selectedMihomoProfileId }) {
                     state.selectedMihomoProfileId
                 } else {

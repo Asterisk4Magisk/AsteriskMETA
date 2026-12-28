@@ -365,6 +365,31 @@
     <string name="mihomo_proxies_select_failed">切换代理失败</string>
     <string name="mihomo_proxies_title">代理</string>
 
+    <!-- Notification panel app associations -->
+    <string name="app_proxy_groups_after_edit">退出编辑器后将打开“应用与代理组关联”。</string>
+    <string name="app_proxy_groups_detecting">正在识别此前的应用…</string>
+    <string name="app_proxy_groups_enable">按应用定位代理组</string>
+    <string name="app_proxy_groups_granted">已授权</string>
+    <string name="app_proxy_groups_linked">关联组：%1$s</string>
+    <string name="app_proxy_groups_missing">关联组不可用：%1$s</string>
+    <string name="app_proxy_groups_no_groups">尚未加载可选择的代理组，请检查当前配置或重试。</string>
+    <string name="app_proxy_groups_no_link">不关联</string>
+    <string name="app_proxy_groups_no_match">没有匹配的代理组</string>
+    <string name="app_proxy_groups_not_granted">未授权，自动定位暂不可用。</string>
+    <string name="app_proxy_groups_open_permission">前往授权</string>
+    <string name="app_proxy_groups_permission">应用使用情况访问</string>
+    <string name="app_proxy_groups_permission_explanation">请在系统设置中允许使用情况访问，用于识别打开面板前的应用。仅在打开面板时读取近期切换事件，不常驻监听应用活动。</string>
+    <string name="app_proxy_groups_permission_failed">无法打开使用情况访问设置</string>
+    <string name="app_proxy_groups_profile_changed">配置已改变，请手动选择代理组。</string>
+    <string name="app_proxy_groups_scope">当前配置：%1$s。下方关联仅作用于此配置和当前 Android 用户资料。</string>
+    <string name="app_proxy_groups_search">搜索应用或包名</string>
+    <string name="app_proxy_groups_search_groups">搜索代理组</string>
+    <string name="app_proxy_groups_start_service">使用原始配置时，请先启动代理服务以加载代理组。</string>
+    <string name="app_proxy_groups_summary">打开通知面板时定位到此前应用关联的代理组，不改变节点选择。</string>
+    <string name="app_proxy_groups_title">应用与代理组关联</string>
+    <string name="app_proxy_groups_unbound">未设置关联代理组</string>
+    <string name="app_proxy_groups_unknown">未能确定此前的应用，请手动选择代理组。</string>
+
     <!-- Connection test -->
     <string name="connection_test_concurrent">测试并发</string>
     <string name="connection_test_override_unified_delay">覆写统一延迟</string>
@@ -877,8 +902,6 @@
     <string name="settings_app_list_enhancement_summary">按应用名单分流系统 DNS，并隔离缓存</string>
     <string name="settings_root_boot_script_failed">开机自启设置失败</string>
     <string name="settings_root_boot_script_summary">生成 service.d 启动脚本</string>
-    <string name="settings_root_sleep_support">启用休眠支持</string>
-    <string name="settings_root_sleep_support_summary">系统休眠时减少核心的后台活动（实验性）</string>
     <string name="settings_root_ebpf_bypass_direct_cidrs">绕过直连地址</string>
     <string name="settings_root_ebpf_bypass_direct_cidrs_summary">默认为中国地址列表，可在「资源管理」中调整</string>
     <string name="settings_root_ebpf_matcher">启用 eBPF 匹配器</string>
@@ -888,6 +911,8 @@
     <string name="settings_root_ipv6_disabler">禁用系统 IPv6</string>
     <string name="settings_root_ipv6_disabler_summary">防止 WebRTC 泄露 IPv6 地址</string>
     <string name="settings_root_required">获取 ROOT 权限失败</string>
+    <string name="settings_root_sleep_support">启用休眠支持</string>
+    <string name="settings_root_sleep_support_summary">系统休眠时减少核心的后台活动（实验性）</string>
     <string name="settings_start_on_boot">开机自启</string>
 
     <!-- Enhancement module -->

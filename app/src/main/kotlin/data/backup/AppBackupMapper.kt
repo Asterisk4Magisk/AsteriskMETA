@@ -53,6 +53,9 @@ internal fun AppState.toAppBackupFile(
                 },
                 selectedMihomoProfileId = selectedMihomoProfileId,
                 mihomoOverrideScripts = mihomoOverrideScripts.map(MihomoOverrideScriptState::toBackup),
+                appProxyGroupBindings = appProxyGroupBindings.filter { binding ->
+                    mihomoProfiles.any { it.id == binding.profileId }
+                },
                 proxyAppListSelectedApps = proxyAppListSelectedApps,
             ),
     )
@@ -91,6 +94,7 @@ private fun AppState.toBackupSettings(): AppBackupSettings =
         mihomoProxyLayout = mihomoProxyLayout,
         mihomoProxyGroupLayout = mihomoProxyGroupLayout,
         mihomoProxySort = mihomoProxySort,
+        enableAppProxyGroupSelection = enableAppProxyGroupSelection,
         mihomoTunStack = mihomoTunStack,
         mihomoTunCongestionController = mihomoTunCongestionController,
         mihomoControlPort = mihomoControlPort,
@@ -341,6 +345,8 @@ private fun AppBackupData.toAppState(): AppState {
         mihomoProxyLayout = settings.mihomoProxyLayout,
         mihomoProxyGroupLayout = settings.mihomoProxyGroupLayout,
         mihomoProxySort = settings.mihomoProxySort,
+        enableAppProxyGroupSelection = settings.enableAppProxyGroupSelection,
+        appProxyGroupBindings = appProxyGroupBindings,
         mihomoTunStack = settings.mihomoTunStack,
         mihomoTunCongestionController = settings.mihomoTunCongestionController,
         mihomoControlPort = settings.mihomoControlPort,
