@@ -7,17 +7,18 @@
 
 package features.mihomo
 
-import androidx.compose.foundation.layout.fillMaxHeight
 import android.os.SystemClock
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntSizeAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,8 +35,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Card
@@ -44,27 +51,36 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -75,13 +91,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
+import androidx.core.graphics.ColorUtils
 import app.AppServices
 import app.LocalAppServices
 import app.LocalAppStateStore
 import app.LocalHomeServiceControl
-import app.LocalIsWideScreen
 import app.LocalMainDestinationState
 import app.LocalNavigator
 import app.LocalUpdateAppState
@@ -103,24 +123,22 @@ import engine.mihomo.mihomoModeName
 import engine.mihomo.raw.MihomoRawConfigParser
 import engine.mihomo.runtime.MihomoDelayStatus
 import engine.mihomo.runtime.MihomoDelayTarget
-import engine.mihomo.runtime.MihomoProxyNodeId
 import engine.mihomo.runtime.MihomoProxiesState
+import engine.mihomo.runtime.MihomoProxyNodeId
 import engine.mihomo.runtime.MihomoRuntimeRepository
 import engine.mihomo.runtime.MihomoRuntimeState
 import engine.mihomo.runtime.MihomoTrafficSample
+import engine.mihomo.runtime.MihomoTrafficState
 import engine.mihomo.runtime.activeNodeId
 import engine.mihomo.runtime.canStartProxyDelayTest
 import engine.mihomo.runtime.delayTestingNodeIds
-import engine.mihomo.runtime.MihomoTrafficState
 import engine.mihomo.selectedMihomoProfileOrNull
 import features.home.HomeControllerState
 import features.home.HomeMonitoringOverviewState
 import features.home.HomeNetworkActivityState
-import features.home.HomeServiceOperation
 import features.home.HomeNetworkRowKind
 import features.home.HomeNetworkSampleLimit
-import features.home.HomePrimaryRowKind
-import features.home.HomeServiceStatus
+import features.home.HomeServiceOperation
 import features.home.HomeSubscriptionSummary
 import features.home.HomeUnavailableValue
 import features.home.buildHomeControllerRuntimeState
@@ -128,7 +146,6 @@ import features.home.buildHomeControllerState
 import features.home.buildHomeModeChange
 import features.home.buildHomeMonitoringOverviewState
 import features.home.buildHomeNetworkActivityState
-import ui.charts.buildNetworkActivityLineBands
 import features.home.buildHomeSubscriptionContent
 import features.home.formatHomeRuntimeBytes
 import features.home.formatHomeServiceUptime
@@ -150,27 +167,26 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ui.layout.canShowTwoColumns
+import ui.charts.DottedWaveformDotRadius
+import ui.charts.DottedWaveformRamp
+import ui.charts.buildNetworkActivityLineBands
+import ui.charts.buildNetworkActivityWaveform
+import ui.charts.drawDottedWaveform
+import ui.charts.drawSmoothAreaLine
 import ui.components.AsteriskFocusSurface
 import ui.components.AsteriskPageCard
 import ui.components.AsteriskScaffold
 import ui.components.AsteriskSegmentItem
-import ui.components.AsteriskSegmentedControl
 import ui.components.AsteriskTopAppBar
-import ui.charts.DottedWaveformDotRadius
-import ui.charts.buildNetworkActivityWaveform
-import ui.charts.drawDottedWaveform
-import ui.charts.drawSmoothAreaLine
-import ui.charts.rememberDottedWaveformRamp
 import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
 import ui.theme.AsteriskMotion
 import ui.theme.FocusDensity
 import utils.toReadableBytes
+import utils.toReadableDateOrDash
 import kotlin.time.Duration.Companion.milliseconds
 import app.navigation.Route as AppRoute
 import ui.icons.AsteriskIcons as Icons
-import utils.toReadableDateOrDash
 
 private data class HomeTrafficPresentation(
     val traffic: MihomoTrafficState,
@@ -180,18 +196,16 @@ private data class HomeTrafficPresentation(
 private fun AppServices.homeControllerRuntimeSnapshot() =
     buildHomeControllerRuntimeState(mihomoRuntime.state.value)
 
-private fun AppServices.homeTrafficPresentationSnapshot(): HomeTrafficPresentation {
-    val runtimeState = mihomoRuntime.state.value
-    return HomeTrafficPresentation(
-        traffic = runtimeState.traffic,
-        samples = mihomoRuntime.trafficHistorySnapshot(HomeNetworkSampleLimit),
-    )
-}
+private fun AppServices.homeTrafficPresentationSnapshot(
+    traffic: MihomoTrafficState = mihomoRuntime.state.value.traffic,
+) = HomeTrafficPresentation(
+    traffic = traffic,
+    samples = mihomoRuntime.trafficHistorySnapshot(HomeNetworkSampleLimit),
+)
 
 private fun AppServices.homeMonitoringOverviewSnapshot() =
     buildHomeMonitoringOverviewState(monitoring.state.value)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MihomoDashboardPage(
     padding: PaddingValues,
@@ -208,21 +222,15 @@ fun MihomoDashboardPage(
         services.mihomoRuntime.state
             .map { state -> state.traffic }
             .sample(HomeUiSampleIntervalMillis.milliseconds)
-            .map { traffic ->
-                HomeTrafficPresentation(
-                    traffic = traffic,
-                    samples = services.mihomoRuntime.trafficHistorySnapshot(HomeNetworkSampleLimit),
-                )
-            }
+            .map { traffic -> services.homeTrafficPresentationSnapshot(traffic) }
             .distinctUntilChanged()
-    }.collectAsState(initial = services.homeTrafficPresentationSnapshot())
+    }.collectAsState(initial = remember(services.mihomoRuntime) { services.homeTrafficPresentationSnapshot() })
     val monitoringOverviewState by remember(services.monitoring) {
         services.monitoring.state
             .map(::buildHomeMonitoringOverviewState)
             .distinctUntilChanged()
     }.collectAsState(initial = services.homeMonitoringOverviewSnapshot())
     val navigator = LocalNavigator.current
-    val isWideScreen = LocalIsWideScreen.current
     val mainDestinationState = LocalMainDestinationState.current
     val listState = rememberLazyListState()
     ObserveMonitoring(MonitoringIntent.Home)
@@ -324,41 +332,16 @@ fun MihomoDashboardPage(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item("overview") {
-                BoxWithConstraints(HomeContentModifier) {
-                    val sideBySide = maxWidth >= 690.dp && canShowTwoColumns()
-                    val stackActivityHeading = sideBySide && maxWidth < NetworkActivityInlineHeadingWidth
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth()
-                            .animateContentSize(animationSpec = AsteriskMotion.contentSize()),
-                        maxItemsInEachRow = if (sideBySide) 2 else 1,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isWideScreen) 12.dp else 16.dp),
-                    ) {
-                        val tileModifier = Modifier.weight(1f)
-                            .then(if (sideBySide) Modifier.fillMaxRowHeight() else Modifier)
-                        Box(tileModifier) {
-                            HomeControllerCard(
-                                fillRow = sideBySide,
-                                controllerState = controllerState,
-                                showServiceSwitch = showServiceSwitch,
-                                operationInProgress = operationInProgress,
-                                onModeSelected = ::changeMode,
-                                onOpenConfiguration = { mainDestinationState?.select(MainDestination.Configurations) },
-                                onOpenNode = { mainDestinationState?.select(MainDestination.Proxies) },
-                            )
-                        }
-                        Box(tileModifier) {
-                            NetworkActivityCard(
-                                fillRow = sideBySide,
-                                networkActivityState = networkActivityState,
-                                chartStyle = appState.networkActivityStyle,
-                                stackHeading = stackActivityHeading,
-                                awaitingSamples = appState.proxyRunning ||
-                                    serviceControl.operation == HomeServiceOperation.Starting,
-                            )
-                        }
-                    }
-                }
+                HomeControllerCard(
+                    controllerState = controllerState,
+                    networkActivityState = networkActivityState,
+                    chartStyle = appState.networkActivityStyle,
+                    showServiceSwitch = showServiceSwitch,
+                    operationInProgress = operationInProgress,
+                    onModeSelected = ::changeMode,
+                    onOpenConfiguration = { mainDestinationState?.select(MainDestination.Configurations) },
+                    onOpenNode = { mainDestinationState?.select(MainDestination.Proxies) },
+                )
             }
             item("monitoring") {
                 // Equal row weights use the tallest card's intrinsic height for all four cards.
@@ -485,19 +468,17 @@ fun MihomoDashboardPage(
 
 @Composable
 private fun HomeControllerCard(
-    fillRow: Boolean,
     controllerState: HomeControllerState,
+    networkActivityState: HomeNetworkActivityState,
+    chartStyle: Int,
     showServiceSwitch: Boolean,
     operationInProgress: Boolean,
     onModeSelected: (Int) -> Unit,
     onOpenConfiguration: () -> Unit,
     onOpenNode: () -> Unit,
 ) {
-    val uptime = rememberServiceUptimeText()
-    // The runtime line keeps its slot when the service is down, so the status
-    // card never changes height between running and stopped states.
-    val runtimeText = uptime ?: HomeServiceUptimePlaceholder
-    val serviceEnabled = controllerState.serviceStatus == HomeServiceStatus.Enabled
+    val serviceEnabled = controllerState.serviceEnabled
+    val uptime = rememberServiceUptimeText(serviceEnabled, controllerState.runMode)
     val serviceControl = LocalHomeServiceControl.current
     val operationLabelRes = serviceControl.inProgressLabelRes
         .takeUnless { !showServiceSwitch && serviceControl.operation == HomeServiceOperation.Applying }
@@ -505,14 +486,14 @@ private fun HomeControllerCard(
         operationLabelRes ?: if (serviceEnabled) R.string.home_service_enabled else R.string.home_service_disabled,
     )
     val colors = MaterialTheme.colorScheme
+    val bodyColor = lerp(colors.secondaryContainer, colors.surface, 0.55f)
     val colorAnimationSpec = AsteriskMotion.effects<Color>()
-    // Stopped uses the error scheme so the hero reads as "needs attention".
-    val heroContainer by animateColorAsState(
+    val headerColor by animateColorAsState(
         targetValue = if (serviceEnabled) colors.primary else colors.error,
         animationSpec = colorAnimationSpec,
         label = "home-service-container-color",
     )
-    val heroContent by animateColorAsState(
+    val headerContent by animateColorAsState(
         targetValue = if (serviceEnabled) colors.onPrimary else colors.onError,
         animationSpec = colorAnimationSpec,
         label = "home-service-content-color",
@@ -527,47 +508,33 @@ private fun HomeControllerCard(
         animationSpec = colorAnimationSpec,
         label = "home-service-mode-chip-content-color",
     )
-    // The secondary layer is the base card: the accent card sits inside it and
-    // the strip below that inner card is the "chin" holding the rows and the mode switch.
-    Surface(
-        modifier = HomeContentModifier.then(if (fillRow) Modifier.fillMaxHeight() else Modifier),
-        shape = RoundedCornerShape(HomeChinOuterRadius),
-        color = homeChinBaseColor(),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Column(
+    HomeControllerSurface(color = bodyColor) {
+        // Keep the selector anchored even when the uptime line is absent.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(HomeChinInset),
-            verticalArrangement = Arrangement.spacedBy(HomeChinStripPadding),
+                .background(headerColor)
+                .animateContentSize(animationSpec = AsteriskMotion.contentSize())
+                .padding(bottom = 6.dp)
+                .heightIn(min = 74.dp),
+            contentAlignment = Alignment.Center,
         ) {
             AsteriskFocusSurface(
                 title = serviceStatus,
                 modifier = Modifier.fillMaxWidth(),
                 density = FocusDensity.Large,
-                // The runtime sits right under the service status line.
-                summary = runtimeText,
-                // Monospace keeps the --:--:-- placeholder exactly as wide as the
-                // running clock, so the card never resizes when the service starts.
+                summary = uptime,
                 summaryStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                summaryContentDescription = uptime
-                    ?.let { value -> stringResource(R.string.home_service_uptime, value) }
-                    ?: serviceStatus,
+                summaryContentDescription = uptime?.let { stringResource(R.string.home_service_uptime, it) },
                 stateIcon = if (serviceEnabled) Icons.Rounded.VpnLock else Icons.Rounded.PublicOff,
-                // The inner card is the accent one, matching the accent colour
-                // picked in Settings > Personalization.
-                containerColor = heroContainer,
-                contentColor = heroContent,
-                // Inset by exactly the radius difference, so the gap to the
-                // base card stays even along the straight edges and around the
-                // corner arcs alike.
-                shapeOverride = RoundedCornerShape(HomeChinInnerRadius),
+                containerColor = Color.Transparent,
+                contentColor = headerContent,
                 primaryAction = {
                     if (showServiceSwitch) {
                         HomeServiceSwitch(
                             checked = serviceEnabled,
-                            containerColor = heroContainer,
-                            contentColor = heroContent,
+                            containerColor = headerColor,
+                            contentColor = headerContent,
                         )
                     } else {
                         ServiceModeChip(
@@ -579,50 +546,250 @@ private fun HomeControllerCard(
                 },
                 forcePrimaryActionStacked = shouldStackHomeServiceRuntimeSummary(),
             )
-            controllerState.primaryRows
-                .filter { row -> row.kind == HomePrimaryRowKind.Node }
-                .forEach { row ->
-                    HomeCurrentNodeRow(
-                        nodeName = row.value,
-                        mihomoMode = controllerState.mihomoMode,
-                        serviceEnabled = serviceEnabled,
-                        onOpenProxies = onOpenNode,
+        }
+        HomeModeBar(
+            selectedMode = controllerState.mihomoMode,
+            enabled = !controllerState.mihomoModeReadOnly && !operationInProgress,
+            onModeSelected = onModeSelected,
+            serviceEnabled = serviceEnabled,
+        )
+        AnimatedVisibility(
+            visible = serviceEnabled,
+            enter = AsteriskMotion.contentEnter(),
+            exit = AsteriskMotion.contentExit(),
+        ) {
+            // The service clears its samples on stop. Keep the last frame only during the exit.
+            var lastFrame by remember { mutableStateOf(networkActivityState) }
+            if (serviceEnabled) SideEffect { lastFrame = networkActivityState }
+            HomeWaveform(
+                state = if (serviceEnabled) networkActivityState else lastFrame,
+                chartStyle = chartStyle,
+                containerColor = bodyColor,
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        HomeCurrentNodeRow(
+            nodeName = controllerState.selectedNode,
+            mihomoMode = controllerState.mihomoMode,
+            serviceEnabled = serviceEnabled,
+            onOpenProxies = onOpenNode,
+        )
+        HomeChinRow(
+            icon = Icons.Rounded.Description,
+            title = stringResource(R.string.home_current_profile),
+            value = controllerState.profileName ?: stringResource(R.string.mihomo_dashboard_no_profile),
+            onClick = onOpenConfiguration,
+        )
+    }
+}
+
+@Composable
+private fun HomeControllerSurface(
+    color: Color,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(modifier = HomeContentModifier, contentAlignment = Alignment.TopCenter) {
+        // Measure the chart and the mode indicator at the same animated width.
+        val cardSize by animateIntSizeAsState(
+            targetValue = IntSize(constraints.maxWidth, 0),
+            animationSpec = AsteriskMotion.contentSize(),
+            label = "home-controller-width",
+        )
+        Surface(
+            modifier = Modifier.width(with(LocalDensity.current) { cardSize.width.toDp() }),
+            shape = RoundedCornerShape(HomeCardRadius),
+            color = color,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Column(modifier = Modifier.padding(bottom = HomeRowInset), content = content)
+        }
+    }
+}
+
+@Composable
+private fun HomeModeBar(
+    selectedMode: Int,
+    enabled: Boolean,
+    onModeSelected: (Int) -> Unit,
+    serviceEnabled: Boolean,
+) {
+    val options = listOf(
+        AsteriskSegmentItem(MihomoModeRule, stringResource(R.string.mihomo_mode_rule)),
+        AsteriskSegmentItem(MihomoModeGlobal, stringResource(R.string.mihomo_mode_global)),
+        AsteriskSegmentItem(MihomoModeDirect, stringResource(R.string.mihomo_mode_direct)),
+    )
+    val selectedIndex = options.indexOfFirst { it.value == selectedMode }
+    val colors = MaterialTheme.colorScheme
+    val position by animateFloatAsState(
+        targetValue = selectedIndex.coerceAtLeast(0).toFloat(),
+        animationSpec = AsteriskMotion.spatial(),
+        label = "home-mode-position",
+    )
+    val attachment by animateFloatAsState(
+        targetValue = if (serviceEnabled) 1f else 0f,
+        animationSpec = AsteriskMotion.spatial(),
+        label = "home-mode-attachment",
+    )
+    val labelAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.6f,
+        animationSpec = AsteriskMotion.effects(),
+        label = "home-mode-label-alpha",
+    )
+
+    @Composable
+    fun Labels(modifier: Modifier, highlighted: Boolean) {
+        val color = if (highlighted) colors.onPrimary else colors.onSurfaceVariant
+        Row(modifier = modifier) {
+            options.forEachIndexed { index, option ->
+                val selected = option.value == selectedMode
+                val slot = Modifier.weight(1f).fillMaxHeight()
+                // Keep the three centers fixed. A stopped pill gets the Material minimum touch area.
+                val cell = if (serviceEnabled) slot else slot
+                    .wrapContentSize()
+                    .minimumInteractiveComponentSize()
+                    .fillMaxWidth(HomeModePillWidth)
+                    .height(HomeModePillHeight)
+                val target = if (highlighted) {
+                    cell
+                } else {
+                    val count = options.size
+                    val shape = remember(index, count, serviceEnabled) {
+                        if (serviceEnabled) homeModeShoulder(index, count) else CircleShape
+                    }
+                    cell.clip(shape).selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onModeSelected(option.value) },
                     )
                 }
-            controllerState.primaryRows
-                .filter { row -> row.kind == HomePrimaryRowKind.Configuration }
-                .forEach { row ->
-                    HomeChinRow(
-                        icon = Icons.Rounded.Description,
-                        title = stringResource(R.string.home_current_profile),
-                        value = row.value ?: stringResource(R.string.mihomo_dashboard_no_profile),
-                        onClick = onOpenConfiguration,
+                Box(
+                    modifier = target,
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = option.label,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = color.copy(alpha = labelAlpha),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 15.sp),
                     )
                 }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AsteriskSegmentedControl(
-                    items = homeModeOptions().map { option ->
-                        AsteriskSegmentItem(value = option.mode, label = option.label)
-                    },
-                    selectedValue = controllerState.mihomoMode,
-                    onSelected = onModeSelected,
-                    enabled = !controllerState.mihomoModeReadOnly && !operationInProgress,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    checkedContainerColor = MaterialTheme.colorScheme.primary,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
-                    textStyle = MaterialTheme.typography.labelMedium,
-                    // Fill the 48dp touch target so it adds no invisible vertical gap.
-                    minHeight = 48.dp,
-                )
             }
         }
     }
+
+    Box(Modifier.fillMaxWidth().padding(bottom = 2.dp).height(HomeModeHeight)) {
+        Labels(Modifier.matchParentSize().selectableGroup(), highlighted = false)
+        // Clip only the second ink color. The three hit targets and their semantics never move.
+        if (selectedIndex >= 0) {
+            Labels(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clearAndSetSemantics {}
+                    .drawWithCache {
+                        val path = Path()
+                        val slot = size.width / options.size
+                        onDrawWithContent {
+                            val index = position.coerceIn(0f, options.lastIndex.toFloat())
+                            val visualIndex = if (layoutDirection == LayoutDirection.Rtl) {
+                                options.lastIndex - index
+                            } else {
+                                index
+                            }
+                            path.buildModeIndicator(
+                                left = visualIndex * slot,
+                                right = (visualIndex + 1f) * slot,
+                                width = size.width,
+                                height = size.height,
+                                attachment = attachment.coerceIn(0f, 1f),
+                            )
+                            drawPath(path, colors.primary)
+                            clipPath(path) { this@onDrawWithContent.drawContent() }
+                        }
+                    },
+                highlighted = true,
+            )
+        }
+    }
+}
+
+// Use the resting indicator in the cell's coordinates, independent of the sliding selection.
+private fun homeModeShoulder(index: Int, count: Int) = GenericShape { size, direction ->
+    val visualIndex = if (direction == LayoutDirection.Rtl) count - 1 - index else index
+    val left = visualIndex * size.width
+    buildModeIndicator(
+        left = left,
+        right = left + size.width,
+        width = count * size.width,
+        height = size.height,
+        attachment = 1f,
+    )
+    translate(Offset(-left, 0f))
+}
+
+/** At each end the inner shoulder rolls into a quarter circle flush with the card edge. */
+private fun Path.buildModeIndicator(
+    left: Float,
+    right: Float,
+    width: Float,
+    height: Float,
+    attachment: Float,
+) {
+    reset()
+    val bend = minOf(height * (26.dp / HomeModeHeight), (right - left) * 0.255f)
+    if (bend <= 0f) return
+    val mid = height / 2f
+    val inset = (right - left) * (1f - HomeModePillWidth) / 2f * (1f - attachment)
+    val radius = mid * lerp(HomeModePillHeight / HomeModeHeight, 1f, attachment)
+    val top = mid - radius
+    val bottom = mid + radius
+    val start = left + inset
+    val end = right - inset
+    // A stopped service uses an inset capsule. Both shapes share the same center and tangents.
+    fun shoulder(distance: Float): Float {
+        val t = (distance / (1.6f * bend)).coerceIn(0f, 1f)
+        return attachment * t * t * (3f - 2f * t)
+    }
+    val leftJoin = shoulder(left)
+    val rightJoin = shoulder(width - right)
+    val cap = radius * (1f - attachment)
+    val topLeft = start + cap - bend * leftJoin
+    val topRight = end - cap + bend * rightJoin
+    val bottomLeft = start + lerp(radius, bend, leftJoin)
+    val bottomRight = end - lerp(radius, bend, rightJoin)
+    val circle = 0.552285f * radius
+    val capControl = circle * (1f - attachment)
+    val shoulderControl = bend * 0.78f
+    val dx = bend * 0.15f
+    val dy = radius * 0.47f
+    moveTo(topLeft, top)
+    cubicTo(
+        topLeft - capControl + shoulderControl * leftJoin, top,
+        start - dx * leftJoin, mid - lerp(circle, dy, leftJoin),
+        start, mid,
+    )
+    cubicTo(
+        start + dx * leftJoin, mid + lerp(circle, dy, leftJoin),
+        bottomLeft - lerp(circle, shoulderControl, leftJoin), bottom,
+        bottomLeft, bottom,
+    )
+    lineTo(bottomRight, bottom)
+    cubicTo(
+        bottomRight + lerp(circle, shoulderControl, rightJoin), bottom,
+        end - dx * rightJoin, mid + lerp(circle, dy, rightJoin),
+        end, mid,
+    )
+    cubicTo(
+        end + dx * rightJoin, mid - lerp(circle, dy, rightJoin),
+        topRight + capControl - shoulderControl * rightJoin, top,
+        topRight, top,
+    )
+    close()
 }
 
 /** The slice of the runtime the current-node row reads; it changes only with the proxy snapshot or a test. */
@@ -709,31 +876,29 @@ private fun HomeCurrentNodeRow(
     }
 }
 
-/** One row of the chin: glyph, caption above a value, an optional trailing slot and a chevron. */
 @Composable
 private fun HomeChinRow(
     icon: ImageVector,
     title: String,
     value: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            // Both rows reserve the delay chip's 48dp touch target plus symmetric padding.
-            .heightIn(min = 60.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .padding(horizontal = HomeRowInset)
+            .heightIn(min = 58.dp)
+            .clip(RoundedCornerShape(HomeCardRadius - HomeRowInset))
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = HomeCardContentPadding - HomeRowInset, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -785,9 +950,10 @@ private fun NodeDelayChip(
     Row(
         modifier = Modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(tint.copy(alpha = 0.09f))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -801,268 +967,147 @@ private fun NodeDelayChip(
 }
 
 @Composable
-private fun homeChinBaseColor(): Color = lerp(
-    MaterialTheme.colorScheme.secondaryContainer,
-    MaterialTheme.colorScheme.surface,
-    0.55f,
-)
-
-@Composable
-private fun NetworkActivityCard(
-    networkActivityState: HomeNetworkActivityState,
+private fun HomeWaveform(
+    state: HomeNetworkActivityState,
     chartStyle: Int,
-    fillRow: Boolean,
-    stackHeading: Boolean,
-    awaitingSamples: Boolean,
+    containerColor: Color,
 ) {
-    val cardModifier = if (fillRow) {
-        val minimumHeight = if (stackHeading) 216.dp else 184.dp
-        HomeContentModifier.fillMaxHeight().heightIn(min = minimumHeight)
-    } else {
-        HomeContentModifier
+    val colors = MaterialTheme.colorScheme
+    val download = colors.primary
+    val upload = remember(colors, containerColor) {
+        colors.tertiary.takeIf { ColorUtils.calculateContrast(it.toArgb(), containerColor.toArgb()) >= 3.0 }
+            ?: colors.onSurfaceVariant
     }
-    AsteriskPageCard(modifier = cardModifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (fillRow) Modifier.fillMaxHeight() else Modifier)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-        ) {
-            if (stackHeading) {
-                NetworkActivityTitle()
-                Spacer(Modifier.height(4.dp))
-                NetworkActivityRates(state = networkActivityState)
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    NetworkActivityTitle(modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(12.dp))
-                    NetworkActivityRates(
-                        state = networkActivityState,
-                        modifier = Modifier.weight(1.6f),
-                        arrangement = Arrangement.End,
-                    )
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            val plotModifier = Modifier.fillMaxWidth().then(
-                if (fillRow) Modifier.weight(1f)
-                else Modifier.height(
-                    if (LocalIsWideScreen.current && !networkActivityState.hasNetworkSamples) 80.dp
-                    else NetworkActivityChartHeight,
-                ),
-            )
-            when {
-                !networkActivityState.hasNetworkSamples -> Box(
-                    modifier = plotModifier,
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (fillRow && awaitingSamples) R.string.home_waiting_for_network_samples
-                            else R.string.home_no_network_activity,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+    val samples = state.networkSamples
+    // Curves share a scale. Dotted halves retain their independent scales.
+    val lines = if (samples.isNotEmpty() && chartStyle == NetworkActivityStyleLines) remember(samples) {
+        buildNetworkActivityLineBands(samples, HomeNetworkSampleLimit, download = { it.down }, upload = { it.up })
+    } else null
+    val dots = if (samples.isNotEmpty() && lines == null) remember(samples) {
+        buildNetworkActivityWaveform(samples, HomeNetworkSampleLimit, download = { it.down }, upload = { it.up })
+    } else null
 
-                chartStyle == NetworkActivityStyleLines -> NetworkActivityLineChart(
-                    state = networkActivityState,
-                    reserveAxisSpace = fillRow,
-                    modifier = plotModifier,
-                )
-
-                else -> NetworkActivityChart(
-                    state = networkActivityState,
-                    reserveAxisSpace = fillRow,
-                    modifier = plotModifier,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NetworkActivityTitle(modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(R.string.home_network_activity),
-        modifier = modifier,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-@Composable
-private fun NetworkActivityRates(
-    state: HomeNetworkActivityState,
-    modifier: Modifier = Modifier,
-    arrangement: Arrangement.Horizontal = Arrangement.Start,
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = arrangement,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = HomeCardContentPadding, end = HomeCardContentPadding, top = 14.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        NetworkSpeedValue(
-            icon = Icons.Rounded.ArrowUpward,
-            iconDescription = stringResource(R.string.monitor_connections_upload),
-            tint = MaterialTheme.colorScheme.tertiary,
-            value = formatHomeSpeed(state.uploadBytesPerSecond),
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Spacer(Modifier.width(NetworkSpeedPairSpacing))
-        NetworkSpeedValue(
+        NetworkSpeedRow(
             icon = Icons.Rounded.ArrowDownward,
-            iconDescription = stringResource(R.string.monitor_connections_download),
-            tint = MaterialTheme.colorScheme.primary,
-            value = formatHomeSpeed(state.downloadBytesPerSecond),
-            modifier = Modifier.weight(1f, fill = false),
+            description = stringResource(R.string.monitor_connections_download),
+            speed = state.downloadBytesPerSecond,
+            scale = lines?.scaleBytes ?: dots?.downloadScaleBytes,
+            tint = download,
+        )
+        val chartModifier = Modifier.fillMaxWidth().height(72.dp)
+        val chartDescription = stringResource(R.string.home_network_activity)
+        if (samples.isEmpty()) {
+            Box(modifier = chartModifier, contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(
+                        if (state.downloadBytesPerSecond == null) R.string.home_waiting_for_network_samples
+                        else R.string.home_no_network_activity,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        } else if (lines != null) {
+            Canvas(modifier = chartModifier, contentDescription = chartDescription) {
+                val strokeWidth = 2.dp.toPx()
+                drawSmoothAreaLine(lines.downloadEdge, download, strokeWidth)
+                drawSmoothAreaLine(lines.uploadEdge, upload, strokeWidth)
+            }
+        } else if (dots != null) {
+            val downloadRamp = remember(containerColor, download) {
+                DottedWaveformRamp(lerp(containerColor, download, 0.55f), download)
+            }
+            val uploadRamp = remember(containerColor, upload) {
+                DottedWaveformRamp(lerp(containerColor, upload, 0.55f), upload)
+            }
+            Canvas(modifier = chartModifier, contentDescription = chartDescription) {
+                val radius = minOf(DottedWaveformDotRadius.toPx(), size.width / HomeNetworkSampleLimit * 0.34f)
+                val pitch = radius * 2.6f
+                drawDottedWaveform(
+                    amplitudes = dots.download,
+                    slotCount = HomeNetworkSampleLimit,
+                    dotRadius = radius,
+                    direction = -1f,
+                    ramp = downloadRamp,
+                    verticalDotPitch = pitch,
+                )
+                drawDottedWaveform(
+                    amplitudes = dots.upload,
+                    slotCount = HomeNetworkSampleLimit,
+                    dotRadius = radius,
+                    direction = 1f,
+                    ramp = uploadRamp,
+                    verticalDotPitch = pitch,
+                )
+            }
+        }
+        NetworkSpeedRow(
+            icon = Icons.Rounded.ArrowUpward,
+            description = stringResource(R.string.monitor_connections_upload),
+            speed = state.uploadBytesPerSecond,
+            scale = dots?.uploadScaleBytes,
+            tint = upload,
         )
     }
 }
 
-/**
- * Line variant of the network activity chart: download and upload are drawn as two smooth curves on
- * one shared scale (each taller than the other by exactly their ratio, since both are bytes per
- * second), and each curve carries a decorative gradient down to the baseline.
- */
 @Composable
-private fun NetworkActivityLineChart(
-    state: HomeNetworkActivityState,
-    reserveAxisSpace: Boolean,
-    modifier: Modifier = Modifier,
+private fun NetworkSpeedRow(
+    icon: ImageVector,
+    description: String,
+    speed: Long?,
+    scale: Long?,
+    tint: Color,
 ) {
-    val samples = state.networkSamples
-    val bands = remember(samples) { buildNetworkActivityLineBands(samples, NetworkActivitySlotCount, download = { it.down }, upload = { it.up }) }
-    val downloadColor = MaterialTheme.colorScheme.primary
-    val uploadColor = MaterialTheme.colorScheme.tertiary
-    Column(modifier = modifier) {
-        // Both curves share one scale, so the axis carries one label: the top of that scale.
-        // It gets a thin row of its own so the plot keeps the full card width.
-        NetworkActivityAxisLabel(
-            scaleBytes = bands.scaleBytes,
-            reserveSpace = reserveAxisSpace,
-            modifier = Modifier.align(Alignment.End),
-        )
-        Canvas(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            if (bands.sampleCount == 0) return@Canvas
-            val strokeWidth = NetworkActivityAreaStrokeWidth.toPx()
-            drawSmoothAreaLine(values = bands.downloadEdge, color = downloadColor, strokeWidth = strokeWidth)
-            drawSmoothAreaLine(values = bands.uploadEdge, color = uploadColor, strokeWidth = strokeWidth)
+    val value = formatHomeSpeed(speed)
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    val rate = buildAnnotatedString {
+        append(value)
+        val unit = value.indexOf(' ')
+        if (unit >= 0) {
+            addStyle(SpanStyle(color = secondary, fontSize = 0.6.em, fontWeight = FontWeight.Medium), unit, value.length)
         }
     }
-}
-
-@Composable
-private fun NetworkSpeedValue(
-    icon: ImageVector,
-    iconDescription: String,
-    tint: Color,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
     Row(
-        modifier = modifier,
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = iconDescription,
-            tint = tint,
-            modifier = Modifier.size(NetworkSpeedIconSize),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = value,
-            // Tabular figures keep the two rates from jittering as digits change.
-            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 22.sp),
-        )
-    }
-}
-
-@Composable
-private fun NetworkActivityChart(
-    state: HomeNetworkActivityState,
-    reserveAxisSpace: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val samples = state.networkSamples
-    val waveform = remember(samples) {
-        buildNetworkActivityWaveform(samples, NetworkActivitySlotCount, download = { it.down }, upload = { it.up })
-    }
-    val downloadRamp = rememberDottedWaveformRamp(MaterialTheme.colorScheme.primary)
-    val uploadRamp = rememberDottedWaveformRamp(MaterialTheme.colorScheme.tertiary)
-    Column(modifier = modifier) {
-        NetworkActivityAxisLabel(
-            scaleBytes = waveform.downloadScaleBytes,
-            reserveSpace = reserveAxisSpace,
-            modifier = Modifier.align(Alignment.End),
-        )
-        Canvas(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+        Row(
+            modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (waveform.sampleCount == 0) return@Canvas
-            val dotRadius = DottedWaveformDotRadius.toPx()
-            drawDottedWaveform(
-                amplitudes = waveform.download,
-                slotCount = NetworkActivitySlotCount,
-                dotRadius = dotRadius,
-                direction = NetworkActivityDownloadDirection,
-                ramp = downloadRamp,
-                verticalDotPitch = dotRadius * NetworkActivityVerticalPitchScale,
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = tint,
+                modifier = Modifier.size(19.dp),
             )
-            drawDottedWaveform(
-                amplitudes = waveform.upload,
-                slotCount = NetworkActivitySlotCount,
-                dotRadius = dotRadius,
-                direction = NetworkActivityUploadDirection,
-                ramp = uploadRamp,
-                verticalDotPitch = dotRadius * NetworkActivityVerticalPitchScale,
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = rate,
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 20.sp),
+                maxLines = 1,
+                softWrap = false,
             )
         }
-        // The far edge of each half owns its own scale, so a slow upload never
-        // inherits the download range.
-        NetworkActivityAxisLabel(
-            scaleBytes = waveform.uploadScaleBytes,
-            reserveSpace = reserveAxisSpace,
-            modifier = Modifier.align(Alignment.End),
-        )
+        if (scale != null && scale > 0L) {
+            Text(
+                text = formatHomeSpeed(scale),
+                modifier = Modifier.padding(start = 8.dp),
+                color = secondary,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+            )
+        }
     }
-}
-
-@Composable
-private fun NetworkActivityAxisLabel(
-    scaleBytes: Long,
-    reserveSpace: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    if (scaleBytes <= 0L && !reserveSpace) return
-    Text(
-        text = if (scaleBytes > 0L) formatHomeSpeed(scaleBytes) else "",
-        modifier = modifier.heightIn(min = NetworkActivityAxisLabelHeight),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Medium,
-        lineHeight = 14.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-    )
 }
 
 @Composable
@@ -1456,15 +1501,6 @@ private fun runModeLabel(runMode: Int): String {
 }
 
 @Composable
-private fun homeModeOptions(): List<HomeModeOption> {
-    return listOf(
-        HomeModeOption(MihomoModeRule, stringResource(R.string.mihomo_mode_rule)),
-        HomeModeOption(MihomoModeGlobal, stringResource(R.string.mihomo_mode_global)),
-        HomeModeOption(MihomoModeDirect, stringResource(R.string.mihomo_mode_direct)),
-    )
-}
-
-@Composable
 private fun homeResourceCpuText(monitoringState: HomeMonitoringOverviewState): String {
     if (!monitoringState.serviceRunning) return stringResource(R.string.home_value_unavailable)
     return monitoringState.resourceCpuPercent
@@ -1501,63 +1537,33 @@ private fun formatExpiry(expireAtSeconds: Long): String {
     return (expireAtSeconds * 1_000L).toReadableDateOrDash()
 }
 
-private data class HomeModeOption(
-    val mode: Int,
-    val label: String,
-)
-
 private const val HomeUiSampleIntervalMillis = 1_000L
 
-private const val HomeServiceUptimePlaceholder = "--:--:--"
-
-// The x axis keeps this many fixed columns no matter how many samples are buffered; the newest
-// sample sits in the rightmost column. It mirrors the sample limit of the home traffic state.
-private const val NetworkActivitySlotCount = HomeNetworkSampleLimit
-
-// The lattice pitch doubles as the vertical step, so a wide card would only get a few rows; this
-// keeps rows at 2.6 dot diameters instead, which is fine enough to read a burst.
-private const val NetworkActivityVerticalPitchScale = 2.6f
-
 private val HomeMonitoringTileHeight = 126.dp
-
-private val NetworkActivityChartHeight = 120.dp
-private val NetworkActivityInlineHeadingWidth = 852.dp
-
-/** One thin row per axis label; the plot keeps everything else. */
-private val NetworkActivityAxisLabelHeight = 14.dp
-private val NetworkSpeedIconSize = 18.dp
-private val NetworkActivityAreaStrokeWidth = 2.dp
-private val NetworkSpeedPairSpacing = 14.dp
-
-// Download grows upwards from the middle, upload grows downwards; both share the same x positions.
-private const val NetworkActivityDownloadDirection = -1f
-private const val NetworkActivityUploadDirection = 1f
 
 private val HomeContentModifier = Modifier
     .widthIn(max = 1120.dp)
     .fillMaxWidth()
 
-// The secondary base card, the accent card nested inside it, and the inset
-// that leaves the chin strip visible below the inner card.
-private val HomeChinOuterRadius = 28.dp
-private val HomeChinInnerRadius = 22.dp
-// Equal to outer - inner radius, so the ring between the two cards is even
-// along the edges and around the rounded corners.
-private val HomeChinInset = 6.dp
-private val HomeChinStripPadding = 6.dp
+private val HomeCardContentPadding = 22.dp
+private val HomeCardRadius = 26.dp
+private val HomeRowInset = 6.dp
+private val HomeModeHeight = 51.dp
+private val HomeModePillHeight = 39.dp
+private const val HomeModePillWidth = 0.81f
 
 @Composable
-private fun shouldStackHomeServiceRuntimeSummary(): Boolean =
-    LocalWindowInfo.current.containerSize.width / LocalDensity.current.density < 360f
+private fun shouldStackHomeServiceRuntimeSummary(): Boolean = with(LocalDensity.current) {
+    LocalWindowInfo.current.containerSize.width.toDp() < 220.dp + 100.sp.toDp()
+}
 
 @Composable
-private fun rememberServiceUptimeText(): String? {
-    val appState by LocalAppStateStore.current.collectAppState()
+private fun rememberServiceUptimeText(serviceEnabled: Boolean, runMode: Int): String? {
     val services = LocalAppServices.current
-    val uptimeMillis by produceState<Long?>(null, appState.proxyRunning, appState.runMode) {
+    val uptimeMillis by produceState<Long?>(null, serviceEnabled, runMode) {
         value = null
-        if (!appState.proxyRunning) return@produceState
-        val expectedSource = if (appState.runMode.isRootRunMode()) {
+        if (!serviceEnabled) return@produceState
+        val expectedSource = if (runMode.isRootRunMode()) {
             ProcessStatsSourceKind.CoreProcess
         } else {
             ProcessStatsSourceKind.VpnProcess
@@ -1573,7 +1579,7 @@ private fun rememberServiceUptimeText(): String? {
             delay(1_000L.milliseconds)
         }
     }
-    if (!appState.proxyRunning) return null
+    if (!serviceEnabled) return null
     return formatHomeServiceUptime(uptimeMillis)
 }
 
@@ -1632,7 +1638,6 @@ private fun ServiceModeChip(
     containerColor: Color,
     contentColor: Color,
 ) {
-    // Muted chip: secondaryContainer on onSecondaryContainer.
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = containerColor,

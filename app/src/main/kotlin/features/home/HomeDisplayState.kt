@@ -23,22 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-internal enum class HomeServiceStatus {
-    Enabled,
-    Disabled,
-    Error,
-}
-
-internal enum class HomePrimaryRowKind {
-    Configuration,
-    Node,
-}
-
-internal data class HomePrimaryRow(
-    val kind: HomePrimaryRowKind,
-    val value: String?,
-)
-
 internal enum class HomeNetworkRowKind {
     Ipv4,
     Ipv6,
@@ -98,11 +82,12 @@ internal data class HomeControllerRuntimeState(
 )
 
 internal data class HomeControllerState(
-    val serviceStatus: HomeServiceStatus,
+    val serviceEnabled: Boolean,
     val runMode: Int,
     val mihomoMode: Int,
     val mihomoModeReadOnly: Boolean,
-    val primaryRows: List<HomePrimaryRow>,
+    val selectedNode: String?,
+    val profileName: String?,
     val subscription: HomeSubscriptionSummary?,
 )
 
@@ -112,10 +97,7 @@ internal data class HomeNetworkActivityState(
     val uploadBytesPerSecond: Long?,
     val downloadBytesPerSecond: Long?,
     val networkSamples: List<MihomoTrafficSample>,
-) {
-    val hasNetworkSamples: Boolean
-        get() = networkSamples.isNotEmpty()
-}
+)
 
 internal data class HomeMonitoringOverviewState(
     val serviceRunning: Boolean,
@@ -148,7 +130,7 @@ internal fun buildHomeControllerState(
     val selectedProfile = appState.selectedMihomoProfileOrNull()
     val rawProfile = selectedProfile?.disableOverrides == true
     return HomeControllerState(
-        serviceStatus = if (appState.proxyRunning) HomeServiceStatus.Enabled else HomeServiceStatus.Disabled,
+        serviceEnabled = appState.proxyRunning,
         runMode = appState.runMode,
         mihomoMode = when {
             rawProfile && appState.proxyRunning -> runtimeState.mihomoMode ?: rawMihomoMode ?: appState.mihomoMode
@@ -156,10 +138,8 @@ internal fun buildHomeControllerState(
             else -> appState.mihomoMode
         },
         mihomoModeReadOnly = rawProfile && !appState.proxyRunning,
-        primaryRows = listOf(
-            HomePrimaryRow(HomePrimaryRowKind.Node, runtimeState.selectedNode),
-            HomePrimaryRow(HomePrimaryRowKind.Configuration, selectedProfile?.name?.takeIf(String::isNotBlank)),
-        ),
+        selectedNode = runtimeState.selectedNode,
+        profileName = selectedProfile?.name?.takeIf(String::isNotBlank),
         subscription = selectedProfile?.subscriptionInfo?.toHomeSubscriptionSummaryOrNull(),
     )
 }
