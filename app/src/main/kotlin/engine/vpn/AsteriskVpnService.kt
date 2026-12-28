@@ -21,7 +21,6 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import app.R
 import app.modes.ProxyAppListModeBlacklist
-import app.modes.ProxyAppListModeGlobal
 import app.modes.ProxyAppListModeWhitelist
 import androidx.core.app.NotificationCompat
 import engine.proxy.LocalProxyLoopbackAddress
@@ -38,8 +37,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import features.mihomo.ProxySelectionActivity
-import system.getInstalledApplicationsCompat
-import utils.toTrimmedNonEmptyDistinctList
 import java.io.Closeable
 import java.io.File
 import java.net.InetSocketAddress
@@ -418,35 +415,24 @@ class AsteriskVpnService : VpnService() {
             }
         }
 
-        builder.applyApplicationPolicy(config)
+        builder.applyApplicationPolicy(config.applicationPolicy)
         builder.applyAppendHttpProxy(config)
 
         return builder.establish() ?: error(getString(R.string.error_vpn_tunnel_establish_failed))
     }
 
-    private fun Builder.applyApplicationPolicy(config: VpnServiceStartConfig): Builder {
-        val policy = config.applicationPolicy
-        val selfPackageName = packageName
-        when (policy.mode) {
-            ProxyAppListModeWhitelist -> {
-                val allowedCount = addAllowedApplications(policy.packageNames.filterNot { it.trim() == selfPackageName })
-                if (allowedCount == 0) {
-                    // An empty allowed list means "all apps" to Android, so use a full deny list instead.
-                    addDisallowedApplications(installedPackageNames())
+    private fun Builder.applyApplicationPolicy(policy: VpnApplicationPolicy) {
+        for (name in policy.effectivePackageNames(packageName)) {
+            try {
+                when (policy.mode) {
+                    ProxyAppListModeWhitelist -> addAllowedApplication(name)
+                    ProxyAppListModeBlacklist -> addDisallowedApplication(name)
                 }
+            } catch (error: PackageManager.NameNotFoundException) {
+                // Ignore uninstalled selections, but never let a whitelist collapse to all apps.
+                if (name == packageName) throw error
             }
-
-            ProxyAppListModeBlacklist -> {
-                addDisallowedApplications(policy.packageNames + selfPackageName)
-            }
-
-            ProxyAppListModeGlobal -> {
-                addDisallowedApplications(listOf(selfPackageName))
-            }
-
-            else -> Unit
         }
-        return this
     }
 
     private fun Builder.applyAppendHttpProxy(config: VpnServiceStartConfig): Builder {
@@ -454,43 +440,6 @@ class AsteriskVpnService : VpnService() {
             setHttpProxy(ProxyInfo.buildDirectProxy(LocalProxyLoopbackAddress, config.appendHttpProxyOptions.port))
         }
         return this
-    }
-
-    private fun Builder.addAllowedApplications(packageNames: List<String>): Int {
-        return packageNames.toTrimmedNonEmptyDistinctList().count { packageName ->
-            addApplicationIfInstalled(packageName) {
-                addAllowedApplication(packageName)
-            }
-        }
-    }
-
-    private fun Builder.addDisallowedApplications(packageNames: List<String>): Int {
-        return packageNames.toTrimmedNonEmptyDistinctList().count { packageName ->
-            addApplicationIfInstalled(packageName) {
-                addDisallowedApplication(packageName)
-            }
-        }
-    }
-
-    private fun addApplicationIfInstalled(packageName: String, addApplication: () -> Unit): Boolean {
-        return runCatching {
-            addApplication()
-        }.fold(
-            onSuccess = { true },
-            onFailure = { error ->
-                if (error is PackageManager.NameNotFoundException) {
-                    false
-                } else {
-                    throw error
-                }
-            },
-        )
-    }
-
-    private fun installedPackageNames(): List<String> {
-        return packageManager.getInstalledApplicationsCompat()
-            .map { applicationInfo -> applicationInfo.packageName }
-            .distinct()
     }
 
     private fun stopVpn(removeForeground: Boolean = true) {

@@ -8,11 +8,19 @@ import app.modes.ProxyAppListModeBlacklist
 import app.modes.ProxyAppListModeGlobal
 import app.modes.ProxyAppListModeWhitelist
 import features.proxy.app.model.toProxyAppSelectionKeyOrNull
+import utils.toTrimmedNonEmptyDistinctList
 
 internal data class VpnApplicationPolicy(
     val mode: Int = ProxyAppListModeGlobal,
     val packageNames: List<String> = emptyList(),
-)
+) {
+    // Protect core sockets individually. The app itself stays in the VPN, even for an empty whitelist.
+    fun effectivePackageNames(selfPackageName: String): List<String> = when (mode) {
+        ProxyAppListModeWhitelist -> (packageNames + selfPackageName).toTrimmedNonEmptyDistinctList()
+        ProxyAppListModeBlacklist -> packageNames.toTrimmedNonEmptyDistinctList() - selfPackageName
+        else -> emptyList()
+    }
+}
 
 internal fun AppState.toVpnApplicationPolicy(currentUserId: Int): VpnApplicationPolicy {
     val mode = when (proxyAppListMode) {
