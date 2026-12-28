@@ -146,7 +146,7 @@ internal data class AppBackupSettings(
     val dnsHosts: List<String> = BackupDefaults.dnsHosts,
     val transparentProxyPort: String = BackupDefaults.transparentProxyPort,
     val enableRootEbpfDirectCidrBypass: Boolean = BackupDefaults.enableRootEbpfDirectCidrBypass,
-    val enableRootDeepSleep: Boolean = BackupDefaults.enableRootDeepSleep,
+    val enableRootSleepSupport: Boolean = BackupDefaults.enableRootSleepSupport,
     val enableRootFakeIcmp: Boolean = BackupDefaults.enableRootFakeIcmp,
     val enableRootIpv6Disabler: Boolean = BackupDefaults.enableRootIpv6Disabler,
     val socks5ProxyPort: String = BackupDefaults.socks5ProxyPort,
