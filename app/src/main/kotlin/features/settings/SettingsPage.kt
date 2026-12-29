@@ -522,6 +522,7 @@ private fun SettingsContent(
                     localProxySettingsSummary = localProxySettingsSummary,
                     enableTrafficStatsNotification = appState.enableTrafficStatsNotification,
                     enableVpnPrivateAddressBypass = appState.enableVpnPrivateAddressBypass,
+                    enableVpnAppBypass = appState.enableVpnAppBypass,
                     enableVpnAppendHttpProxy = appState.enableVpnAppendHttpProxy,
                     enableVpnHevTun = appState.enableVpnHevTun,
                     enableAutoConnect = appState.enableAutoConnect,
@@ -545,6 +546,9 @@ private fun SettingsContent(
                     },
                     onEnableVpnPrivateAddressBypassChange = { enabled ->
                         updateAppState { state -> state.copy(enableVpnPrivateAddressBypass = enabled) }
+                    },
+                    onEnableVpnAppBypassChange = { enabled ->
+                        updateAppState { state -> state.copy(enableVpnAppBypass = enabled) }
                     },
                     onEnableVpnAppendHttpProxyChange = { enabled ->
                         updateAppState { state -> state.copy(enableVpnAppendHttpProxy = enabled) }
