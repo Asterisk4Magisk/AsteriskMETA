@@ -5,6 +5,7 @@ package engine.proxy
 
 import android.content.Context
 import app.modes.RunModeVpnService
+import app.modes.isRootRunMode
 import engine.proxy.mode.AndroidModeProxyEngine
 import engine.root.RootModeEngine
 import engine.root.runtime.model.RootRuntimeMode
@@ -42,6 +43,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import system.AndroidRootShellGateway
 import features.resources.runtime.mihomoResourceFilesDir
+import features.resources.runtime.skipsBundledCoreConfigCheck
 import utils.writeAtomically
 import java.io.File
 
@@ -379,9 +381,11 @@ internal class AndroidProxyEngine(
     }
 
     private fun refreshProviderUsageAfterActivation(appState: app.AppState) {
-        if (appState.usesRawMihomoConfig()) return
+        if (!appState.runMode.isRootRunMode() || appState.usesRawMihomoConfig()) return
         appScope.launch(Dispatchers.IO) {
             try {
+                // Only a custom ROOT executable may lack the bundled core's usage cache.
+                if (!appContext.skipsBundledCoreConfigCheck(appState.runMode)) return@launch
                 appContext.withRootDnsMutation(appState.copy(proxyRunning = true)) {
                     MihomoControlClient().updateHttpProxyProviders(
                         config = appState.mihomoControlConfig(appContext),

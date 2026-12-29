@@ -13,11 +13,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicLong
@@ -55,8 +50,6 @@ internal object MihomoBridge {
         return Libclash.queryProvider(type.toString(), name)
     }
 
-    private const val SessionOverrideSlot = 1
-
     private val ConfigurationOverrideJson = Json {
         ignoreUnknownKeys = true
         encodeDefaults = false
@@ -67,11 +60,9 @@ internal object MihomoBridge {
         Libclash.reset()
     }
 
-    fun queryTunnelState(): TunnelState {
+    fun queryMode(): String {
         ensureInitialized()
-        val json = Libclash.queryTunnelState()
-
-        return Json.decodeFromString(TunnelState.serializer(), json)
+        return Libclash.queryMode()
     }
 
     fun queryTrafficNow(): Traffic {
@@ -108,7 +99,6 @@ internal object MihomoBridge {
         fd: Int,
         stack: String,
         gateway: String,
-        portal: String,
         dns: String,
         congestionController: String,
         mtu: Int,
@@ -117,22 +107,8 @@ internal object MihomoBridge {
         onFailure: () -> Unit,
     ) {
         ensureInitialized()
-        val callback = object : TunInterface {
-            override fun onTunFailure() = onFailure()
-
-            override fun markSocket(fd: Int) {
-                check(markSocket(fd)) { "VpnService.protect failed" }
-            }
-
-            override fun querySocketUid(protocol: Int, source: String, target: String): Int {
-                return querySocketUid(
-                    protocol,
-                    parseInetSocketAddress(source),
-                    parseInetSocketAddress(target)
-                )
-            }
-        }
-        Libclash.startTun(fd, stack, gateway, portal, dns, congestionController, mtu, callback)
+        val callback = tunInterface(markSocket, querySocketUid, onFailure)
+        Libclash.startTun(fd, stack, gateway, dns, congestionController, mtu, callback)
     }
 
     fun stopTun() {
@@ -145,22 +121,23 @@ internal object MihomoBridge {
         querySocketUid: (protocol: Int, source: InetSocketAddress, target: InetSocketAddress) -> Int
     ) {
         ensureInitialized()
-        Libclash.startTunContext(object : TunInterface {
-            // Protection-only contexts have no TUN worker.
-            override fun onTunFailure() = Unit
+        Libclash.startTunContext(tunInterface(markSocket, querySocketUid))
+    }
 
-            override fun markSocket(fd: Int) {
-                check(markSocket(fd)) { "VpnService.protect failed" }
-            }
+    private fun tunInterface(
+        protect: (Int) -> Boolean,
+        lookupUid: (Int, InetSocketAddress, InetSocketAddress) -> Int,
+        onFailure: () -> Unit = {},
+    ) = object : TunInterface {
+        override fun onTunFailure() = onFailure()
 
-            override fun querySocketUid(protocol: Int, source: String, target: String): Int {
-                return querySocketUid(
-                    protocol,
-                    parseInetSocketAddress(source),
-                    parseInetSocketAddress(target)
-                )
-            }
-        })
+        override fun markSocket(fd: Int) {
+            check(protect(fd)) { "VpnService.protect failed" }
+        }
+
+        override fun querySocketUid(protocol: Int, source: String, target: String): Int {
+            return lookupUid(protocol, parseInetSocketAddress(source), parseInetSocketAddress(target))
+        }
     }
 
     fun stopTunContext() {
@@ -180,14 +157,7 @@ internal object MihomoBridge {
         expectedStatus: String = "",
     ): Int {
         ensureInitialized()
-        val response = Json.decodeFromString(
-            JsonObject.serializer(),
-            Libclash.queryProxyDelay(name, url, timeoutMillis, expectedStatus),
-        )
-        response.errorOrNull()?.let { throw MihomoCoreException(it) }
-
-        return response["delay"]?.jsonPrimitive?.intOrNull
-            ?: throw MihomoCoreException("Invalid proxy delay response")
+        return Libclash.queryProxyDelay(name, url, timeoutMillis, expectedStatus)
     }
 
     fun queryProviderProxyDelay(
@@ -198,20 +168,7 @@ internal object MihomoBridge {
         expectedStatus: String,
     ): Int {
         ensureInitialized()
-        val response = Json.decodeFromString(
-            JsonObject.serializer(),
-            Libclash.queryProviderProxyDelay(
-                providerName,
-                name,
-                url,
-                timeoutMillis,
-                expectedStatus,
-            ),
-        )
-        response.errorOrNull()?.let { throw MihomoCoreException(it) }
-
-        return response["delay"]?.jsonPrimitive?.intOrNull
-            ?: throw MihomoCoreException("Invalid provider proxy delay response")
+        return Libclash.queryProviderProxyDelay(providerName, name, url, timeoutMillis, expectedStatus)
     }
 
     fun queryGroupDelay(
@@ -221,21 +178,12 @@ internal object MihomoBridge {
         expectedStatus: String = "",
     ): Map<String, Int> {
         ensureInitialized()
-        val response = Json.decodeFromString(
-            JsonObject.serializer(),
-            Libclash.queryGroupDelay(name, url, timeoutMillis, expectedStatus),
-        )
-        response.errorOrNull()?.let { throw MihomoCoreException(it) }
-
-        return response.mapValues { [_, value] ->
-            value.jsonPrimitive.intOrNull
-                ?: throw MihomoCoreException("Invalid group delay response")
-        }
+        return Json.decodeFromString(Libclash.queryGroupDelay(name, url, timeoutMillis, expectedStatus))
     }
 
-    fun patchSelector(selector: String, name: String): Boolean {
+    fun patchSelector(selector: String, name: String) {
         ensureInitialized()
-        return Libclash.patchSelector(selector, name)
+        Libclash.patchSelector(selector, name)
     }
 
     fun queryAutoSwitch(): String {
@@ -248,16 +196,16 @@ internal object MihomoBridge {
         Libclash.patchAutoSwitch(settingsJson)
     }
 
-    suspend fun fetchAndValid(
+    suspend fun prepareProfile(
         path: File,
         url: String,
-        options: FetchOptions = FetchOptions(),
+        options: ProfileOptions = ProfileOptions(),
         reportStatus: (FetchStatus) -> Unit
     ) {
         ensureInitialized()
         val taskId = nextFetchTaskId.getAndIncrement()
         val completion = CompletableDeferred<Unit>()
-        Libclash.fetchAndValid(
+        Libclash.prepareProfile(
             object : FetchCallback {
                 override fun report(statusJson: String) {
                     reportStatus(
@@ -279,12 +227,12 @@ internal object MihomoBridge {
             taskId,
             path.absolutePath,
             url,
-            Json.encodeToString(FetchOptions.serializer(), options),
+            Json.encodeToString(ProfileOptions.serializer(), options),
         )
         try {
             completion.await()
         } catch (error: CancellationException) {
-            Libclash.cancelFetch(taskId)
+            Libclash.cancelProfilePreparation(taskId)
             withContext(NonCancellable) {
                 runCatching { completion.await() }
             }
@@ -308,12 +256,7 @@ internal object MihomoBridge {
 
     fun queryProviders(): List<Provider> {
         ensureInitialized()
-        val providers =
-            Json.decodeFromString(JsonArray.serializer(), Libclash.queryProviders())
-
-        return List(providers.size) {
-            Json.decodeFromJsonElement(Provider.serializer(), providers[it])
-        }
+        return Json.decodeFromString(Libclash.queryProviders())
     }
 
     fun updateProvider(type: Provider.Type, name: String): CompletableDeferred<Unit> {
@@ -325,30 +268,14 @@ internal object MihomoBridge {
 
     fun readSessionOverride(): ConfigurationOverride {
         ensureInitialized()
-        return try {
-            ConfigurationOverrideJson.decodeFromString(
-                ConfigurationOverride.serializer(),
-                Libclash.readOverride(SessionOverrideSlot)
-            )
-        } catch (_: Exception) {
-            ConfigurationOverride()
-        }
+        return ConfigurationOverrideJson.decodeFromString(Libclash.readSessionOverride())
     }
 
     fun writeSessionOverride(configuration: ConfigurationOverride) {
         ensureInitialized()
-        Libclash.writeOverride(
-            SessionOverrideSlot,
-            ConfigurationOverrideJson.encodeToString(
-                ConfigurationOverride.serializer(),
-                configuration
-            )
+        Libclash.writeSessionOverride(
+            ConfigurationOverrideJson.encodeToString(ConfigurationOverride.serializer(), configuration)
         )
-    }
-
-    fun clearSessionOverride() {
-        ensureInitialized()
-        Libclash.clearOverride(SessionOverrideSlot)
     }
 
     fun subscribeLogcat(): ReceiveChannel<LogMessage> {
@@ -367,9 +294,9 @@ internal object MihomoBridge {
         }
     }
 
-    fun setAgeSecretKey(key: String?) {
+    fun setAgeSecretKey(key: String) {
         ensureInitialized()
-        Libclash.setAgeSecretKey(key.orEmpty())
+        Libclash.setAgeSecretKey(key.trim())
     }
 
     fun decryptAge(content: String, secretKey: String?): String {
@@ -377,20 +304,13 @@ internal object MihomoBridge {
         return Libclash.decryptAge(content, secretKey.orEmpty())
     }
 
-    fun veritySecretKeys(vararg secretKeys: String): Boolean {
+    fun validateAgeKeys(keys: String): Boolean {
         ensureInitialized()
-        return Libclash.veritySecretKeys(secretKeys.firstOrNull() ?: "")
+        return Libclash.validateAgeKeys(keys)
     }
-
 }
 
 private val nextFetchTaskId = AtomicLong(1L)
-
-private fun JsonObject.errorOrNull(): String? {
-    // Group delay responses may contain a numeric delay for a proxy named "error".
-    return this["error"]?.jsonPrimitive?.takeIf { it.isString }
-        ?.contentOrNull?.takeIf(String::isNotBlank)
-}
 
 private class MihomoCoreException(message: String) : Exception(message)
 

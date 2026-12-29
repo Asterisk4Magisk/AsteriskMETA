@@ -11,6 +11,12 @@ import org.snakeyaml.engine.v2.common.FlowStyle
 import java.io.File
 import java.security.MessageDigest
 
+internal data class MihomoProviderRefreshResult(
+    val totalCount: Int = 0,
+    val successCount: Int = 0,
+    val failedCount: Int = 0,
+)
+
 internal data class MihomoProviderDeclaration(
     val name: String,
     val providerType: MihomoProviderType,
@@ -119,24 +125,6 @@ private fun mihomoServersIn(proxies: Any?, nodeName: String): List<String> {
         return peers.mapNotNull { it.asProviderMap()["server"].asProviderTextOrNull() }.distinct()
     }
     return listOfNotNull(proxy["server"].asProviderTextOrNull())
-}
-
-internal fun String.mihomoRemoteProviderFiles(
-    dataDir: File,
-    type: MihomoProviderType,
-): List<File> {
-    val root = parseMihomoYamlRoot() ?: return emptyList()
-    return root[type.topLevelKey]
-        .asProviderMap()
-        .values
-        .mapNotNull { providerValue ->
-            val provider = providerValue as? Map<*, *> ?: return@mapNotNull null
-            val normalizedProvider = provider.normalizedProviderMap()
-            normalizedProvider["url"].asProviderTextOrNull() ?: return@mapNotNull null
-            val path = normalizedProvider.cmfaProviderPath(type.cmfaPrefix) ?: return@mapNotNull null
-            File(dataDir, "$CmfaProvidersDirectory/$path")
-        }
-        .distinctBy { file -> file.absolutePath }
 }
 
 internal fun Map<*, *>.normalizedProviderMap(): LinkedHashMap<String, Any?> {

@@ -11,7 +11,7 @@ internal enum class MihomoProviderType(
     Rule(topLevelKey = "rule-providers", cmfaPrefix = "rules"),
 }
 
-internal fun MutableMap<String, Any?>.putCmfaRootProviderPaths() {
+internal fun MutableMap<String, Any?>.putCmfaRootProviderPaths(directory: String = MihomoRootProvidersDirectory) {
     MihomoProviderType.entries.forEach { type ->
         val providers = this[type.topLevelKey] as? Map<*, *> ?: return@forEach
         val updatedProviders = linkedMapOf<String, Any?>()
@@ -24,7 +24,7 @@ internal fun MutableMap<String, Any?>.putCmfaRootProviderPaths() {
             }
             val updatedProvider = provider.normalizedProviderMap()
             updatedProvider.cmfaProviderPath(type.cmfaPrefix)?.let { path ->
-                updatedProvider["path"] = "$MihomoRootProvidersDirectory/$path"
+                updatedProvider["path"] = "$directory/$path"
             }
             updatedProviders[name] = updatedProvider
         }

@@ -48,14 +48,13 @@
     <string name="common_import_from_clipboard">Import from clipboard</string>
     <string name="common_ipv4" translatable="false">IPv4</string>
     <string name="common_ipv6" translatable="false">IPv6</string>
-    <string name="common_merge_import">Merge import</string>
+    <string name="common_merge">Merge</string>
     <string name="common_more_actions">More actions</string>
     <string name="common_new">New</string>
     <string name="common_no_matches">No matches</string>
     <string name="common_ok">OK</string>
     <string name="common_progress_count" translatable="false">%1$d/%2$d</string>
     <string name="common_replace">Replace</string>
-    <string name="common_replace_existing">Replace existing</string>
     <string name="common_restore">Restore</string>
     <string name="common_retry">Retry</string>
     <string name="common_save">Save</string>
@@ -64,9 +63,9 @@
     <string name="common_unavailable">Unavailable</string>
     <string name="common_update">Update</string>
     <string name="editor_switch_cancel">Keep editing</string>
-    <string name="editor_switch_discard">Discard and switch</string>
-    <string name="editor_switch_unsaved_message">Save or discard your changes before switching to another entry.</string>
-    <string name="editor_switch_unsaved_title">Unsaved changes</string>
+    <string name="editor_switch_discard">Discard</string>
+    <string name="editor_switch_unsaved_message">Unsaved changes will be lost.</string>
+    <string name="editor_switch_unsaved_title">Switch entries?</string>
     <string name="string_list_empty">No entries added</string>
     <string name="string_list_item_empty">Entry cannot be empty</string>
     <string name="string_list_line_error">Line %1$d: %2$s</string>
@@ -491,7 +490,7 @@
     <!-- Subscription groups -->
     <string name="subscription_hwid_limit_reached">Subscription device limit reached</string>
     <string name="subscription_hwid_not_supported">HWID rejected by server</string>
-    <string name="subscription_install_config_failed">Failed to import subscription</string>
+    <string name="subscription_install_config_failed">Subscription import failed</string>
     <string name="subscription_install_config_invalid">Invalid subscription link</string>
     <string name="subscription_request_headers">Custom request headers (JSON)</string>
     <string name="subscription_request_headers_invalid">Enter a JSON object with unique, valid header names and string values.</string>
@@ -516,10 +515,23 @@
     <string name="mihomo_profile_edit_url_content_hint">Edits are replaced the next time this subscription is updated.</string>
     <string name="mihomo_profile_expire_unlimited">Unlimited</string>
     <string name="mihomo_profile_http_subscription_warning_confirm">Save anyway</string>
-    <string name="mihomo_profile_http_subscription_warning_message">This subscription URL uses HTTP cleartext transport. The profile content may be read or modified in transit. Save only if you trust this source.</string>
+    <string name="mihomo_profile_http_subscription_warning_message">HTTP can expose the profile to interception or tampering. Only continue if you trust the source.</string>
     <string name="mihomo_profile_http_subscription_warning_title">HTTP subscription warning</string>
-    <string name="mihomo_profile_import_file_failed">Failed to import profile file</string>
-    <string name="mihomo_profile_import_qr_failed">Failed to import QR code</string>
+    <string name="mihomo_profile_import_file_failed">File import failed</string>
+    <string name="mihomo_profile_import_qr_failed">QR code import failed</string>
+    <string name="mihomo_import_title">Import profile</string>
+    <string name="mihomo_import_failed_title">Import failed</string>
+    <string name="mihomo_import_busy">Another task is in progress</string>
+    <string name="mihomo_import_finishing">Saving…</string>
+    <string name="mihomo_import_resources_failed">Missing resources</string>
+    <string name="mihomo_import_proxies">Proxy providers</string>
+    <string name="mihomo_import_rules">Rule sets</string>
+    <string name="mihomo_import_timeout">Request timed out</string>
+    <string name="mihomo_import_proxy_unavailable">No proxy available. Check provider dependencies.</string>
+    <string name="mihomo_import_unavailable">Load failed</string>
+    <string name="mihomo_import_anyway">Import anyway</string>
+    <string name="mihomo_import_incomplete">Profile imported. Some resources failed to load.</string>
+    <string name="mihomo_profile_saved_incomplete">Profile saved. Some resources failed to load.</string>
     <string name="mihomo_profile_imported">Profile imported</string>
     <string name="mihomo_profile_invalid_age_secret_key">Invalid Age secret key</string>
     <string name="mihomo_profile_invalid_qr_content">QR code does not contain a supported subscription link</string>
@@ -586,17 +598,20 @@
     <string name="mihomo_profile_save_failed">Failed to save profile</string>
     <string name="mihomo_profile_save_sync_decrypting">Decrypting…</string>
     <string name="mihomo_profile_save_sync_downloading">Downloading…</string>
-    <string name="mihomo_profile_save_sync_failed_message">Sync failed during %1$s: %2$s\n\nYou can retry, save this temporarily unavailable profile anyway, or cancel and continue editing.</string>
+    <string name="mihomo_profile_save_sync_failed_message">%1$s failed. This profile is temporarily unavailable.\n\n%2$s</string>
     <string name="mihomo_profile_save_sync_failed_saved">Profile saved, but sync failed</string>
-    <string name="mihomo_profile_save_sync_failed_title">Profile sync failed</string>
-    <string name="mihomo_profile_save_sync_in_progress_title">Syncing profile</string>
-    <string name="mihomo_profile_save_sync_preparing">Preparing profile resources…</string>
-    <string name="mihomo_profile_save_sync_stage_decrypt">decryption</string>
-    <string name="mihomo_profile_save_sync_stage_download">download</string>
-    <string name="mihomo_profile_save_sync_stage_preparing">profile preparation</string>
-    <string name="mihomo_profile_save_sync_stage_verifying">profile verification</string>
-    <string name="mihomo_profile_save_sync_success">Profile synced and saved</string>
-    <string name="mihomo_profile_save_sync_verifying">Verifying profile…</string>
+    <string name="mihomo_profile_save_sync_failed_title">Sync failed</string>
+    <string name="mihomo_profile_save_sync_in_progress_title">Sync profile</string>
+    <string name="mihomo_profile_save_sync_preparing">Preparing resources…</string>
+    <string name="mihomo_profile_save_sync_stage_decrypt">Decryption</string>
+    <string name="mihomo_profile_save_sync_stage_download">Download</string>
+    <string name="mihomo_profile_save_sync_stage_preparing">Resource preparation</string>
+    <string name="mihomo_profile_save_sync_stage_verifying">Validation</string>
+    <string name="mihomo_profile_save_sync_success">Profile saved</string>
+    <string name="mihomo_profile_loading_resources">Loading resources…</string>
+    <string name="mihomo_profile_providers_unavailable">Some resources failed to load. Tap to review and retry.</string>
+    <string name="mihomo_profile_standby_failed">Couldn’t load the profile. Check the configuration or logs.</string>
+    <string name="mihomo_profile_save_sync_verifying">Validating…</string>
     <string name="mihomo_profile_selected">Selected</string>
     <string name="mihomo_profile_sync">Sync</string>
     <string name="mihomo_profile_sync_all">Update all subscriptions</string>
@@ -791,8 +806,8 @@
     <string name="mihomo_override_script_empty_summary">Add a JavaScript override to modify a profile.</string>
     <string name="mihomo_override_script_http_failed">The server returned HTTP %1$d.</string>
     <string name="mihomo_override_script_http_warning_confirm">Import anyway</string>
-    <string name="mihomo_override_script_http_warning_message">This script URL uses HTTP cleartext transport. The script may be read or modified in transit. Import only if you trust this source.</string>
-    <string name="mihomo_override_script_http_warning_save_message">This script URL uses HTTP. Future updates can be read or modified in transit. Save only if you trust this source.</string>
+    <string name="mihomo_override_script_http_warning_message">HTTP exposes the script to interception and tampering. Import only if you trust the source.</string>
+    <string name="mihomo_override_script_http_warning_save_message">Future HTTP updates may be intercepted or altered. Save only if you trust the source.</string>
     <string name="mihomo_override_script_http_warning_title">HTTP script warning</string>
     <string name="mihomo_override_script_import_action">Import</string>
     <string name="mihomo_override_script_import_default_name">Override script</string>
@@ -1178,7 +1193,7 @@
     <string name="proxy_app_list_help_global">All-app mode: every app uses the proxy.</string>
     <string name="proxy_app_list_help_title">App proxy modes</string>
     <string name="proxy_app_list_help_whitelist">Whitelist mode: only apps on the whitelist use the proxy; everything else bypasses it.</string>
-    <string name="proxy_app_list_import_clipboard_message">Detected {count} apps. Choose how to import.</string>
+    <string name="proxy_app_list_import_clipboard_message">{count} detected</string>
     <string name="proxy_app_list_import_clipboard_title">Import app list</string>
     <string name="proxy_app_list_import_invalid_entry">Invalid app list entry</string>
     <string name="proxy_app_list_import_invalid_user">Invalid app user ID</string>

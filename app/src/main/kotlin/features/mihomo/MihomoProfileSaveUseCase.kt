@@ -69,7 +69,6 @@ internal sealed interface MihomoProfileSavePreparation {
     data class Success(
         override val content: String?,
         override val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        val synchronized: Boolean,
         override val remoteName: String? = null,
     ) : MihomoProfileSavePreparation
 
@@ -122,6 +121,9 @@ internal class MihomoProfileSaveUseCase(
             desired.type == MihomoProfileType.File || editsUrlContent -> preparedContent?.isBlank() == true
             else -> failed && preparedContent == null && (original == null || urlChanged)
         }
+        // A retry still needs the local content for provider preparation, but
+        // the existing content reference is valid until the user edits it.
+        val reuseContent = draft.localContent != null && !draft.contentChanged && original?.hasContent == true
         val contentRef = when {
             clearContent -> {
                 if (original?.hasContent == true) {
@@ -130,7 +132,7 @@ internal class MihomoProfileSaveUseCase(
                 null
             }
 
-            preparedContent != null -> writeContent(original, preparedContent)
+            preparedContent != null && !reuseContent -> writeContent(original, preparedContent)
             else -> original?.takeIf { profile -> profile.hasContent }?.let { profile ->
                 MihomoProfileContentRef(
                     path = profile.contentPath,
@@ -149,8 +151,7 @@ internal class MihomoProfileSaveUseCase(
             failed -> original?.lastUpdatedAtMillis ?: 0L
             // A URL profile's time is its last subscription sync, which a local edit is not.
             editsUrlContent -> original?.lastUpdatedAtMillis ?: desired.lastUpdatedAtMillis
-            preparation.isSynchronized() -> nowMillis()
-            desired.type == MihomoProfileType.File && draft.contentChanged -> nowMillis()
+            preparedContent != null -> nowMillis()
             else -> original?.lastUpdatedAtMillis ?: desired.lastUpdatedAtMillis
         }
         val name = resolveAutoAssignedName(
@@ -181,16 +182,12 @@ internal class MihomoProfileSaveUseCase(
             !original.hasContent ||
             original.syncFailed
         if (!requiresSync) {
-            return MihomoProfileSavePreparation.Success(
-                content = null,
-                synchronized = false,
-            )
+            return MihomoProfileSavePreparation.Success(content = null)
         }
         return when (val result = prepareProfile(draft.desiredProfile, null, fetchOptions, onStage)) {
             is MihomoProfilePreparation.Success -> MihomoProfileSavePreparation.Success(
                 content = result.content,
                 subscriptionInfo = result.subscriptionInfo,
-                synchronized = true,
                 remoteName = result.remoteName,
             )
 
@@ -234,16 +231,10 @@ internal class MihomoProfileSaveUseCase(
         val content = checkNotNull(draft.localContent)
         val requiresPreparation = draft.contentChanged || draft.originalProfile?.syncFailed == true
         if (!requiresPreparation) {
-            return MihomoProfileSavePreparation.Success(
-                content = null,
-                synchronized = false,
-            )
+            return MihomoProfileSavePreparation.Success(content = null)
         }
         return when (val result = prepareProfile(draft.desiredProfile, content, fetchOptions, onStage)) {
-            is MihomoProfilePreparation.Success -> MihomoProfileSavePreparation.Success(
-                content = content.takeIf { draft.contentChanged },
-                synchronized = true,
-            )
+            is MihomoProfilePreparation.Success -> MihomoProfileSavePreparation.Success(content = content)
 
             is MihomoProfilePreparation.Failure -> MihomoProfileSavePreparation.Failure(
                 stage = result.stage,
@@ -288,10 +279,6 @@ internal class MihomoProfileSaveUseCase(
             )
         }
     }
-}
-
-private fun MihomoProfileSavePreparation.isSynchronized(): Boolean {
-    return this is MihomoProfileSavePreparation.Success && synchronized
 }
 
 /**

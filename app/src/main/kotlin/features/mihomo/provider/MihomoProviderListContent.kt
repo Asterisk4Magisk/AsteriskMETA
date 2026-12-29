@@ -67,6 +67,7 @@ internal fun MihomoProviderManagementList(
     state: ProviderDeclarationsState,
     hasUsableProfile: Boolean,
     proxyRuntimeDetails: Map<String, MihomoProxyProviderRuntimeDetail>,
+    proxyRuntimeLoading: Boolean,
     ruleRuntimeSummaries: Map<String, MihomoRuleProviderRuntimeSummary>,
     ruleRuntimeLoading: Boolean,
     ruleRuntimeError: String,
@@ -76,6 +77,7 @@ internal fun MihomoProviderManagementList(
     listState: androidx.compose.foundation.lazy.LazyListState,
     onRetryDeclarations: () -> Unit,
     onRetryRuleRuntime: () -> Unit,
+    onRetryDownloads: () -> Unit,
     onOpenProxy: (MihomoProviderDeclaration) -> Unit,
     onPreview: (MihomoProviderDeclaration) -> Unit,
     onRefresh: (MihomoProviderDeclaration) -> Unit,
@@ -96,16 +98,23 @@ internal fun MihomoProviderManagementList(
                     state = reduceProxyProviderFocusState(
                         providerCount = state.providers.size,
                         runtimeDetails = proxyRuntimeDetails.values,
-                        loading = state.loading,
+                        loading = state.loading || proxyRuntimeLoading,
                         error = state.error,
                     ),
+                    onRetry = if (proxyRuntimeDetails.values.any { it.awaitingDownload }) {
+                        onRetryDownloads
+                    } else onRetryDeclarations,
                 )
                 MihomoProviderManagementTab.Rule -> RuleProviderStatusCard(
                     providerCount = state.providers.size,
                     summaries = currentRuleSummaries.values,
                     loading = state.loading || ruleRuntimeLoading,
                     error = state.error.ifBlank { ruleRuntimeError },
-                    onRetry = if (state.error.isNotBlank()) onRetryDeclarations else onRetryRuleRuntime,
+                    onRetry = when {
+                        state.error.isNotBlank() -> onRetryDeclarations
+                        currentRuleSummaries.values.any { it.awaitingDownload } -> onRetryDownloads
+                        else -> onRetryRuleRuntime
+                    },
                 )
             }
         }
@@ -173,6 +182,7 @@ internal fun MihomoProviderManagementList(
 @Composable
 private fun ProxyProviderStatusCard(
     state: ProxyProviderFocusState,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ProviderStatusCard(
@@ -180,6 +190,7 @@ private fun ProxyProviderStatusCard(
         readiness = state.readiness,
         providerCount = state.providerCount,
         readyCount = state.readyCount,
+        onRetry = onRetry.takeIf { state.readiness == ProviderReadiness.Error },
         status = providerUpdatedStatus(state.updatedAtMillis),
         count = stringResource(R.string.mihomo_provider_proxies_count)
             .formatTemplate("count" to state.nodeCount),
@@ -196,7 +207,8 @@ private fun RuleProviderStatusCard(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val runtimeIncomplete = !loading && providerCount > 0 && summaries.size < providerCount
+    val readyCount = summaries.count { !it.awaitingDownload }
+    val runtimeIncomplete = !loading && readyCount < providerCount
     val retryAvailable = error.isNotBlank() || runtimeIncomplete
     val readiness = when {
         retryAvailable -> ProviderReadiness.Error
@@ -210,7 +222,7 @@ private fun RuleProviderStatusCard(
         icon = Icons.Rounded.Description,
         readiness = readiness,
         providerCount = providerCount,
-        readyCount = summaries.size.coerceAtMost(providerCount),
+        readyCount = readyCount.coerceAtMost(providerCount),
         status = if (retryAvailable) null else providerUpdatedStatus(updatedAtMillis),
         count = pluralStringResource(R.plurals.mihomo_rule_provider_rules_count, ruleCount, ruleCount),
         modifier = modifier,
@@ -417,6 +429,7 @@ private fun MihomoRuleProviderDetails(
             )
         }
     val runtimeText = when {
+        runtimeSummary?.awaitingDownload == true -> stringResource(R.string.common_unavailable)
         ruleCountText != null && updatedText != null -> stringResource(
             R.string.mihomo_provider_raw_metadata,
             ruleCountText,
@@ -588,6 +601,7 @@ private fun MihomoProxyProviderTrafficInfo(
 private fun MihomoProviderDeclaration.proxyRuntimeSummaryText(
     runtimeDetail: MihomoProxyProviderRuntimeDetail?,
 ): String {
+    if (runtimeDetail?.awaitingDownload == true) return stringResource(R.string.common_unavailable)
     val nodeText = runtimeDetail?.nodes?.size?.let { count ->
         stringResource(R.string.mihomo_provider_proxies_count).formatTemplate("count" to count)
     }

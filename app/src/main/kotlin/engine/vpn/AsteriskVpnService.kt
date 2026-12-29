@@ -23,6 +23,7 @@ import app.R
 import app.modes.ProxyAppListModeBlacklist
 import app.modes.ProxyAppListModeWhitelist
 import androidx.core.app.NotificationCompat
+import engine.mihomo.BundledCore
 import engine.proxy.LocalProxyLoopbackAddress
 import engine.hevtun.writeConfigFile
 import engine.vpn.hevtun.HevTunRuntime
@@ -375,7 +376,7 @@ class AsteriskVpnService : VpnService() {
         }
         running = true
         val tun = if (hevConfig == null) "native" else "hev"
-        AndroidAppLogger.info(LogTag, "VPN started | core=mihomo | tun=$tun")
+        AndroidAppLogger.info(LogTag, "VPN started | core=${BundledCore.id} | tun=$tun")
     }
 
     private fun handleTunFailure(failedSession: Closeable) {

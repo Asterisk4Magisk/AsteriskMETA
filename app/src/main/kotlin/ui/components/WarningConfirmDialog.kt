@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import ui.icons.AsteriskIcons as Icons
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 
 @Composable
 internal fun WarningConfirmDialog(
@@ -42,12 +40,9 @@ internal fun WarningConfirmDialog(
     details: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     if (!show) return
-    AlertDialog(
+    AsteriskAlertDialog(
         onDismissRequest = { if (!busy) onDismissRequest() },
-        properties = DialogProperties(
-            dismissOnBackPress = !busy,
-            dismissOnClickOutside = !busy,
-        ),
+        dismissible = !busy,
         icon = {
             Box(
                 modifier = Modifier
@@ -63,7 +58,7 @@ internal fun WarningConfirmDialog(
                 )
             }
         },
-        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
+        title = title,
         text = {
             Column {
                 Text(

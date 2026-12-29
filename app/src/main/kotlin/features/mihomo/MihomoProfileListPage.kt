@@ -3,6 +3,7 @@
 
 package features.mihomo
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.DefaultMihomoOverrideScriptId
+import app.AsteriskApplication
 import app.DefaultMihomoProfileId
 import app.LocalAppServices
 import app.AppState
@@ -82,6 +84,7 @@ import engine.mihomo.MihomoProfileFactory
 import engine.mihomo.parseMihomoProxyProviderNames
 import engine.mihomo.readMihomoProfileText
 import engine.mihomo.raw.usesRawMihomoConfig
+import engine.mihomo.runtime.StandbyProfileStatus
 import features.mihomo.provider.MihomoProviderNamesMetadata
 import features.mihomo.provider.MihomoProviderUsageLoadState
 import features.mihomo.provider.MihomoProviderUsageSection
@@ -89,8 +92,6 @@ import features.mihomo.provider.providerMetadataContentKey
 import features.mihomo.provider.refreshMihomoProviderUsageAfterSync
 import features.mihomo.provider.resolveSharedMihomoProviderUsageState
 import features.mihomo.provider.selectedMihomoProviderUsageLoadKeyOrNull
-import features.subscription.SubscriptionInstallConfig
-import features.subscription.runtime.AndroidSubscriptionFetchOptions
 import features.subscription.toSubscriptionInstallConfigOrNull
 import features.subscription.usecase.MihomoProfileSyncStage
 import features.subscription.usecase.commitMihomoProfileSubscriptionUpdates
@@ -144,7 +145,7 @@ fun MihomoProfileListPage(
     val services = LocalAppServices.current
     val scope = rememberCoroutineScope()
     val activeSubscriptionUpdateRequests by subscriptionUpdateRequestCount.collectAsState()
-    val profileSaveUseCase = rememberMihomoProfileSaveUseCase()
+    val profileImport = (context.applicationContext as AsteriskApplication).profileImport
     var showImportDialog by remember { mutableStateOf(false) }
     var profilePreview by remember { mutableStateOf<MihomoProfilePreview?>(null) }
     var profilePreviewJob by remember { mutableStateOf<Job?>(null) }
@@ -155,11 +156,8 @@ fun MihomoProfileListPage(
     var providerUsageExpandedProfileId by remember { mutableStateOf<Int?>(null) }
     var providerUsageWaitingForProfileStop by remember { mutableStateOf(false) }
     var providerUsageProfileStopFailed by remember { mutableStateOf(false) }
-    var importSyncStage by remember { mutableStateOf<MihomoProfileSyncStage?>(null) }
-    var importSaveJob by remember { mutableStateOf<Job?>(null) }
     var batchSyncJob by remember { mutableStateOf<Job?>(null) }
     var batchSyncProgress by remember { mutableStateOf<MihomoProfileBatchSyncProgress?>(null) }
-    var failedImport by remember { mutableStateOf<FailedMihomoProfileImport?>(null) }
     val remoteSubscriptionProfiles = appState.mihomoProfiles.filter { profile ->
         profile.type == MihomoProfileType.Url && profile.url.isNotBlank()
     }
@@ -175,9 +173,7 @@ fun MihomoProfileListPage(
         R.string.mihomo_profile_provider_sync_usage_reload_failed,
     )
     val previewFailedMessage = stringResource(R.string.mihomo_profile_preview_failed)
-    val importedMessage = stringResource(R.string.mihomo_profile_imported)
     val importFileFailedMessage = stringResource(R.string.mihomo_profile_import_file_failed)
-    val syncFailedSavedMessage = stringResource(R.string.mihomo_profile_save_sync_failed_saved)
     val importQrFailedMessage = stringResource(R.string.mihomo_profile_import_qr_failed)
     val invalidQrMessage = stringResource(R.string.mihomo_profile_invalid_qr_content)
     val serviceStoppedMessage = stringResource(R.string.proxy_service_stopped)
@@ -220,6 +216,7 @@ fun MihomoProfileListPage(
     }
 
     val keyedProviderUsageState by services.mihomoProviderUsage.state.collectAsState()
+    val standbyStatus by services.mihomoRuntime.standbyStatus.collectAsState(initial = null)
     val providerUsageLoadKey = appState.selectedMihomoProviderUsageLoadKeyOrNull()
 
     LaunchedEffect(appState.proxyRunning) {
@@ -228,9 +225,6 @@ fun MihomoProfileListPage(
             providerUsageProfileStopFailed = false
         }
     }
-    fun saveProfile(profile: MihomoProfileState, isNew: Boolean): MihomoProfileState =
-        saveMihomoProfileState(updateAppState, profile, isNew)
-
     fun stopAfterProfileChange(previousState: AppState) {
         val stopJob = services.appScope.launch {
             stopProxyServiceAfterProfileChange(
@@ -476,17 +470,20 @@ fun MihomoProfileListPage(
         val syncJob = services.appScope.launch {
             var reloadUsage = false
             try {
-                val content = withContext(Dispatchers.IO) {
-                    services.mihomoProfileContentStore.read(profile)
+                val snapshot = stateStore.state.value
+                val runtimeResult = if (snapshot.selectedMihomoProfileId == profile.id) {
+                    services.mihomoRuntime.refreshSelectedProxyProviders(snapshot)
+                } else null
+                val result = runtimeResult ?: withContext(Dispatchers.IO) {
+                    services.mihomoProviderFetcher.refreshProxyProviders(
+                        profileContent = services.mihomoProfileContentStore.read(profile),
+                        ageSecretKey = profile.ageSecretKey,
+                        fetchOptions = snapshot.toSubscriptionFetchOptions(profile),
+                    )
                 }
-                val result = services.mihomoProviderFetcher.refreshProxyProviders(
-                    profileContent = content,
-                    sourceUrl = profile.url,
-                    ageSecretKey = profile.ageSecretKey,
-                    fetchOptions = stateStore.state.value.toSubscriptionFetchOptions(profile),
-                )
                 val currentState = stateStore.state.value
                 if (
+                    runtimeResult == null &&
                     result.successCount > 0 &&
                     currentState.selectedMihomoProfileId == profile.id &&
                     !(currentState.usesRawMihomoConfig() && !currentState.proxyRunning)
@@ -558,80 +555,6 @@ fun MihomoProfileListPage(
         }
     }
 
-    fun saveSubscriptionProfile(config: SubscriptionInstallConfig): MihomoProfileState {
-        return saveProfile(
-            profile = MihomoProfileState(
-                id = DefaultMihomoProfileId,
-                name = config.name,
-                type = MihomoProfileType.Url,
-                url = config.url,
-                userAgent = config.userAgent,
-                updateInterval = config.updateInterval,
-                updateViaProxy = config.updateViaProxy,
-            ),
-            isNew = true,
-        )
-    }
-
-    fun launchImportedProfileSave(draft: MihomoProfileSaveDraft) {
-        if (importSaveJob?.isActive == true) return
-        failedImport = null
-        lateinit var job: Job
-        job = scope.launch(start = CoroutineStart.LAZY) {
-            try {
-                val preparation = profileSaveUseCase.prepare(
-                    draft = draft,
-                    fetchOptions = AndroidSubscriptionFetchOptions(),
-                    onStage = { stage -> importSyncStage = stage },
-                )
-                when (preparation) {
-                    is MihomoProfileSavePreparation.Success -> {
-                        importSyncStage = null
-                        val committed = profileSaveUseCase.commit(draft, preparation).copy(
-                            lastUpdatedAtMillis = draft.desiredProfile.lastUpdatedAtMillis,
-                        )
-                        saveProfile(committed, isNew = true)
-                        services.tipNotifier.show(importedMessage)
-                    }
-
-                    is MihomoProfileSavePreparation.Failure -> {
-                        failedImport = FailedMihomoProfileImport(draft, preparation)
-                    }
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                services.tipNotifier.showError(error, importFileFailedMessage)
-            } finally {
-                if (importSaveJob === job) {
-                    importSaveJob = null
-                }
-                importSyncStage = null
-            }
-        }
-        importSaveJob = job
-        job.start()
-    }
-
-    fun saveFailedImport() {
-        val failed = failedImport ?: return
-        failedImport = null
-        scope.launch {
-            try {
-                val committed = profileSaveUseCase.commit(failed.draft, failed.failure).copy(
-                    lastUpdatedAtMillis = failed.draft.desiredProfile.lastUpdatedAtMillis,
-                )
-                saveProfile(committed, isNew = true)
-                services.tipNotifier.show(syncFailedSavedMessage)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                failedImport = failed
-                services.tipNotifier.showError(error, importFileFailedMessage)
-            }
-        }
-    }
-
     fun importFile() {
         scope.launch {
             runCatching {
@@ -639,7 +562,7 @@ fun MihomoProfileListPage(
                 val imported = withContext(Dispatchers.IO) {
                     context.readMihomoProfileFile(uri)
                 }
-                launchImportedProfileSave(
+                profileImport.install(
                     MihomoProfileSaveDraft(
                         desiredProfile = MihomoProfileState(
                             id = DefaultMihomoProfileId,
@@ -666,8 +589,7 @@ fun MihomoProfileListPage(
                 if (text.isBlank()) return@launch
                 val config = text.toSubscriptionInstallConfigOrNull()
                     ?: error(invalidQrMessage)
-                val savedProfile = saveSubscriptionProfile(config)
-                launchProfileSubscriptionUpdate(savedProfile)
+                profileImport.install(config)
             }.onFailure { error ->
                 if (error is CancellationException) throw error
                 services.tipNotifier.showError(error, importQrFailedMessage)
@@ -734,6 +656,7 @@ fun MihomoProfileListPage(
                 overrideScripts = appState.mihomoOverrideScripts,
                 selected = selected,
                 syncing = profile.id in syncingProfileIds,
+                standbyStatus = standbyStatus.takeIf { selected && !appState.proxyRunning && profile.hasContent },
                 hasProxyProviders = proxyProviderNamesByProfileId[profile.id]
                     ?.takeIf { metadata ->
                         metadata.contentKey == profile.providerMetadataContentKey()
@@ -880,10 +803,6 @@ fun MihomoProfileListPage(
                 }
             },
         )
-        MihomoProfileSyncProgressDialog(
-            stage = importSyncStage.takeIf { importSaveJob?.isActive == true },
-            onCancel = { importSaveJob?.cancel() },
-        )
         batchSyncProgress?.let { progress ->
             MihomoProfileSyncProgressDialog(
                 stage = progress.stage,
@@ -896,14 +815,6 @@ fun MihomoProfileListPage(
                     progress.currentIndex,
                     progress.totalCount,
                 ),
-            )
-        }
-        failedImport?.let { failed ->
-            MihomoProfileSyncFailureDialog(
-                failure = failed.failure,
-                onRetry = { launchImportedProfileSave(failed.draft) },
-                onSaveAnyway = ::saveFailedImport,
-                onCancel = { failedImport = null },
             )
         }
     }
@@ -962,6 +873,7 @@ internal fun MihomoProfileCard(
     overrideScripts: List<MihomoOverrideScriptState>,
     selected: Boolean,
     syncing: Boolean,
+    standbyStatus: StandbyProfileStatus?,
     hasProxyProviders: Boolean,
     providerUsageState: MihomoProviderUsageLoadState,
     providerUsageExpanded: Boolean,
@@ -1042,6 +954,21 @@ internal fun MihomoProfileCard(
             }
 
             MihomoProfileSubscriptionInfo(profile = profile)
+            when (standbyStatus) {
+                StandbyProfileStatus.Loading -> Unit
+                StandbyProfileStatus.ProvidersUnavailable -> Text(
+                    text = stringResource(R.string.mihomo_profile_providers_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.clickable(onClick = onOpenProviderDetails).padding(vertical = 12.dp),
+                )
+                StandbyProfileStatus.LoadFailed -> Text(
+                    text = stringResource(R.string.mihomo_profile_standby_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                null -> Unit
+            }
             MihomoProviderUsageSection(
                 state = providerUsageState,
                 expanded = providerUsageExpanded,
@@ -1362,11 +1289,6 @@ private data class ImportedMihomoProfileFile(
     val name: String,
     val content: String,
     val modifiedAtMillis: Long,
-)
-
-private data class FailedMihomoProfileImport(
-    val draft: MihomoProfileSaveDraft,
-    val failure: MihomoProfileSavePreparation.Failure,
 )
 
 private fun Context.readMihomoProfileFile(

@@ -30,18 +30,13 @@ import androidx.compose.foundation.layout.union
 import app.modes.RunModeVpnService
 import app.navigation.Route
 import com.journeyapps.barcodescanner.ScanContract
-import data.AndroidAppStateStore
 import data.AppSettingsPreferences
-import engine.mihomo.MihomoProfileContentStore
 import engine.vpn.AndroidVpnPermissionRequester
 import features.boot.BootAutoConnect
 import features.qr.AndroidQrCodeScanRequester
 import features.settings.locale.localizedAppContext
 import features.subscription.isSubscriptionInstallConfigUri
-import features.subscription.runtime.AndroidMihomoProfilePreparer
 import features.subscription.toSubscriptionInstallConfigOrNull
-import features.subscription.usecase.SubscriptionInstallConfigUseCase
-import features.subscription.usecase.subscriptionUpdateMessage
 import kotlinx.coroutines.launch
 import system.AndroidDocumentLauncher
 import system.AndroidLauncherIcon
@@ -92,15 +87,6 @@ class MainActivity : ComponentActivity() {
         },
     )
     private val tipNotifier by lazy { AndroidToastTipNotifier(this) }
-
-    private val subscriptionInstallConfigUseCase by lazy {
-        val profilePreparer = AndroidMihomoProfilePreparer(this)
-        SubscriptionInstallConfigUseCase(
-            stateStore = AndroidAppStateStore.get(this),
-            profilePreparer = profilePreparer,
-            contentStore = MihomoProfileContentStore(this),
-        )
-    }
 
     private val startupPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -350,21 +336,9 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        (application as AsteriskApplication).appScope.launch {
-            runCatching {
-                subscriptionInstallConfigUseCase.install(config)
-            }.onSuccess { result ->
-                tipNotifier.show(
-                    subscriptionUpdateMessage(
-                        result = result.updateResult,
-                        successTemplate = appString(R.string.subscription_update_result),
-                        failedTemplate = appString(R.string.subscription_update_result_with_failed),
-                    ),
-                )
-            }.onFailure { error ->
-                tipNotifier.showError(error, appString(R.string.subscription_install_config_failed))
-            }
-        }
+        intent.data = null
+        val app = application as AsteriskApplication
+        app.appScope.launch { app.profileImport.install(config) }
     }
 }
 

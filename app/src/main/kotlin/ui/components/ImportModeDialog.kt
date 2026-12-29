@@ -3,13 +3,9 @@
 
 package ui.components
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.R
 import ui.clipboard.ClipboardImportMode
 import ui.icons.AsteriskIcons as Icons
@@ -23,29 +19,23 @@ internal fun ImportModeDialog(
     onModeSelected: (ClipboardImportMode) -> Unit,
 ) {
     if (!show) return
-    AlertDialog(
+    AsteriskAlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(title) },
+        title = title,
         text = { Text(message) },
-        confirmButton = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AsteriskActionButton(
-                    text = stringResource(R.string.common_merge_import),
-                    icon = Icons.Rounded.Add,
-                    onClick = { onModeSelected(ClipboardImportMode.Merge) },
-                )
-                AsteriskActionButton(
-                    text = stringResource(R.string.common_replace_existing),
-                    icon = Icons.Rounded.Sync,
-                    onClick = { onModeSelected(ClipboardImportMode.Replace) },
-                )
-            }
+        alternativeButton = {
+            AsteriskActionButton(
+                text = stringResource(R.string.common_replace),
+                icon = Icons.Rounded.Sync,
+                onClick = { onModeSelected(ClipboardImportMode.Replace) },
+            )
         },
-        dismissButton = {
-            AsteriskCancelButton(
-                onClick = onDismissRequest,
+        dismissButton = { AsteriskCancelButton(onClick = onDismissRequest) },
+        confirmButton = {
+            AsteriskActionButton(
+                text = stringResource(R.string.common_merge),
+                icon = Icons.Rounded.Add,
+                onClick = { onModeSelected(ClipboardImportMode.Merge) },
             )
         },
     )

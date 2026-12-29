@@ -33,7 +33,7 @@ data class ConfigurationOverride(
     var bindAddress: String? = null,
 
     @SerialName("mode")
-    var mode: TunnelState.Mode? = null,
+    var mode: String? = null,
 
     @SerialName("log-level")
     var logLevel: LogMessage.Level? = null,

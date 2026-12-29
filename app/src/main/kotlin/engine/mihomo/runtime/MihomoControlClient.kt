@@ -10,14 +10,13 @@ import utils.stringValue
 import utils.jsonArrayOrNull
 import utils.jsonObjectOrNull
 import engine.mihomo.binding.MihomoBridge as Clash
-import engine.mihomo.binding.model.ConfigurationOverride
 import engine.mihomo.binding.model.LogMessage
 import engine.mihomo.binding.model.Provider
-import engine.mihomo.binding.model.TunnelState
 import engine.mihomo.DefaultMihomoDelayTestUrl
 import engine.mihomo.DefaultMihomoDelayTimeoutMillis
 import engine.mihomo.MihomoAutoSwitchOptions
 import engine.mihomo.MihomoControlConfig
+import engine.mihomo.MihomoProviderRefreshResult
 import engine.network.DnsEventUpdate
 import engine.network.DnsEventsUnavailable
 import engine.network.ProxyIpProbeException
@@ -182,8 +181,7 @@ internal class MihomoControlClient(
 
     fun getConfigs(config: MihomoControlConfig, useBridge: Boolean): MihomoConfigsState {
         if (useBridge) {
-            val state = Clash.queryTunnelState()
-            return MihomoConfigsState(mode = state.mode.mihomoModeName())
+            return MihomoConfigsState(mode = Clash.queryMode())
         }
         val root = requestJsonObject(config, "/configs")
         return MihomoConfigsState(
@@ -361,8 +359,16 @@ internal class MihomoControlClient(
         request(config, "/providers/proxies/${providerName.urlEncode()}", method = "PUT")
     }
 
-    suspend fun updateHttpProxyProviders(config: MihomoControlConfig, useBridge: Boolean) {
-        withContext(Dispatchers.IO) {
+    fun hasUnavailableStandbyProviders(): Boolean = Clash.queryProviders().any { provider ->
+        provider.vehicleType == Provider.VehicleType.HTTP && provider.updatedAt <= 0L
+    }
+
+    suspend fun updateHttpProxyProviders(
+        config: MihomoControlConfig,
+        useBridge: Boolean,
+        requireAll: Boolean = true,
+    ): MihomoProviderRefreshResult {
+        return withContext(Dispatchers.IO) {
             val providerNames = if (useBridge) {
                 Clash.queryProviders()
                     .filter { provider ->
@@ -393,12 +399,17 @@ internal class MihomoControlClient(
                     }
                 }
             }.awaitAll().filterNotNull()
-            if (failures.isNotEmpty()) {
+            if (requireAll && failures.isNotEmpty()) {
                 throw IOException(
                     "Failed to update ${failures.size} of ${providerNames.size} HTTP proxy providers",
                     failures.first(),
                 )
             }
+            MihomoProviderRefreshResult(
+                totalCount = providerNames.size,
+                successCount = providerNames.size - failures.size,
+                failedCount = failures.size,
+            )
         }
     }
 
@@ -445,8 +456,7 @@ internal class MihomoControlClient(
         useBridge: Boolean,
     ) {
         if (useBridge) {
-            val override = Clash.readSessionOverride()
-            Clash.writeSessionOverride(override.copyMode(mode.toTunnelMode()))
+            Clash.writeSessionOverride(Clash.readSessionOverride().copy(mode = mode))
             AndroidMihomoRuntime.reloadProfile()
             return
         }
@@ -462,8 +472,7 @@ internal class MihomoControlClient(
         useBridge: Boolean,
     ) {
         if (useBridge) {
-            val override = Clash.readSessionOverride()
-            Clash.writeSessionOverride(override.copyLogLevel(logLevel.toLogMessageLevel()))
+            Clash.writeSessionOverride(Clash.readSessionOverride().copy(logLevel = logLevel.toLogMessageLevel()))
             AndroidMihomoRuntime.reloadProfile()
             return
         }
@@ -480,9 +489,7 @@ internal class MihomoControlClient(
         useBridge: Boolean,
     ) {
         if (useBridge) {
-            check(Clash.patchSelector(groupName, proxyName)) {
-                "Failed to switch Mihomo selector $groupName to $proxyName"
-            }
+            Clash.patchSelector(groupName, proxyName)
             return
         }
         val body = buildJsonObject {
@@ -1010,7 +1017,6 @@ internal fun Iterable<Provider>.queryMihomoRuleProviderSummaries(
                 val response = query(provider) ?: return@mapNotNull null
                 val root = runtimeJson.parseToJsonElement(response).jsonObjectOrNull()
                     ?: return@mapNotNull null
-                if (root.errorMessageOrNull() != null) return@mapNotNull null
                 val summary = root.toMihomoRuleProviderRuntimeSummary(provider.name)
                 summary.name to summary
             } catch (error: Throwable) {
@@ -1048,23 +1054,6 @@ private fun String?.isExpectedStreamCloseMessage(): Boolean {
     return ExpectedStreamCloseMessages.any(value::contains)
 }
 
-private fun ConfigurationOverride.copyMode(mode: TunnelState.Mode): ConfigurationOverride {
-    return copy().also { override -> override.mode = mode }
-}
-
-private fun ConfigurationOverride.copyLogLevel(logLevel: LogMessage.Level): ConfigurationOverride {
-    return copy().also { override -> override.logLevel = logLevel }
-}
-
-private fun String.toTunnelMode(): TunnelState.Mode {
-    return when (lowercase()) {
-        "direct" -> TunnelState.Mode.Direct
-        "global" -> TunnelState.Mode.Global
-        "script" -> TunnelState.Mode.Script
-        else -> TunnelState.Mode.Rule
-    }
-}
-
 private fun String.toLogMessageLevel(): LogMessage.Level {
     return when (lowercase()) {
         "debug" -> LogMessage.Level.Debug
@@ -1072,15 +1061,6 @@ private fun String.toLogMessageLevel(): LogMessage.Level {
         "error" -> LogMessage.Level.Error
         "silent" -> LogMessage.Level.Silent
         else -> LogMessage.Level.Info
-    }
-}
-
-private fun TunnelState.Mode.mihomoModeName(): String {
-    return when (this) {
-        TunnelState.Mode.Direct -> "direct"
-        TunnelState.Mode.Global -> "global"
-        TunnelState.Mode.Rule -> "rule"
-        TunnelState.Mode.Script -> "script"
     }
 }
 

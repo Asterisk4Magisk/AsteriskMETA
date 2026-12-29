@@ -161,6 +161,9 @@ internal data class MihomoProxyProviderRuntimeDetail(
 ) {
     val isCompatible: Boolean
         get() = vehicleType.equals("Compatible", ignoreCase = true)
+
+    val awaitingDownload: Boolean
+        get() = vehicleType.equals("HTTP", ignoreCase = true) && updatedAtMillis <= 0L && nodes.isEmpty()
 }
 
 internal data class MihomoRuleProviderRuntimeSummary(
@@ -171,7 +174,10 @@ internal data class MihomoRuleProviderRuntimeSummary(
     val type: String = "",
     val vehicleType: String = "",
     val updatedAtMillis: Long = 0L,
-)
+) {
+    val awaitingDownload: Boolean
+        get() = vehicleType.equals("HTTP", ignoreCase = true) && updatedAtMillis <= 0L && ruleCount == 0
+}
 
 internal data class MihomoDelayProgress(
     val pending: Set<MihomoProxyNodeId> = emptySet(),
@@ -182,8 +188,11 @@ internal data class MihomoDelayProgress(
         get() = total - pending.size
 }
 
+internal enum class StandbyProfileStatus { Loading, ProvidersUnavailable, LoadFailed }
+
 internal data class MihomoRuntimeState(
     val running: Boolean = false,
+    val standbyStatus: StandbyProfileStatus? = null,
     val runtimeEpoch: Long = 0L,
     val control: MihomoControlConfig = MihomoControlConfig(),
     val traffic: MihomoTrafficState = MihomoTrafficState(),

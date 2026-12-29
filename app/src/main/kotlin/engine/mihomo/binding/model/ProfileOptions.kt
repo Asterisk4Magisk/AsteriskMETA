@@ -3,11 +3,11 @@ package engine.mihomo.binding.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class FetchOptions(
-    val force: Boolean = false,
+data class ProfileOptions(
     val userAgent: String = "",
     val requestHeaders: Map<String, String> = emptyMap(),
     val proxy: FetchProxy? = null,
+    val ageKey: String = "",
 )
 
 @Serializable

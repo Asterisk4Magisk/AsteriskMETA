@@ -31,16 +31,18 @@ internal fun reduceProxyProviderFocusState(
     loading: Boolean,
     error: String,
 ): ProxyProviderFocusState {
+    val readyCount = runtimeDetails.count { !it.awaitingDownload }
     val readiness = when {
         error.isNotBlank() -> ProviderReadiness.Error
         loading -> ProviderReadiness.Loading
         providerCount == 0 -> ProviderReadiness.Empty
+        readyCount < providerCount -> ProviderReadiness.Error
         else -> ProviderReadiness.Ready
     }
     return ProxyProviderFocusState(
         readiness = readiness,
         providerCount = providerCount.coerceAtLeast(0),
-        readyCount = runtimeDetails.size.coerceAtMost(providerCount.coerceAtLeast(0)),
+        readyCount = readyCount.coerceAtMost(providerCount.coerceAtLeast(0)),
         nodeCount = runtimeDetails.sumOf { detail -> detail.nodes.size },
         updatedAtMillis = runtimeDetails.maxOfOrNull { detail -> detail.updatedAtMillis } ?: 0L,
     )

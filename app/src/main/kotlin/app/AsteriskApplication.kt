@@ -81,6 +81,11 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
     internal val mihomoProfilePreparer: AndroidMihomoProfilePreparer by lazy {
         AndroidMihomoProfilePreparer(applicationContext)
     }
+    internal val profileImport by lazy {
+        features.subscription.usecase.SubscriptionInstallConfigUseCase(
+            this, appScope, stateStore, mihomoProfilePreparer, mihomoProfileContentStore,
+        )
+    }
     internal val mihomoRuntime: MihomoRuntimeRepository by lazy { MihomoRuntimeRepository(appScope, this) }
     internal val monitoring: MonitoringRepository by lazy {
         MonitoringRepository(appScope, this, AndroidRootShellGateway(), stateStore, mihomoRuntime)

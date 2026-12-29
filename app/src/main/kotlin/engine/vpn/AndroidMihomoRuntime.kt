@@ -70,14 +70,12 @@ internal object AndroidMihomoRuntime {
     fun ensureLoaded(
         context: Context,
         config: VpnServiceStartConfig,
-    ): Boolean {
+    ) {
         if (pendingVpnStart != null || VpnSession.isRunning(context)) {
             throw ConnectException("VPN session owns the Mihomo runtime")
         }
-        val previousProfile = activeProfile
         ensureLoadedLocked(context, config, tunCallbacks = null, subscribeCoreLogs = true)
         if (!running) owner = MihomoRuntimeOwner.Standby
-        return activeProfile !== previousProfile
     }
 
     @Synchronized
@@ -107,7 +105,6 @@ internal object AndroidMihomoRuntime {
                     stack = config.mihomoTunStack,
                     congestionController = config.mihomoTunCongestionController,
                     gateway = config.tunGatewayAddresses(),
-                    portal = "",
                     dns = if (config.enableLocalDns) VpnDefaults.IPV4_DNS_HIJACK_ALL else "",
                     markSocket = markSocket,
                     querySocketUid = querySocketUid,
@@ -144,7 +141,6 @@ internal object AndroidMihomoRuntime {
             tunContextRunning = false
             activeProfile = null
             owner = MihomoRuntimeOwner.None
-            cleanup("clear_age_key") { Clash.setAgeSecretKey(null) }
             coreLogSubscriber?.stop()
             coreLogSubscriber = null
             return stopped
@@ -156,12 +152,13 @@ internal object AndroidMihomoRuntime {
         nativeTunRunning = false
         tunContextRunning = false
         owner = MihomoRuntimeOwner.None
-        if (shouldStopTun) cleanup("stop_tun") { Clash.stopTun() }
-        if (shouldStopTunContext) cleanup("stop_tun_context") { Clash.stopTunContext() }
+        if (shouldStopTun) {
+            cleanup("stop_tun") { Clash.stopTun() }
+        } else if (shouldStopTunContext) {
+            cleanup("stop_tun_context") { Clash.stopTunContext() }
+        }
         if (resetCore) {
             cleanup("reset") { Clash.reset() }
-            cleanup("clear_override") { Clash.clearSessionOverride() }
-            cleanup("clear_age_key") { Clash.setAgeSecretKey(null) }
             coreLogSubscriber?.stop()
             coreLogSubscriber = null
             loaded = false
@@ -189,7 +186,7 @@ internal object AndroidMihomoRuntime {
 
     suspend fun reloadProfile() {
         val profile = activeProfile ?: error("mihomo profile is not loaded")
-        setRuntimeAgeSecretKey(profile.signature.ageSecretKey)
+        Clash.setAgeSecretKey(profile.signature.ageSecretKey)
         withTimeout(DefaultLoadTimeoutMillis.milliseconds) {
             loadProfile(profile.directory, profile.content)
         }
@@ -199,7 +196,7 @@ internal object AndroidMihomoRuntime {
     fun updateAgeSecretKey(ageSecretKey: String?) {
         val profile = checkNotNull(activeProfile) { "Mihomo profile is not loaded" }
         val key = ageSecretKey.orEmpty()
-        setRuntimeAgeSecretKey(key)
+        Clash.setAgeSecretKey(key)
         activeProfile = LoadedMihomoProfile(
             directory = profile.directory,
             content = profile.content,
@@ -240,9 +237,8 @@ internal object AndroidMihomoRuntime {
                     // Both facades retain this context across reset/load.
                     tunCallbacks?.let(::installTunCallbacks)
                     Clash.reset()
-                    Clash.clearSessionOverride()
                     config.sessionOverride?.let(Clash::writeSessionOverride)
-                    setRuntimeAgeSecretKey(config.ageSecretKey)
+                    Clash.setAgeSecretKey(config.ageSecretKey)
                     loadProfile(profileDir, profileContent)
                 }
             }
@@ -255,6 +251,7 @@ internal object AndroidMihomoRuntime {
             nativeTunRunning = false
             tunContextRunning = false
             val _ = runCatching { Clash.stopTunContext() }
+            val _ = runCatching { Clash.reset() }
             throw error
         }
         loaded = true
@@ -307,10 +304,6 @@ internal object AndroidMihomoRuntime {
 
     private const val LogTag = "AndroidMihomoRuntime"
     private const val DefaultLoadTimeoutMillis = 60_000L
-}
-
-private fun setRuntimeAgeSecretKey(ageSecretKey: String) {
-    Clash.setAgeSecretKey(ageSecretKey.trim().takeIf(String::isNotBlank))
 }
 
 private enum class MihomoRuntimeOwner {

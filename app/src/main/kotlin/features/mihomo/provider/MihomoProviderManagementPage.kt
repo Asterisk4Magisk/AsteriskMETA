@@ -69,6 +69,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ui.components.AsteriskScaffold
@@ -91,7 +92,8 @@ fun MihomoProviderManagementPage(
     padding: PaddingValues,
 ) {
     val navigator = LocalNavigator.current
-    val appState by LocalAppStateStore.current.collectAppState()
+    val stateStore = LocalAppStateStore.current
+    val appState by stateStore.collectAppState()
     val services = LocalAppServices.current
     val appContext = LocalContext.current.applicationContext
     val loader = remember { MihomoProviderRawContentLoader() }
@@ -123,6 +125,7 @@ fun MihomoProviderManagementPage(
     var proxyRuntimeDetails by remember {
         mutableStateOf<Map<String, MihomoProxyProviderRuntimeDetail>>(emptyMap())
     }
+    var proxyRuntimeLoading by remember { mutableStateOf(false) }
     var ruleRuntimeSummaries by remember {
         mutableStateOf<Map<String, MihomoRuleProviderRuntimeSummary>>(emptyMap())
     }
@@ -241,10 +244,11 @@ fun MihomoProviderManagementPage(
 
     LaunchedEffect(appState, proxyProviderNames) {
         proxyRuntimeDetails = emptyMap()
-        proxyProviderNames.forEach { name ->
-            launch {
-                loadProxyProviderRuntimeDetail(name)
-            }
+        proxyRuntimeLoading = true
+        try {
+            proxyProviderNames.map { name -> launch { loadProxyProviderRuntimeDetail(name) } }.joinAll()
+        } finally {
+            proxyRuntimeLoading = false
         }
     }
 
@@ -276,6 +280,16 @@ fun MihomoProviderManagementPage(
         }
     }
 
+    val profileId = appState.selectedMihomoProfileId
+    fun refreshUsage() {
+        refreshMihomoProviderUsageAfterSync(
+            refreshRequired = true,
+            syncedProfileId = profileId,
+            appState = stateStore.state.value,
+            refresh = services.mihomoProviderUsage::refresh,
+        )
+    }
+
     fun refreshProvider(provider: MihomoProviderDeclaration) {
         val type = provider.providerType
         if (
@@ -297,7 +311,10 @@ fun MihomoProviderManagementPage(
                 result
                     .onSuccess {
                         when (type) {
-                            MihomoProviderType.Proxy -> loadProxyProviderRuntimeDetail(provider.name)
+                            MihomoProviderType.Proxy -> {
+                                refreshUsage()
+                                loadProxyProviderRuntimeDetail(provider.name)
+                            }
                             MihomoProviderType.Rule -> loadRuleProviderRuntimeSummaries()
                         }
                         tipNotifier.show(
@@ -359,7 +376,7 @@ fun MihomoProviderManagementPage(
         }
     }
 
-    fun refreshAllProviders(type: MihomoProviderType) {
+    fun refreshAllProviders(type: MihomoProviderType, retryOnly: Boolean = false) {
         if (
             isProviderTypeBusy(
                 type = type,
@@ -368,7 +385,12 @@ fun MihomoProviderManagementPage(
                 ruleRuntimeLoading = ruleRuntimeLoading,
             )
         ) return
-        val providers = providerStates[type]?.providers.orEmpty()
+        val providers = providerStates[type]?.providers.orEmpty().filter { provider ->
+            !retryOnly || when (type) {
+                MihomoProviderType.Proxy -> proxyRuntimeDetails[provider.name]?.awaitingDownload == true
+                MihomoProviderType.Rule -> ruleRuntimeSummaries[provider.name]?.awaitingDownload == true
+            }
+        }
         if (providers.isEmpty()) return
         refreshingAllTypes = refreshingAllTypes + type
         refreshingNamesByType = refreshingNamesByType + (
@@ -384,8 +406,9 @@ fun MihomoProviderManagementPage(
                     }
                 }
                 when (type) {
-                    MihomoProviderType.Proxy -> providers.forEach { provider ->
-                        loadProxyProviderRuntimeDetail(provider.name)
+                    MihomoProviderType.Proxy -> {
+                        if (results.any { it.isSuccess }) refreshUsage()
+                        providers.forEach { provider -> loadProxyProviderRuntimeDetail(provider.name) }
                     }
                     MihomoProviderType.Rule -> loadRuleProviderRuntimeSummaries()
                 }
@@ -517,6 +540,7 @@ fun MihomoProviderManagementPage(
                             state = providerStates[tab.providerType] ?: ProviderDeclarationsState(loading = true),
                             hasUsableProfile = appState.hasUsableMihomoProfile(),
                             proxyRuntimeDetails = proxyRuntimeDetails,
+                            proxyRuntimeLoading = proxyRuntimeLoading,
                             ruleRuntimeSummaries = ruleRuntimeSummaries,
                             ruleRuntimeLoading = ruleRuntimeLoading,
                             ruleRuntimeError = ruleRuntimeError,
@@ -530,6 +554,7 @@ fun MihomoProviderManagementPage(
                             contentPadding = listPadding,
                             listState = if (tab == MihomoProviderManagementTab.Proxy) proxyListState else ruleListState,
                             onRetryDeclarations = { reloadToken += 1 },
+                            onRetryDownloads = { refreshAllProviders(tab.providerType, retryOnly = true) },
                             onRetryRuleRuntime = {
                                 ruleRuntimeLoaded = false
                                 ruleRuntimeReloadToken += 1

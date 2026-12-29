@@ -11,6 +11,7 @@ import features.subscription.withoutImplicitSubscriptionHeaders
 import ui.layout.pageReadableWidth
 import ui.layout.EditorListPane
 import ui.layout.EditorListItem
+import ui.components.AsteriskAlertDialog
 import ui.components.AsteriskCancelButton
 import ui.layout.CodeEditorFocusLayout
 import ui.layout.rememberCodeEditorFocusState
@@ -29,6 +30,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.collectAsState
+import engine.mihomo.ImportProgress
+import engine.mihomo.MihomoProviderType
+import features.subscription.usecase.ProfileImportState
+import features.subscription.usecase.SubscriptionInstallConfigUseCase
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +45,7 @@ import androidx.compose.foundation.text.input.byValue
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,6 +80,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.DefaultMihomoOverrideScriptId
+import app.AsteriskApplication
 import app.DefaultMihomoProfileId
 import app.DefaultMihomoProfileUpdateInterval
 import app.LocalAppServices
@@ -110,10 +118,7 @@ import features.subscription.isValidSubscriptionIntervalInput
 import features.subscription.isValidManualSubscriptionUrl
 import features.subscription.sanitizeSubscriptionIntervalInput
 import features.subscription.usecase.MihomoProfileSyncStage
-import features.subscription.usecase.toSubscriptionFetchOptions
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -127,7 +132,6 @@ import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskNoWrapTextField
 import ui.layout.pageContentPaddingWithCutout
 import ui.theme.AsteriskMotion
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 import ui.icons.AsteriskIcons as Icons
 import ui.theme.AsteriskShapeTokens
@@ -162,15 +166,7 @@ fun MihomoProfileEditPage(
         profileType == MihomoProfileType.Url -> stringResource(R.string.mihomo_profile_edit_url)
         else -> stringResource(R.string.mihomo_profile_edit_file)
     }
-    val syncSuccessMessage = stringResource(R.string.mihomo_profile_save_sync_success)
-    val syncFailedSavedMessage = stringResource(R.string.mihomo_profile_save_sync_failed_saved)
-    val saveFailedMessage = stringResource(R.string.mihomo_profile_save_failed)
-    val profileSaveUseCase = rememberMihomoProfileSaveUseCase()
-
     var saving by remember(activeProfileId) { mutableStateOf(false) }
-    var syncStage by remember(activeProfileId) { mutableStateOf<MihomoProfileSyncStage?>(null) }
-    var saveJob by remember(activeProfileId) { mutableStateOf<Job?>(null) }
-    var failedSave by remember(activeProfileId) { mutableStateOf<FailedMihomoProfileSave?>(null) }
     var pendingSwitchId by remember(activeProfileId) { mutableStateOf<Int?>(null) }
     val nameState = key(activeProfileId) { rememberTextFieldState(initialText = targetProfile?.name.orEmpty()) }
     val urlState = key(activeProfileId) { rememberTextFieldState(initialText = targetProfile?.url.orEmpty()) }
@@ -288,9 +284,6 @@ fun MihomoProfileEditPage(
         )
     }
 
-    fun saveProfile(profile: MihomoProfileState, isNewProfile: Boolean): MihomoProfileState =
-        saveMihomoProfileState(updateAppState, profile, isNewProfile)
-
     fun selectedOverrideScriptId(): Int {
         return if (
             overrideScriptId == DefaultMihomoOverrideScriptId ||
@@ -310,70 +303,15 @@ fun MihomoProfileEditPage(
 
     fun launchSave(draft: MihomoProfileSaveDraft) {
         if (saving) return
-        failedSave = null
         if (draft.changesOnlyRuleOverride()) {
             saveMihomoProfileRuleOverride(updateAppState, draft.desiredProfile.id, draft.desiredProfile.ruleOverride)
             navigator.pop()
             return
         }
         saving = true
-        lateinit var job: Job
-        job = scope.launch(start = CoroutineStart.LAZY) {
-            try {
-                val preparation = profileSaveUseCase.prepare(
-                    draft = draft,
-                    fetchOptions = stateStore.state.value.toSubscriptionFetchOptions(draft.desiredProfile),
-                    onStage = { stage -> syncStage = stage },
-                )
-                when (preparation) {
-                    is MihomoProfileSavePreparation.Success -> {
-                        syncStage = null
-                        val committed = profileSaveUseCase.commit(draft, preparation)
-                        saveProfile(committed, draft.originalProfile == null)
-                        if (preparation.synchronized) {
-                            services.tipNotifier.show(syncSuccessMessage)
-                        }
-                        // A running core picks the saved content up through the application's
-                        // automatic apply; there is nothing left to ask here.
-                        navigator.pop()
-                    }
-
-                    is MihomoProfileSavePreparation.Failure -> {
-                        failedSave = FailedMihomoProfileSave(draft, preparation)
-                    }
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                services.tipNotifier.showError(error, saveFailedMessage)
-            } finally {
-                if (saveJob === job) {
-                    saveJob = null
-                }
-                syncStage = null
-                saving = false
-            }
-        }
-        saveJob = job
-        job.start()
-    }
-
-    fun saveFailedDraft() {
-        val failed = failedSave ?: return
-        if (saving) return
-        failedSave = null
-        saving = true
         scope.launch {
             try {
-                val committed = profileSaveUseCase.commit(failed.draft, failed.failure)
-                saveProfile(committed, failed.draft.originalProfile == null)
-                services.tipNotifier.show(syncFailedSavedMessage)
-                navigator.pop()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                failedSave = failed
-                services.tipNotifier.showError(error, saveFailedMessage)
+                if ((appContext as AsteriskApplication).profileImport.install(draft)) navigator.pop()
             } finally {
                 saving = false
             }
@@ -749,18 +687,6 @@ fun MihomoProfileEditPage(
                 onDismissRequest = { showHttpSubscriptionWarning = false },
                 onConfirm = { saveUrlProfile(allowPlainHttp = true) },
             )
-            MihomoProfileSyncProgressDialog(
-                stage = syncStage.takeIf { saving },
-                onCancel = { saveJob?.cancel() },
-            )
-            failedSave?.let { failed ->
-                MihomoProfileSyncFailureDialog(
-                    failure = failed.failure,
-                    onRetry = { launchSave(failed.draft) },
-                    onSaveAnyway = ::saveFailedDraft,
-                    onCancel = { failedSave = null },
-                )
-            }
             ruleOverrideEditorSource?.let { sourceContent ->
                 MihomoRuleOverrideEditorDialog(
                     initial = ruleOverrideDraft,
@@ -809,119 +735,153 @@ fun MihomoProfileEditPage(
     }
 }
 
-private data class FailedMihomoProfileSave(
-    val draft: MihomoProfileSaveDraft,
-    val failure: MihomoProfileSavePreparation.Failure,
-)
+@Composable
+internal fun MihomoProfileImportProgress(task: SubscriptionInstallConfigUseCase) {
+    val state by task.state.collectAsState()
+    val current = state ?: return
+    val title = when {
+        current is ProfileImportState.Invalid -> {
+            if (task.isNew) R.string.mihomo_import_failed_title else R.string.mihomo_profile_save_sync_failed_title
+        }
+        task.isNew -> R.string.mihomo_import_title
+        else -> R.string.mihomo_profile_save_sync_in_progress_title
+    }
+    MihomoProfileSyncProgressDialog(
+        stage = (current as? ProfileImportState.Sync)?.stage,
+        title = stringResource(title),
+        onCancel = task::cancel,
+        onRetry = task::retry,
+        onSaveAnyway = task::saveAnyway,
+        importState = current,
+    )
+}
 
 @Composable
 internal fun MihomoProfileSyncProgressDialog(
     stage: MihomoProfileSyncStage?,
     onCancel: () -> Unit,
-    title: String? = null,
+    title: String,
     profileName: String? = null,
     progress: Float? = null,
     progressLabel: String? = null,
+    onRetry: () -> Unit = {},
+    onSaveAnyway: () -> Unit = {},
+    importState: ProfileImportState? = null,
 ) {
-    if (stage == null) return
-    val message = stringResource(
-        when (stage) {
-            MihomoProfileSyncStage.Downloading -> R.string.mihomo_profile_save_sync_downloading
-            MihomoProfileSyncStage.Decrypting -> R.string.mihomo_profile_save_sync_decrypting
-            MihomoProfileSyncStage.PreparingProviders -> R.string.mihomo_profile_save_sync_preparing
-            MihomoProfileSyncStage.Verifying -> R.string.mihomo_profile_save_sync_verifying
-        },
-    )
-    AlertDialog(
-        onDismissRequest = {},
+    val invalid = (importState as? ProfileImportState.Invalid)?.failure
+    val resources = (importState as? ProfileImportState.Resources)?.progress
+    val incomplete = !resources?.failures.isNullOrEmpty()
+    val failed = invalid != null || incomplete
+    val committing = importState == ProfileImportState.Committing
+    AsteriskAlertDialog(
+        onDismissRequest = { if (failed) onCancel() },
+        title = if (incomplete) stringResource(R.string.mihomo_import_resources_failed) else title,
         icon = {
-            CircularProgressIndicator(
-                modifier = Modifier.size(36.dp),
-                strokeWidth = 3.dp,
-            )
-        },
-        title = {
-            Text(title ?: stringResource(R.string.mihomo_profile_save_sync_in_progress_title))
+            if (failed) {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = AlertDialogDefaults.iconContentColor,
+                )
+            } else {
+                CircularProgressIndicator(modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
+            }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 profileName?.let { name ->
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(message)
+                when {
+                    invalid != null -> {
+                        val label = stringResource(when (invalid.stage) {
+                            MihomoProfileSyncStage.Downloading -> R.string.mihomo_profile_save_sync_stage_download
+                            MihomoProfileSyncStage.Decrypting -> R.string.mihomo_profile_save_sync_stage_decrypt
+                            MihomoProfileSyncStage.PreparingProviders -> R.string.mihomo_profile_save_sync_stage_preparing
+                            MihomoProfileSyncStage.Verifying -> R.string.mihomo_profile_save_sync_stage_verifying
+                        })
+                        val detail = invalid.error.localizedMessage?.takeIf(String::isNotBlank)
+                            ?: invalid.error::class.java.simpleName
+                        Text(stringResource(R.string.mihomo_profile_save_sync_failed_message, label, detail))
+                    }
+                    resources != null -> ImportResourceDetails(resources)
+                    committing -> Text(stringResource(R.string.mihomo_import_finishing))
+                    stage != null -> Text(stringResource(when (stage) {
+                        MihomoProfileSyncStage.Downloading -> R.string.mihomo_profile_save_sync_downloading
+                        MihomoProfileSyncStage.Decrypting -> R.string.mihomo_profile_save_sync_decrypting
+                        MihomoProfileSyncStage.PreparingProviders -> R.string.mihomo_profile_save_sync_preparing
+                        MihomoProfileSyncStage.Verifying -> R.string.mihomo_profile_save_sync_verifying
+                    }))
+                }
                 progress?.let { value ->
                     LinearProgressIndicator(
                         progress = { value.coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                progressLabel?.let { label ->
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                progressLabel?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        confirmButton = {
-            AsteriskCancelButton(
-                onClick = onCancel,
-            )
-        },
-    )
-}
-
-@Composable
-internal fun MihomoProfileSyncFailureDialog(
-    failure: MihomoProfileSavePreparation.Failure,
-    onRetry: () -> Unit,
-    onSaveAnyway: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    val stage = stringResource(
-        when (failure.stage) {
-            MihomoProfileSyncStage.Downloading -> R.string.mihomo_profile_save_sync_stage_download
-            MihomoProfileSyncStage.Decrypting -> R.string.mihomo_profile_save_sync_stage_decrypt
-            MihomoProfileSyncStage.PreparingProviders -> R.string.mihomo_profile_save_sync_stage_preparing
-            MihomoProfileSyncStage.Verifying -> R.string.mihomo_profile_save_sync_stage_verifying
-        },
-    )
-    val detail = failure.error.localizedMessage
-        ?.takeIf(String::isNotBlank)
-        ?: failure.error::class.java.simpleName
-    AlertDialog(
-        onDismissRequest = onCancel,
-        icon = { Icon(Icons.Rounded.Warning, contentDescription = null) },
-        title = { Text(stringResource(R.string.mihomo_profile_save_sync_failed_title)) },
-        text = {
-            Text(stringResource(R.string.mihomo_profile_save_sync_failed_message, stage, detail))
-        },
-        dismissButton = {
-            Row {
-                AsteriskCancelButton(
-                    onClick = onCancel,
-                )
+        alternativeButton = {
+            if (failed) {
                 AsteriskActionButton(
-                    text = stringResource(R.string.mihomo_profile_save_anyway),
+                    text = stringResource(
+                        if (incomplete) R.string.mihomo_import_anyway else R.string.mihomo_profile_save_anyway,
+                    ),
                     icon = Icons.Rounded.Save,
                     onClick = onSaveAnyway,
                 )
             }
         },
+        dismissButton = {
+            if (!committing) AsteriskCancelButton(onClick = onCancel)
+        },
         confirmButton = {
-            AsteriskActionButton(
-                text = stringResource(R.string.common_retry),
-                icon = Icons.Rounded.Refresh,
-                onClick = onRetry,
-            )
+            if (failed) {
+                AsteriskActionButton(
+                    text = stringResource(R.string.common_retry),
+                    icon = Icons.Rounded.Refresh,
+                    onClick = onRetry,
+                )
+            }
         },
     )
+}
+
+@Composable
+private fun ImportResourceDetails(progress: ImportProgress) {
+    if (progress.failures.isEmpty()) Text(stringResource(R.string.mihomo_profile_loading_resources))
+    for (kind in MihomoProviderType.entries) {
+        val total = progress.providers.count { it.kind == kind }
+        if (total == 0) continue
+        val ready = progress.ready.count { it.kind == kind }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(when (kind) {
+                    MihomoProviderType.Proxy -> R.string.mihomo_import_proxies
+                    MihomoProviderType.Rule -> R.string.mihomo_import_rules
+                }),
+                modifier = Modifier.weight(1f),
+            )
+            Text("$ready / $total")
+        }
+    }
+    LinearProgressIndicator(
+        progress = { progress.ready.size.toFloat() / progress.providers.size.coerceAtLeast(1) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    progress.current?.let {
+        Text(it.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+    }
+    progress.failures.forEach { (provider, reason) ->
+        val description = when (reason) {
+            "timeout" -> stringResource(R.string.mihomo_import_timeout)
+            "proxy" -> stringResource(R.string.mihomo_import_proxy_unavailable)
+            "unavailable" -> stringResource(R.string.mihomo_import_unavailable)
+            else -> "HTTP $reason"
+        }
+        Text("${provider.name} · $description", color = MaterialTheme.colorScheme.error)
+    }
 }
 
 @Composable
@@ -934,9 +894,9 @@ internal fun MihomoHttpSourceWarningDialog(
     onConfirm: () -> Unit,
 ) {
     if (!show) return
-    AlertDialog(
+    AsteriskAlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(title)) },
+        title = stringResource(title),
         text = { Text(stringResource(message)) },
         dismissButton = {
             AsteriskCancelButton(
@@ -1384,25 +1344,7 @@ private fun RawModeConfirmationDialog(
 }
 
 private fun String.isValidAgeSecretKey(stored: String?): Boolean {
-    return isBlank() || trim() == stored?.trim() || Clash.veritySecretKeys(this)
+    return isBlank() || trim() == stored?.trim() || Clash.validateAgeKeys(this)
 }
 
 private const val RawConfigValidationDebounceMillis = 350L
-
-/** The profile save use case, rebuilt when its services or the duplicate-name format change. */
-@Composable
-internal fun rememberMihomoProfileSaveUseCase(): MihomoProfileSaveUseCase {
-    val services = LocalAppServices.current
-    val duplicateNameFormat = stringResource(R.string.mihomo_profile_name_duplicate)
-    return remember(
-        services.mihomoProfilePreparer,
-        services.mihomoProfileContentStore,
-        duplicateNameFormat,
-    ) {
-        MihomoProfileSaveUseCase.create(
-            profilePreparer = services.mihomoProfilePreparer,
-            contentStore = services.mihomoProfileContentStore,
-            formatDuplicateName = { name, ordinal -> duplicateNameFormat.format(name, ordinal) },
-        )
-    }
-}

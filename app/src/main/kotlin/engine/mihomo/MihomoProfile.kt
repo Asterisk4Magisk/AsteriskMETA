@@ -123,15 +123,16 @@ internal object MihomoProfileFactory {
         profile: MihomoProfileState,
         sourceContent: String,
         runMode: Int = appState.runMode,
+        forImport: Boolean = false,
     ): MihomoProfileCompilation {
         val source = sourceContent.trim().loadMihomoProfileObject()
             ?: error(MihomoProfileObjectRequiredErrorMessage)
         return source.compileMihomoProfile(
-            appState.forMihomoCore(context, runMode), profile, runMode, exposePorts = true,
+            appState.forMihomoCore(context, runMode), profile, runMode, exposePorts = !forImport,
             if (runMode == RunModeTun) context.resolveRootProxyApplicationUids(appState.proxyAppListSelectedApps) else emptyList(),
-            useRootProviderPaths = runMode.isRootRunMode(),
+            useRootProviderPaths = !forImport && runMode.isRootRunMode(),
             context.mihomoControllerSocket().absolutePath,
-            flowMetadata = appState.previewBridge(runMode),
+            flowMetadata = if (forImport) null else appState.previewBridge(runMode),
         )
     }
 
@@ -181,9 +182,10 @@ internal class MihomoProfileCompilation(
     /** The source configuration after the GUI rule override: what the script receives. */
     val scriptInput: Map<String, Any?>,
     val ruleDiagnostics: MihomoRuleOverrideDiagnostics,
-    val finalYaml: String,
+    val finalConfig: Map<String, Any?>,
 ) {
     val scriptInputYaml: String by lazy { dumpYaml(normalizeYamlValue(scriptInput)) }
+    val finalYaml: String by lazy { dumpMihomoProfileYaml(finalConfig) }
 }
 
 /**
@@ -207,11 +209,11 @@ internal fun Map<String, Any?>.compileMihomoProfile(
     return MihomoProfileCompilation(
         scriptInput = ruled.config,
         ruleDiagnostics = ruled.diagnostics,
-        finalYaml = scripted.toAsteriskRuntimeProfileYaml(
+        finalConfig = scripted.toAsteriskRuntimeProfileObject(
             appState, runMode, exposePorts = exposePorts, tunApplicationUids = tunApplicationUids,
             useRootProviderPaths = useRootProviderPaths, controllerSocketPath = controllerSocketPath,
-            flowMetadata = flowMetadata,
-        ),
+            usesFlowMetadata = flowMetadata != null,
+        ).withFlowMetadata(flowMetadata),
     )
 }
 
@@ -251,23 +253,7 @@ internal fun String.parseMihomoYaml(): ParsedMihomoYaml {
 /** [parseMihomoYaml] as a configuration object, or `null` when the document is not a mapping. */
 internal fun String.loadMihomoProfileObject(): Map<String, Any?>? = parseMihomoYaml().toMihomoProfileObject()
 
-internal fun Map<String, Any?>.toAsteriskRuntimeProfileYaml(
-    appState: AppState,
-    runMode: Int,
-    forceDns: Boolean = false,
-    exposePorts: Boolean = true,
-    tunApplicationUids: List<Int>,
-    useRootProviderPaths: Boolean = runMode.isRootRunMode(),
-    controllerSocketPath: String? = null,
-    flowMetadata: LocalProxyOptions? = null,
-): String = dumpMihomoProfileYaml(
-    toAsteriskRuntimeProfileObject(
-        appState, runMode, forceDns, exposePorts, tunApplicationUids, useRootProviderPaths, controllerSocketPath,
-        usesFlowMetadata = flowMetadata != null,
-    ).withFlowMetadata(flowMetadata),
-)
-
-/** The settings AsteriskMETA owns, applied over a script's output; [toAsteriskRuntimeProfileYaml] dumps it. */
+/** The settings AsteriskMETA owns, applied over a script's output. */
 internal fun Map<String, Any?>.toAsteriskRuntimeProfileObject(
     appState: AppState,
     runMode: Int,

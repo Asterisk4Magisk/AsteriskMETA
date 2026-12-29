@@ -241,6 +241,7 @@ fun App(
                     pendingAppProxyGroups = pendingAppProxyGroups,
                     onAppProxyGroupsOpened = onAppProxyGroupsOpened,
                 )
+                features.mihomo.MihomoProfileImportProgress(application.profileImport)
                 EnhancementModulePrompt()
                 features.resources.SharedCoreMigrationPrompt()
             }
