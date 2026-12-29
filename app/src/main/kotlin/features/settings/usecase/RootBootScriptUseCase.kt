@@ -74,13 +74,7 @@ internal class RootBootScriptUseCase(
         return install(state)
     }
 
-    suspend fun uninstall(rootAccessVerified: Boolean = false): RootBootScriptResult =
-        operationGate.exclusive {
-            if (!rootAccessVerified && !rootAccess.hasRootAccess()) {
-                return@exclusive RootBootScriptResult.RootUnavailable
-            }
-            uninstallUnlocked()
-        }
+    suspend fun uninstallForVpnSwitch() = operationGate.exclusive { controller.removeBoot() }
 
     suspend fun uninstallAndThen(
         rootAccessVerified: Boolean = false,

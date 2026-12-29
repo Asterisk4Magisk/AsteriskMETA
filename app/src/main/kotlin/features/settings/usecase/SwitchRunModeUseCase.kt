@@ -64,13 +64,14 @@ internal class SwitchRunModeUseCase(
         val targetRequiresRoot = normalizedTargetMode.isRootRunMode()
         val currentRootRequiresShutdown = currentState.runMode.isRootRunMode() &&
             (currentState.proxyRunning || currentState.serviceControl.enabled)
-        val stopRequiresRoot = currentRootRequiresShutdown
-        val needsRootAccess = stopRequiresRoot || currentState.enableRootBootScript || targetRequiresRoot
-        if (needsRootAccess && !rootAccess.hasRootAccess()) {
+        if (targetRequiresRoot && !rootAccess.hasRootAccess()) {
             return SwitchRunModeResult.RootUnavailable(proxyRunning = currentState.proxyRunning)
         }
 
-        val stoppedRunning = if (currentState.proxyRunning || currentRootRequiresShutdown) {
+        val stoppedRunning = if (!targetRequiresRoot) {
+            leaveRootForVpn(currentState, currentRootRequiresShutdown)
+            false
+        } else if (currentState.proxyRunning || currentRootRequiresShutdown) {
             runCatching {
                 if (currentState.runMode.isRootRunMode()) {
                     proxyEngine.shutdownCurrentRunMode(currentState.runMode)
@@ -87,21 +88,6 @@ internal class SwitchRunModeUseCase(
             false
         }
 
-        // ROOT-to-ROOT keeps boot enabled; the synchronizer refreshes it for the new mode.
-        if (currentState.enableRootBootScript && !targetRequiresRoot) {
-            when (val result = rootBootScriptUseCase.uninstall(rootAccessVerified = true)) {
-                RootBootScriptResult.Success -> Unit
-
-                RootBootScriptResult.RootUnavailable -> {
-                    return SwitchRunModeResult.RootUnavailable(proxyRunning = stoppedRunning)
-                }
-
-                is RootBootScriptResult.Failed -> {
-                    return SwitchRunModeResult.StopFailed(result.error)
-                }
-            }
-        }
-
         if (normalizedTargetMode != RunModeTun2Socks) {
             deleteHevSocks5TunnelLog()
         }
@@ -113,6 +99,30 @@ internal class SwitchRunModeUseCase(
             runMode = normalizedTargetMode,
             proxyRunning = stoppedRunning,
         )
+    }
+
+    private suspend fun leaveRootForVpn(state: AppState, shouldShutdown: Boolean) {
+        val needsRoot = shouldShutdown || state.enableRootBootScript
+        val hasRoot = !needsRoot || rootAccess.hasRootAccess()
+        if (!hasRoot) {
+            AndroidAppLogger.warn(LogTag, "Skipping ROOT cleanup before VPN because ROOT access is unavailable")
+        }
+
+        tryRootCleanup("shut down the ROOT service") {
+            proxyEngine.leaveRootForVpn(state.runMode, shutdown = hasRoot && shouldShutdown)
+        }
+        if (hasRoot && state.enableRootBootScript) {
+            tryRootCleanup("remove the ROOT boot script") { rootBootScriptUseCase.uninstallForVpnSwitch() }
+        }
+    }
+
+    private inline fun tryRootCleanup(operation: String, action: () -> Unit) {
+        try {
+            action()
+        } catch (error: Throwable) {
+            if (error is CancellationException) throw error
+            AndroidAppLogger.warn(LogTag, "Failed to $operation while switching to VPN", error)
+        }
     }
 
     private fun deleteHevSocks5TunnelLog() {
