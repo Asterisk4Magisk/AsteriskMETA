@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -485,6 +486,21 @@ private fun HomeControllerCard(
     val serviceStatus = stringResource(
         operationLabelRes ?: if (serviceEnabled) R.string.home_service_enabled else R.string.home_service_disabled,
     )
+    val headerToggle = if (showServiceSwitch) {
+        val label = stringResource(
+            operationLabelRes ?: if (serviceEnabled) R.string.home_service_stop else R.string.home_service_start,
+        )
+        Modifier
+            .semantics { contentDescription = label }
+            .toggleable(
+                value = serviceEnabled,
+                enabled = !serviceControl.busy,
+                role = Role.Switch,
+                onValueChange = { serviceControl.toggleService() },
+            )
+    } else {
+        Modifier
+    }
     val colors = MaterialTheme.colorScheme
     val bodyColor = lerp(colors.secondaryContainer, colors.surface, 0.55f)
     val colorAnimationSpec = AsteriskMotion.effects<Color>()
@@ -514,6 +530,7 @@ private fun HomeControllerCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(headerColor)
+                .then(headerToggle)
                 .animateContentSize(animationSpec = AsteriskMotion.contentSize())
                 .padding(bottom = 6.dp)
                 .heightIn(min = 74.dp),
@@ -1589,16 +1606,12 @@ private fun HomeServiceSwitch(
     contentColor: Color,
 ) {
     val control = LocalHomeServiceControl.current
-    val label = stringResource(
-        control.inProgressLabelRes
-            ?: if (checked) R.string.home_service_stop else R.string.home_service_start,
-    )
     val checkedTrackColor = MaterialTheme.colorScheme.secondaryContainer
 
     Switch(
         checked = checked,
-        onCheckedChange = { control.toggleService() },
-        modifier = Modifier.semantics { contentDescription = label },
+        onCheckedChange = null,
+        modifier = Modifier.minimumInteractiveComponentSize(),
         enabled = !control.busy,
         thumbContent = {
             Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {

@@ -7,7 +7,7 @@ import engine.network.withoutIpv6FakeIpPool
 
 import app.modes.ColorModeSystem
 import app.modes.LanguageModeSystem
-import app.modes.MainSwitchLocationNavigationBar
+import app.modes.MainSwitchLocationHomeCard
 import app.modes.QuickSettingsTileLongPressOpenApp
 import app.modes.NavigationBarStyleClassic
 import app.modes.NetworkActivityStyleDotted
@@ -61,7 +61,7 @@ data class AppState(
     val hideLauncherIcon: Boolean = false,
     val autoHideNavigationBar: Boolean = false,
     val navigationBarStyle: Int = NavigationBarStyleClassic,
-    val mainSwitchLocation: Int = MainSwitchLocationNavigationBar,
+    val mainSwitchLocation: Int = MainSwitchLocationHomeCard,
     val quickSettingsTileLongPress: Int = QuickSettingsTileLongPressOpenApp,
 
     val mihomoProfiles: List<MihomoProfileState> = DefaultMihomoProfiles,
