@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,7 +43,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Card
@@ -70,9 +70,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -91,9 +94,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -159,6 +162,7 @@ import features.mihomo.provider.resolveSharedMihomoProviderUsageState
 import features.mihomo.provider.selectedMihomoProviderUsageLoadKeyOrNull
 import features.monitoring.MonitoringIntent
 import features.monitoring.ObserveMonitoring
+import features.monitoring.formatMonitoringRate
 import features.monitoring.resource.ProcessStatsSourceKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -532,8 +536,7 @@ private fun HomeControllerCard(
                 .background(headerColor)
                 .then(headerToggle)
                 .animateContentSize(animationSpec = AsteriskMotion.contentSize())
-                .padding(bottom = 6.dp)
-                .heightIn(min = 74.dp),
+                .heightIn(min = 76.dp),
             contentAlignment = Alignment.Center,
         ) {
             AsteriskFocusSurface(
@@ -653,37 +656,32 @@ private fun HomeModeBar(
         label = "home-mode-label-alpha",
     )
 
+    val progress = attachment.coerceIn(0f, 1f)
+    val sideInset = 9.dp * progress
+    val rowHeight = HomeModeHeight - 3.dp * progress
+    val pillWidth = lerp(HomeModePillWidth, 0.93f, progress)
+    val pillHeight = HomeModePillHeight + 1.dp * progress
+
     @Composable
     fun Labels(modifier: Modifier, highlighted: Boolean) {
-        val color = if (highlighted) colors.onPrimary else colors.onSurfaceVariant
-        Row(modifier = modifier) {
-            options.forEachIndexed { index, option ->
+        val color = if (highlighted) colors.onPrimary else lerp(colors.onSurfaceVariant, colors.primary, progress)
+        Row(
+            modifier = modifier.padding(horizontal = sideInset).padding(bottom = HomeModeBarHeight - rowHeight),
+        ) {
+            options.forEach { option ->
                 val selected = option.value == selectedMode
-                val slot = Modifier.weight(1f).fillMaxHeight()
-                // Keep the three centers fixed. A stopped pill gets the Material minimum touch area.
-                val cell = if (serviceEnabled) slot else slot
+                val cell = Modifier.weight(1f).fillMaxHeight()
                     .wrapContentSize()
                     .minimumInteractiveComponentSize()
-                    .fillMaxWidth(HomeModePillWidth)
-                    .height(HomeModePillHeight)
-                val target = if (highlighted) {
-                    cell
-                } else {
-                    val count = options.size
-                    val shape = remember(index, count, serviceEnabled) {
-                        if (serviceEnabled) homeModeShoulder(index, count) else CircleShape
-                    }
-                    cell.clip(shape).selectable(
-                        selected = selected,
-                        enabled = enabled,
-                        role = Role.RadioButton,
-                        onClick = { onModeSelected(option.value) },
-                    )
-                }
-                Box(
-                    modifier = target,
-                    contentAlignment = Alignment.Center,
-                ) {
+                    .fillMaxWidth(pillWidth)
+                    .height(pillHeight)
+                val target = if (highlighted) cell else cell.clip(CircleShape).selectable(
+                    selected = selected,
+                    enabled = enabled,
+                    role = Role.RadioButton,
+                    onClick = { onModeSelected(option.value) },
+                )
+                Box(modifier = target, contentAlignment = Alignment.Center) {
                     Text(
                         text = option.label,
                         modifier = Modifier.padding(horizontal = 8.dp),
@@ -700,64 +698,75 @@ private fun HomeModeBar(
         }
     }
 
-    Box(Modifier.fillMaxWidth().padding(bottom = 2.dp).height(HomeModeHeight)) {
+    Box(
+        Modifier.fillMaxWidth().height(HomeModeBarHeight)
+            .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)),
+    ) {
         Labels(Modifier.matchParentSize().selectableGroup(), highlighted = false)
-        // Clip only the second ink color. The three hit targets and their semantics never move.
-        if (selectedIndex >= 0) {
-            Labels(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clearAndSetSemantics {}
-                    .drawWithCache {
-                        val path = Path()
-                        val slot = size.width / options.size
-                        onDrawWithContent {
-                            val index = position.coerceIn(0f, options.lastIndex.toFloat())
-                            val visualIndex = if (layoutDirection == LayoutDirection.Rtl) {
-                                options.lastIndex - index
-                            } else {
-                                index
-                            }
-                            path.buildModeIndicator(
-                                left = visualIndex * slot,
-                                right = (visualIndex + 1f) * slot,
+        if (selectedIndex < 0) return@Box
+        // The same mask paints the blue surface and clips its text. Only the base row handles taps.
+        Labels(
+            modifier = Modifier
+                .matchParentSize()
+                .clearAndSetSemantics {}
+                .drawWithCache {
+                    val path = Path()
+                    val slot = size.width / options.size
+                    val inset = sideInset.toPx()
+                    val innerSlot = (size.width - 2f * inset) / options.size
+                    val spread = smoothStep((progress - 0.34f) / 0.66f)
+                    val reveal = smoothStep((progress - 0.48f) / 0.52f)
+                    onDrawWithContent {
+                        val index = position.coerceIn(0f, options.lastIndex.toFloat())
+                        val visualIndex = if (layoutDirection == LayoutDirection.Rtl) options.lastIndex - index else index
+                        path.rewind()
+                        path.fillType = PathFillType.EvenOdd
+                        // Attach the stopped pill to the header, then extend it across all three modes.
+                        if (spread == 1f) {
+                            path.addRect(Rect(0f, 0f, size.width, size.height))
+                        } else {
+                            path.addModeShoulder(
+                                left = lerp(visualIndex * slot, 0f, spread),
+                                right = lerp((visualIndex + 1f) * slot, size.width, spread),
                                 width = size.width,
-                                height = size.height,
-                                attachment = attachment.coerceIn(0f, 1f),
+                                height = lerp(HomeModeHeight.toPx(), size.height, spread),
+                                attachment = (progress * 1.9f).coerceAtMost(1f),
                             )
-                            drawPath(path, colors.primary)
-                            clipPath(path) { this@onDrawWithContent.drawContent() }
                         }
-                    },
-                highlighted = true,
-            )
-        }
+                        // Cut the running selection out of the blue fill to reveal the card underneath.
+                        if (reveal > 0f) {
+                            val cx = inset + (visualIndex + 0.5f) * innerSlot
+                            val cy = rowHeight.toPx() / 2f
+                            val halfWidth = innerSlot * pillWidth * reveal / 2f
+                            val radius = pillHeight.toPx() * reveal / 2f
+                            path.addRoundRect(
+                                RoundRect(
+                                    rect = Rect(cx - halfWidth, cy - radius, cx + halfWidth, cy + radius),
+                                    cornerRadius = CornerRadius(radius),
+                                ),
+                            )
+                        }
+                        drawPath(path, colors.primary)
+                        clipPath(path) { this@onDrawWithContent.drawContent() }
+                    }
+                },
+            highlighted = true,
+        )
     }
 }
 
-// Use the resting indicator in the cell's coordinates, independent of the sliding selection.
-private fun homeModeShoulder(index: Int, count: Int) = GenericShape { size, direction ->
-    val visualIndex = if (direction == LayoutDirection.Rtl) count - 1 - index else index
-    val left = visualIndex * size.width
-    buildModeIndicator(
-        left = left,
-        right = left + size.width,
-        width = count * size.width,
-        height = size.height,
-        attachment = 1f,
-    )
-    translate(Offset(-left, 0f))
+private fun smoothStep(fraction: Float): Float {
+    val t = fraction.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
-/** At each end the inner shoulder rolls into a quarter circle flush with the card edge. */
-private fun Path.buildModeIndicator(
+private fun Path.addModeShoulder(
     left: Float,
     right: Float,
     width: Float,
     height: Float,
     attachment: Float,
 ) {
-    reset()
     val bend = minOf(height * (26.dp / HomeModeHeight), (right - left) * 0.255f)
     if (bend <= 0f) return
     val mid = height / 2f
@@ -769,8 +778,7 @@ private fun Path.buildModeIndicator(
     val end = right - inset
     // A stopped service uses an inset capsule. Both shapes share the same center and tangents.
     fun shoulder(distance: Float): Float {
-        val t = (distance / (1.6f * bend)).coerceIn(0f, 1f)
-        return attachment * t * t * (3f - 2f * t)
+        return attachment * smoothStep(distance / (1.6f * bend))
     }
     val leftJoin = shoulder(left)
     val rightJoin = shoulder(width - right)
@@ -1003,126 +1011,133 @@ private fun HomeWaveform(
         buildNetworkActivityWaveform(samples, HomeNetworkSampleLimit, download = { it.down }, upload = { it.up })
     } else null
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = HomeCardContentPadding, end = HomeCardContentPadding, top = 14.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        NetworkSpeedRow(
-            icon = Icons.Rounded.ArrowDownward,
-            description = stringResource(R.string.monitor_connections_download),
-            speed = state.downloadBytesPerSecond,
-            scale = lines?.scaleBytes ?: dots?.downloadScaleBytes,
-            tint = download,
-        )
-        val chartModifier = Modifier.fillMaxWidth().height(72.dp)
-        val chartDescription = stringResource(R.string.home_network_activity)
-        if (samples.isEmpty()) {
-            Box(modifier = chartModifier, contentAlignment = Alignment.Center) {
-                Text(
-                    text = stringResource(
-                        if (state.downloadBytesPerSecond == null) R.string.home_waiting_for_network_samples
-                        else R.string.home_no_network_activity,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
+    Column(Modifier.fillMaxWidth().padding(horizontal = HomeCardContentPadding)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp).heightIn(min = 40.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NetworkSpeed(
+                icon = Icons.Rounded.ArrowUpward,
+                description = stringResource(R.string.monitor_connections_upload),
+                speed = state.uploadBytesPerSecond,
+                tint = upload,
+                modifier = Modifier.weight(1f),
+            )
+            NetworkSpeed(
+                icon = Icons.Rounded.ArrowDownward,
+                description = stringResource(R.string.monitor_connections_download),
+                speed = state.downloadBytesPerSecond,
+                tint = download,
+                modifier = Modifier.weight(1f).wrapContentWidth(Alignment.End),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).height(76.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val chartModifier = Modifier.weight(1f).fillMaxHeight()
+            val chartDescription = stringResource(R.string.home_network_activity)
+            if (samples.isEmpty()) {
+                Box(modifier = chartModifier, contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(
+                            if (state.downloadBytesPerSecond == null) R.string.home_waiting_for_network_samples
+                            else R.string.home_no_network_activity,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            } else if (lines != null) {
+                Canvas(modifier = chartModifier, contentDescription = chartDescription) {
+                    val strokeWidth = 2.dp.toPx()
+                    drawSmoothAreaLine(lines.downloadEdge, download, strokeWidth)
+                    drawSmoothAreaLine(lines.uploadEdge, upload, strokeWidth)
+                }
+            } else if (dots != null) {
+                val downloadRamp = remember(containerColor, download) {
+                    DottedWaveformRamp(lerp(containerColor, download, 0.55f), download)
+                }
+                val uploadRamp = remember(containerColor, upload) {
+                    DottedWaveformRamp(lerp(containerColor, upload, 0.55f), upload)
+                }
+                Canvas(modifier = chartModifier, contentDescription = chartDescription) {
+                    val radius = minOf(DottedWaveformDotRadius.toPx(), size.width / HomeNetworkSampleLimit * 0.34f)
+                    val pitch = radius * 2.6f
+                    drawDottedWaveform(
+                        amplitudes = dots.download,
+                        slotCount = HomeNetworkSampleLimit,
+                        dotRadius = radius,
+                        direction = -1f,
+                        ramp = downloadRamp,
+                        verticalDotPitch = pitch,
+                    )
+                    drawDottedWaveform(
+                        amplitudes = dots.upload,
+                        slotCount = HomeNetworkSampleLimit,
+                        dotRadius = radius,
+                        direction = 1f,
+                        ramp = uploadRamp,
+                        verticalDotPitch = pitch,
+                    )
+                }
             }
-        } else if (lines != null) {
-            Canvas(modifier = chartModifier, contentDescription = chartDescription) {
-                val strokeWidth = 2.dp.toPx()
-                drawSmoothAreaLine(lines.downloadEdge, download, strokeWidth)
-                drawSmoothAreaLine(lines.uploadEdge, upload, strokeWidth)
-            }
-        } else if (dots != null) {
-            val downloadRamp = remember(containerColor, download) {
-                DottedWaveformRamp(lerp(containerColor, download, 0.55f), download)
-            }
-            val uploadRamp = remember(containerColor, upload) {
-                DottedWaveformRamp(lerp(containerColor, upload, 0.55f), upload)
-            }
-            Canvas(modifier = chartModifier, contentDescription = chartDescription) {
-                val radius = minOf(DottedWaveformDotRadius.toPx(), size.width / HomeNetworkSampleLimit * 0.34f)
-                val pitch = radius * 2.6f
-                drawDottedWaveform(
-                    amplitudes = dots.download,
-                    slotCount = HomeNetworkSampleLimit,
-                    dotRadius = radius,
-                    direction = -1f,
-                    ramp = downloadRamp,
-                    verticalDotPitch = pitch,
-                )
-                drawDottedWaveform(
-                    amplitudes = dots.upload,
-                    slotCount = HomeNetworkSampleLimit,
-                    dotRadius = radius,
-                    direction = 1f,
-                    ramp = uploadRamp,
-                    verticalDotPitch = pitch,
-                )
+
+            val upperScale = lines?.scaleBytes ?: dots?.downloadScaleBytes ?: 0L
+            val lowerScale = dots?.uploadScaleBytes ?: 0L
+            if (upperScale > 0L || lowerScale > 0L) {
+                // Keep the plot width stable as the scale changes, including a single idle half.
+                Column(Modifier.width(64.dp).fillMaxHeight(), horizontalAlignment = Alignment.End) {
+                    listOf(upperScale, lowerScale).forEach { scale ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                            if (scale > 0L) {
+                                Text(
+                                    text = formatMonitoringRate(scale),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
-        NetworkSpeedRow(
-            icon = Icons.Rounded.ArrowUpward,
-            description = stringResource(R.string.monitor_connections_upload),
-            speed = state.uploadBytesPerSecond,
-            scale = dots?.uploadScaleBytes,
-            tint = upload,
-        )
     }
 }
 
 @Composable
-private fun NetworkSpeedRow(
+private fun NetworkSpeed(
     icon: ImageVector,
     description: String,
     speed: Long?,
-    scale: Long?,
     tint: Color,
+    modifier: Modifier = Modifier,
 ) {
-    val value = formatHomeSpeed(speed)
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val rate = buildAnnotatedString {
-        append(value)
-        val unit = value.indexOf(' ')
-        if (unit >= 0) {
-            addStyle(SpanStyle(color = secondary, fontSize = 0.6.em, fontWeight = FontWeight.Medium), unit, value.length)
-        }
-    }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = description,
-                tint = tint,
-                modifier = Modifier.size(19.dp),
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = rate,
-                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.SemiBold,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 20.sp),
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        if (scale != null && scale > 0L) {
-            Text(
-                text = formatHomeSpeed(scale),
-                modifier = Modifier.padding(start = 8.dp),
-                color = secondary,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = tint,
+            modifier = Modifier.size(21.dp),
+        )
+        Text(
+            text = monitoringValueText(formatMonitoringRate(speed), unitSize = 0.52.em, unitWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 25.sp),
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1448,22 +1463,24 @@ private fun TileInlineMetric(label: String, value: String) {
 
 /** Keep the existing byte and CPU formatting, with quieter, smaller units. */
 @Composable
-private fun monitoringValueText(value: String): AnnotatedString {
+private fun monitoringValueText(
+    value: String,
+    unitSize: TextUnit = 11.sp,
+    unitWeight: FontWeight = FontWeight.Normal,
+): AnnotatedString {
     val unitStart = value.indexOf(' ').takeIf { it >= 0 } ?: value.indexOf('%')
     return buildAnnotatedString {
-        if (unitStart < 0) {
-            append(value)
-        } else {
-            append(value.substring(0, unitStart))
-            withStyle(
+        append(value)
+        if (unitStart >= 0) {
+            addStyle(
                 SpanStyle(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Normal,
+                    fontSize = unitSize,
+                    fontWeight = unitWeight,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
-            ) {
-                append(value.substring(unitStart))
-            }
+                unitStart,
+                value.length,
+            )
         }
     }
 }
@@ -1544,10 +1561,6 @@ private fun homeNetworkValues(homeState: HomeMonitoringOverviewState): Pair<Stri
     return ipv4 to ipv6
 }
 
-private fun formatHomeSpeed(bytes: Long?): String {
-    return if (bytes == null) formatHomeRuntimeBytes(null) else "${formatHomeRuntimeBytes(bytes)}/s"
-}
-
 private fun formatExpiry(expireAtSeconds: Long): String {
     if (expireAtSeconds <= 0L) return HomeUnavailableValue
     return (expireAtSeconds * 1_000L).toReadableDateOrDash()
@@ -1565,6 +1578,7 @@ private val HomeCardContentPadding = 22.dp
 private val HomeCardRadius = 26.dp
 private val HomeRowInset = 6.dp
 private val HomeModeHeight = 51.dp
+private val HomeModeBarHeight = 57.dp
 private val HomeModePillHeight = 39.dp
 private const val HomeModePillWidth = 0.81f
 
