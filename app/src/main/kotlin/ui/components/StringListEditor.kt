@@ -148,7 +148,11 @@ internal fun StringListEditor(
                 StringListStatusText(stringResource(R.string.string_list_pending_value))
             }
             if (sanitizedValues.isEmpty()) StringListStatusText(emptyText)
-            sanitizedValues.forEachIndexed { index, value ->
+            ReorderableEditorColumn(
+                items = sanitizedValues,
+                onReorder = onValuesChange,
+                enabled = editingIndex == -1 && !showBulkEditor,
+            ) { index, value, dragModifier ->
                 val editing = editingIndex == index
                 val actionMotion = AsteriskMotion.fastSpatial<Float>()
                 val editError = if (editing) {
@@ -169,7 +173,8 @@ internal fun StringListEditor(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp),
+                            .padding(top = 6.dp)
+                            .then(dragModifier),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                         shape = AsteriskShapeTokens.InnerContainer,
                     ) {
