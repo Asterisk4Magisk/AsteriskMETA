@@ -96,9 +96,7 @@ internal fun AsteriskCodePreviewDialog(
                             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             navigationIcon = {
                                 if (showBackButton || searchState.active) {
-                                    IconButton(onClick = onBack) {
-                                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
-                                    }
+                                    AsteriskBackButton(onClick = onBack)
                                 }
                             },
                             actions = { searchButton(); actions() },

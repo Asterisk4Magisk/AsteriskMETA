@@ -4,7 +4,6 @@
 package engine.vpn
 
 import android.content.Context
-import android.os.SystemClock
 import android.os.ParcelFileDescriptor
 import app.R
 import engine.mihomo.binding.MihomoBridge as Clash
@@ -24,10 +23,6 @@ internal object AndroidMihomoRuntime {
 
     @Volatile
     private var running = false
-
-    @Volatile
-    var serviceStartedElapsedMillis = 0L
-        private set
 
     @Volatile
     private var nativeTunRunning = false
@@ -135,7 +130,6 @@ internal object AndroidMihomoRuntime {
         }
 
         if (!loaded) {
-            serviceStartedElapsedMillis = 0L
             running = false
             nativeTunRunning = false
             tunContextRunning = false
@@ -147,7 +141,6 @@ internal object AndroidMihomoRuntime {
         }
         val shouldStopTun = nativeTunRunning
         val shouldStopTunContext = tunContextRunning
-        serviceStartedElapsedMillis = 0L
         running = false
         nativeTunRunning = false
         tunContextRunning = false
@@ -255,7 +248,6 @@ internal object AndroidMihomoRuntime {
             throw error
         }
         loaded = true
-        serviceStartedElapsedMillis = 0L
         running = false
         nativeTunRunning = false
         tunContextRunning = tunCallbacks != null
@@ -282,7 +274,6 @@ internal object AndroidMihomoRuntime {
     }
 
     private fun markProxyRunning(nativeTun: Boolean) {
-        serviceStartedElapsedMillis = SystemClock.elapsedRealtime()
         running = true
         nativeTunRunning = nativeTun
         tunContextRunning = true

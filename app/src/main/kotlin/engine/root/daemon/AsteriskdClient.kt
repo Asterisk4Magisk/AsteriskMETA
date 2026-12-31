@@ -25,12 +25,21 @@ internal class AsteriskdClient(
     private val shell: RootShellGateway,
     private val watchRetryDelaysMilliseconds: List<Long> = DefaultWatchRetryDelaysMilliseconds,
 ) {
-    suspend fun status(executablePath: String): AsteriskdControlResponse = runControl(executablePath, "status")
-
-    suspend fun stop(executablePath: String): AsteriskdControlResponse = runControl(executablePath, "stop")
-
-    suspend fun shutdown(executablePath: String): AsteriskdControlResponse =
-        runControl(executablePath, "shutdown")
+    suspend fun status(executablePath: String): AsteriskdControlResponse {
+        val requestId = "status"
+        val command = "${executablePath.shellQuote()} $requestId"
+        val result = shell.exec(command, ShellExecOptions(logFailure = false))
+        return runCatching {
+            AsteriskdControlCodec.decodeShellResponse(requestId, result)
+        }.getOrElse { error ->
+            AndroidAppLogger.error(
+                LogTag,
+                "Invalid ROOT control response | request=$requestId | exit=${result.errno}",
+                error,
+            )
+            throw error
+        }
+    }
 
     suspend fun suspendDns(executablePath: String, token: RootDnsEnhancementState): AsteriskdControlResponse =
         runDnsControl(executablePath, "dns-suspend", token)
@@ -115,24 +124,6 @@ internal class AsteriskdClient(
                     "asteriskd watch ended before a running or failed event"
                 },
             )
-        }
-    }
-
-    private suspend fun runControl(
-        executablePath: String,
-        requestId: String,
-    ): AsteriskdControlResponse {
-        val command = "${executablePath.shellQuote()} $requestId"
-        val result = shell.exec(command, ShellExecOptions(logFailure = false))
-        return runCatching {
-            AsteriskdControlCodec.decodeShellResponse(requestId, result)
-        }.getOrElse { error ->
-            AndroidAppLogger.error(
-                LogTag,
-                "Invalid ROOT control response | request=$requestId | exit=${result.errno}",
-                error,
-            )
-            throw error
         }
     }
 

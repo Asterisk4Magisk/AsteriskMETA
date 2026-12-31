@@ -6,9 +6,7 @@ package features.about
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
-import ui.icons.AsteriskIcons as Icons
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskScaffold
 import androidx.compose.material3.Text
 import ui.components.AsteriskTopAppBar
@@ -33,12 +31,7 @@ fun AboutPage(
             AsteriskTopAppBar(
                 title = { Text(stringResource(R.string.about_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { navigator.pop() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
+                    AsteriskBackButton(onClick = navigator::pop)
                 },
             )
         },

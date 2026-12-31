@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskModalBottomSheet
 import ui.components.sheetBottomInsetPadding
 import ui.components.AsteriskCodePreviewDialog
@@ -609,12 +610,7 @@ fun MihomoProfileListPage(
                 },
                 navigationIcon = {
                     onBack?.let { navigateBack ->
-                        IconButton(onClick = navigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.common_back),
-                            )
-                        }
+                        AsteriskBackButton(onClick = navigateBack)
                     }
                 },
                 actions = {

@@ -9,13 +9,13 @@ import app.MihomoProfileType
 import app.MihomoRuleOverrideState
 import app.MihomoSubscriptionInfo
 import app.nextAvailableMihomoProfileId
+import app.nextMihomoIdAfter
 import engine.mihomo.MihomoProfileContentRef
 import engine.mihomo.MihomoProfileContentStore
 import features.subscription.runtime.AndroidMihomoProfilePreparer
 import features.subscription.runtime.AndroidSubscriptionFetchOptions
 import features.subscription.usecase.MihomoProfilePreparation
 import features.subscription.usecase.MihomoProfileSyncStage
-import features.subscription.usecase.prepareMihomoProfile
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,33 +61,13 @@ internal fun saveMihomoProfileRuleOverride(
     }
 }
 
-internal sealed interface MihomoProfileSavePreparation {
-    val content: String?
-    val subscriptionInfo: MihomoSubscriptionInfo?
-    val remoteName: String?
-
-    data class Success(
-        override val content: String?,
-        override val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        override val remoteName: String? = null,
-    ) : MihomoProfileSavePreparation
-
-    data class Failure(
-        val stage: MihomoProfileSyncStage,
-        val error: Throwable,
-        override val content: String? = null,
-        override val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        override val remoteName: String? = null,
-    ) : MihomoProfileSavePreparation
-}
-
 internal class MihomoProfileSaveUseCase(
     private val prepareProfile: suspend (
         MihomoProfileState,
         String?,
         AndroidSubscriptionFetchOptions,
         (MihomoProfileSyncStage) -> Unit,
-    ) -> MihomoProfilePreparation,
+    ) -> MihomoProfilePreparation.Checked,
     private val writeContent: suspend (MihomoProfileState?, String) -> MihomoProfileContentRef,
     private val deleteContent: suspend (MihomoProfileState) -> Unit,
     private val nowMillis: () -> Long,
@@ -96,8 +76,8 @@ internal class MihomoProfileSaveUseCase(
     suspend fun prepare(
         draft: MihomoProfileSaveDraft,
         fetchOptions: AndroidSubscriptionFetchOptions,
-        onStage: (MihomoProfileSyncStage) -> Unit = {},
-    ): MihomoProfileSavePreparation {
+        onStage: (MihomoProfileSyncStage) -> Unit,
+    ): MihomoProfilePreparation {
         // Edited content of a URL profile is validated like a local file; it stays a URL
         // profile and the next subscription update overwrites the edit.
         if (draft.localContent != null) return prepareFile(draft, fetchOptions, onStage)
@@ -109,11 +89,11 @@ internal class MihomoProfileSaveUseCase(
 
     suspend fun commit(
         draft: MihomoProfileSaveDraft,
-        preparation: MihomoProfileSavePreparation,
+        preparation: MihomoProfilePreparation,
     ): MihomoProfileState {
         val desired = draft.desiredProfile
         val original = draft.originalProfile
-        val failed = preparation is MihomoProfileSavePreparation.Failure
+        val failed = preparation is MihomoProfilePreparation.Failure
         val preparedContent = preparation.content
         val urlChanged = original != null && desired.url != original.url
         val editsUrlContent = desired.type == MihomoProfileType.Url && draft.localContent != null
@@ -173,7 +153,7 @@ internal class MihomoProfileSaveUseCase(
         draft: MihomoProfileSaveDraft,
         fetchOptions: AndroidSubscriptionFetchOptions,
         onStage: (MihomoProfileSyncStage) -> Unit,
-    ): MihomoProfileSavePreparation {
+    ): MihomoProfilePreparation {
         val original = draft.originalProfile
         // A blank name is auto-assigned from the response, so it needs a fetch.
         val requiresSync = original == null ||
@@ -182,23 +162,9 @@ internal class MihomoProfileSaveUseCase(
             !original.hasContent ||
             original.syncFailed
         if (!requiresSync) {
-            return MihomoProfileSavePreparation.Success(content = null)
+            return MihomoProfilePreparation.KeepSubscription(content = null)
         }
-        return when (val result = prepareProfile(draft.desiredProfile, null, fetchOptions, onStage)) {
-            is MihomoProfilePreparation.Success -> MihomoProfileSavePreparation.Success(
-                content = result.content,
-                subscriptionInfo = result.subscriptionInfo,
-                remoteName = result.remoteName,
-            )
-
-            is MihomoProfilePreparation.Failure -> MihomoProfileSavePreparation.Failure(
-                stage = result.stage,
-                error = result.error,
-                content = result.content,
-                subscriptionInfo = result.subscriptionInfo,
-                remoteName = result.remoteName,
-            )
-        }
+        return prepareProfile(draft.desiredProfile, null, fetchOptions, onStage)
     }
 
     /**
@@ -227,16 +193,16 @@ internal class MihomoProfileSaveUseCase(
         draft: MihomoProfileSaveDraft,
         fetchOptions: AndroidSubscriptionFetchOptions,
         onStage: (MihomoProfileSyncStage) -> Unit,
-    ): MihomoProfileSavePreparation {
+    ): MihomoProfilePreparation {
         val content = checkNotNull(draft.localContent)
         val requiresPreparation = draft.contentChanged || draft.originalProfile?.syncFailed == true
         if (!requiresPreparation) {
-            return MihomoProfileSavePreparation.Success(content = null)
+            return MihomoProfilePreparation.KeepSubscription(content = null)
         }
         return when (val result = prepareProfile(draft.desiredProfile, content, fetchOptions, onStage)) {
-            is MihomoProfilePreparation.Success -> MihomoProfileSavePreparation.Success(content = content)
+            is MihomoProfilePreparation.Success -> MihomoProfilePreparation.KeepSubscription(content = content)
 
-            is MihomoProfilePreparation.Failure -> MihomoProfileSavePreparation.Failure(
+            is MihomoProfilePreparation.Failure -> MihomoProfilePreparation.Failure(
                 stage = result.stage,
                 error = result.error,
                 content = content,
@@ -251,15 +217,7 @@ internal class MihomoProfileSaveUseCase(
             formatDuplicateName: (name: String, ordinal: Int) -> String,
         ): MihomoProfileSaveUseCase {
             return MihomoProfileSaveUseCase(
-                prepareProfile = { profile, localContent, fetchOptions, onStage ->
-                    prepareMihomoProfile(
-                        profile = profile,
-                        localContent = localContent,
-                        profilePreparer = profilePreparer,
-                        fetchOptions = fetchOptions,
-                        onStage = onStage,
-                    )
-                },
+                prepareProfile = profilePreparer::prepare,
                 writeContent = { original, content ->
                     withContext(Dispatchers.IO) {
                         if (original == null) {
@@ -299,7 +257,7 @@ internal fun saveMihomoProfileState(
             val shouldSelectProfile = state.mihomoProfiles.isEmpty()
             state.copy(
                 mihomoProfiles = state.mihomoProfiles + savedProfile,
-                nextMihomoProfileId = profileId + 1,
+                nextMihomoProfileId = nextMihomoIdAfter(profileId),
                 selectedMihomoProfileId = if (shouldSelectProfile) {
                     savedProfile.id
                 } else {

@@ -6,6 +6,7 @@ package features.mihomo
 import ui.layout.CodeEditorFocusLayout
 import ui.layout.rememberCodeEditorFocusState
 import androidx.compose.foundation.layout.BoxWithConstraints
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskCancelButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
@@ -77,6 +78,7 @@ import app.R
 import app.collectAppState
 import app.navigation.Route
 import app.nextAvailableMihomoOverrideScriptId
+import app.nextMihomoIdAfter
 import engine.mihomo.MihomoProfileEmptyErrorMessage
 import engine.mihomo.MihomoProfileMissingErrorMessage
 import engine.mihomo.MihomoProfileFactory
@@ -280,7 +282,7 @@ fun MihomoOverrideScriptListPage(
                     id = nextId,
                     name = duplicateNameTemplate.formatTemplate("name" to script.name),
                 ),
-                nextMihomoOverrideScriptId = nextId + 1,
+                nextMihomoOverrideScriptId = nextMihomoIdAfter(nextId),
             )
         }
     }
@@ -290,12 +292,7 @@ fun MihomoOverrideScriptListPage(
             AsteriskTopAppBar(
                 title = { Text(stringResource(R.string.mihomo_override_scripts_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { navigator.pop() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
+                    AsteriskBackButton(onClick = navigator::pop)
                 },
                 actions = {
                     IconButton(
@@ -683,7 +680,7 @@ fun MihomoOverrideScriptEditPage(
                 )
                 state.copy(
                     mihomoOverrideScripts = state.mihomoOverrideScripts + savedScript,
-                    nextMihomoOverrideScriptId = scriptId + 1,
+                    nextMihomoOverrideScriptId = nextMihomoIdAfter(scriptId),
                 )
             } else {
                 state.copy(
@@ -791,7 +788,7 @@ fun MihomoOverrideScriptEditPage(
                 AsteriskTopAppBar(
                     title = { Text(title, maxLines = 1) },
                     navigationIcon = {
-                        IconButton(
+                        AsteriskBackButton(
                             onClick = {
                                 when {
                                     codeSearch.active -> codeSearch.close()
@@ -799,12 +796,7 @@ fun MihomoOverrideScriptEditPage(
                                     else -> navigator.pop()
                                 }
                             },
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.common_back),
-                            )
-                        }
+                        )
                     },
                     actions = {
                         AsteriskCodeActionButton(

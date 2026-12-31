@@ -4,6 +4,7 @@
 package features.subscription.runtime
 
 import android.content.Context
+import app.MihomoProfileState
 import app.MihomoSubscriptionInfo
 import data.AndroidAppStateStore
 import data.AppSettingsPreferences
@@ -15,32 +16,20 @@ import features.logs.AndroidAppLogger
 import features.resources.runtime.skipsBundledCoreConfigCheck
 import features.subscription.decodeContentDispositionFilename
 import features.subscription.resolveSubscriptionRequestHeaders
+import features.subscription.usecase.MihomoProfilePreparation
+import features.subscription.usecase.MihomoProfileSyncStage
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import utils.writeAtomically
-
-internal sealed interface AndroidMihomoProfilePreparation {
-    data class Success(
-        val content: String,
-        val subscriptionInfo: MihomoSubscriptionInfo,
-        val remoteName: String? = null,
-    ) : AndroidMihomoProfilePreparation
-
-    data class Failure(
-        val action: FetchStatus.Action,
-        val error: Throwable,
-        val content: String? = null,
-        val subscriptionInfo: MihomoSubscriptionInfo? = null,
-        val remoteName: String? = null,
-    ) : AndroidMihomoProfilePreparation
-}
 
 internal class AndroidMihomoProfilePreparer(
     context: Context,
@@ -48,14 +37,13 @@ internal class AndroidMihomoProfilePreparer(
     private val appContext = context.applicationContext
 
     suspend fun prepare(
+        profile: MihomoProfileState,
         profileContent: String?,
-        sourceUrl: String,
-        userAgent: String,
-        requestHeaders: Map<String, String>?,
-        ageSecretKey: String,
         fetchOptions: AndroidSubscriptionFetchOptions,
-        onStatus: (FetchStatus) -> Unit = {},
-    ): AndroidMihomoProfilePreparation = mihomoCoreFetchLock.withLock {
+        onStage: (MihomoProfileSyncStage) -> Unit,
+    ): MihomoProfilePreparation.Checked = mihomoCoreFetchLock.withLock {
+        val sourceUrl = profile.url
+        val ageSecretKey = profile.ageSecretKey
         val processingDir = File(appContext.cacheDir, "$ProcessingDirPrefix-${System.nanoTime()}")
         var lastAction = if (profileContent == null) {
             FetchStatus.Action.FetchConfiguration
@@ -64,7 +52,7 @@ internal class AndroidMihomoProfilePreparer(
         }
         var subscriptionInfo: MihomoSubscriptionInfo? = null
         var remoteName: String? = null
-        fun prepared(content: String) = AndroidMihomoProfilePreparation.Success(
+        fun prepared(content: String) = MihomoProfilePreparation.Success(
             content = content,
             subscriptionInfo = subscriptionInfo ?: MihomoSubscriptionInfo(),
             remoteName = remoteName,
@@ -90,7 +78,7 @@ internal class AndroidMihomoProfilePreparer(
                                 subscriptionInfo = status.toSubscriptionInfo()
                                 remoteName = decodeContentDispositionFilename(status.subContentDisposition)
                             }
-                            onStatus(status)
+                            status.action.toSyncStageOrNull()?.let(onStage)
                         }
                     }
                     try {
@@ -99,14 +87,14 @@ internal class AndroidMihomoProfilePreparer(
                                 sourceUrl.startsWith("http://", ignoreCase = true))
                         ) {
                             resolveSubscriptionRequestHeaders(
-                                requestHeaders,
+                                profile.requestHeaders,
                             ) { AppSettingsPreferences(appContext).getOrCreateSubscriptionHwid() }
                         } else emptyMap()
                         Clash.prepareProfile(
                             path = processingDir,
                             url = if (profileContent == null) sourceUrl else "",
                             options = ProfileOptions(
-                                userAgent = userAgent,
+                                userAgent = profile.userAgent,
                                 requestHeaders = headers,
                                 proxy = fetchOptions.toCoreFetchProxy(),
                                 ageKey = ageSecretKey.trim(),
@@ -125,11 +113,17 @@ internal class AndroidMihomoProfilePreparer(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                val content = runCatching {
+                currentCoroutineContext().ensureActive()
+                val content = try {
                     withContext(Dispatchers.IO) {
                         processingDir.readPreparedProfileContent(ageSecretKey)
                     }
-                }.getOrNull()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    null
+                }
                 // Only the final parse by the bundled core is skipped; download and decryption
                 // failures still fail, and the custom core validates the profile when it starts.
                 if (content != null && lastAction == FetchStatus.Action.Verifying &&
@@ -138,8 +132,8 @@ internal class AndroidMihomoProfilePreparer(
                     AndroidAppLogger.debug(LogTag, "Bundled check skipped for custom ROOT core")
                     prepared(content)
                 } else {
-                    AndroidMihomoProfilePreparation.Failure(
-                        action = lastAction,
+                    MihomoProfilePreparation.Failure(
+                        stage = lastAction.toSyncStageOrNull() ?: MihomoProfileSyncStage.Downloading,
                         error = localizeHwidError(error),
                         content = content,
                         subscriptionInfo = subscriptionInfo,
@@ -153,6 +147,7 @@ internal class AndroidMihomoProfilePreparer(
             }
         }
     }
+
     private fun localizeHwidError(error: Throwable): Throwable {
         val message = when (error.message) {
             "HWID_LIMIT_REACHED" -> app.R.string.subscription_hwid_limit_reached
@@ -161,6 +156,14 @@ internal class AndroidMihomoProfilePreparer(
         }
         return IllegalStateException(appContext.getString(message), error)
     }
+}
+
+private fun FetchStatus.Action.toSyncStageOrNull(): MihomoProfileSyncStage? = when (this) {
+    FetchStatus.Action.FetchConfiguration -> MihomoProfileSyncStage.Downloading
+    FetchStatus.Action.Decrypting -> MihomoProfileSyncStage.Decrypting
+    FetchStatus.Action.FetchProviders -> MihomoProfileSyncStage.PreparingProviders
+    FetchStatus.Action.Verifying -> MihomoProfileSyncStage.Verifying
+    FetchStatus.Action.SubscriptionInfo -> null
 }
 
 private fun FetchStatus.toSubscriptionInfo(): MihomoSubscriptionInfo {

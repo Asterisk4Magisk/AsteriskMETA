@@ -186,7 +186,6 @@ internal class MihomoControlClient(
         val root = requestJsonObject(config, "/configs")
         return MihomoConfigsState(
             mode = root.stringValue("mode").orEmpty(),
-            mixedPort = root.intValue("mixed-port"),
         )
     }
 
@@ -201,17 +200,15 @@ internal class MihomoControlClient(
         )
     }
 
+    private fun queryConnections(config: MihomoControlConfig, useBridge: Boolean): String =
+        if (useBridge) Clash.queryConnections() else request(config, "/connections")
+
     fun getConnections(
         config: MihomoControlConfig,
         useBridge: Boolean,
         proxies: MihomoProxiesState = MihomoProxiesState(),
     ): MihomoConnectionsState {
-        val response = if (useBridge) {
-            Clash.queryConnections()
-        } else {
-            request(config, "/connections")
-        }
-        return parseMihomoConnectionsJson(response, proxies = proxies)
+        return parseMihomoConnectionsJson(queryConnections(config, useBridge), proxies = proxies)
     }
 
     fun getConnectionCounts(
@@ -219,12 +216,7 @@ internal class MihomoControlClient(
         useBridge: Boolean,
         proxies: MihomoProxiesState,
     ): ConnectionCounts {
-        val response = if (useBridge) {
-            Clash.queryConnections()
-        } else {
-            request(config, "/connections")
-        }
-        return parseMihomoConnectionCountsJson(response, proxies)
+        return parseMihomoConnectionCountsJson(queryConnections(config, useBridge), proxies)
     }
 
     fun closeConnection(
@@ -1125,7 +1117,6 @@ private fun JsonObject.toProxyProviderRuntimeDetail(fallbackName: String): Mihom
         type = stringValue("type") ?: stringValue("Type") ?: "",
         vehicleType = stringValue("vehicleType") ?: stringValue("VehicleType") ?: "",
         updatedAtMillis = mihomoProviderUpdatedAtMillis(),
-        testUrl = stringValue("testUrl") ?: stringValue("TestUrl") ?: "",
         expectedStatus = stringValue("expectedStatus") ?: stringValue("ExpectedStatus") ?: "",
         subscriptionInfo = objectValue("subscriptionInfo")
             ?.toMihomoProviderSubscriptionInfo()

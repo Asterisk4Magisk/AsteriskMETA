@@ -11,6 +11,7 @@ import features.subscription.withoutImplicitSubscriptionHeaders
 import ui.layout.pageReadableWidth
 import ui.layout.EditorListPane
 import ui.layout.EditorListItem
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskAlertDialog
 import ui.components.AsteriskCancelButton
 import ui.layout.CodeEditorFocusLayout
@@ -49,7 +50,6 @@ import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -479,7 +479,7 @@ fun MihomoProfileEditPage(
                 AsteriskTopAppBar(
                     title = { Text(title, maxLines = 1) },
                     navigationIcon = {
-                        IconButton(
+                        AsteriskBackButton(
                             onClick = {
                                 when {
                                     codeSearch.active -> codeSearch.close()
@@ -488,12 +488,7 @@ fun MihomoProfileEditPage(
                                 }
                             },
                             enabled = !saving,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.common_back),
-                            )
-                        }
+                        )
                     },
                     actions = {
                         AsteriskCodeActionButton(

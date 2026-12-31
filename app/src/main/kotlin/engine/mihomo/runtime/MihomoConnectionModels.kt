@@ -5,6 +5,7 @@ package engine.mihomo.runtime
 
 import engine.proxy.RuntimeRouteRule
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -19,7 +20,6 @@ import java.util.Locale
 internal data class MihomoConnection(
     val id: String,
     val network: String = "",
-    val inboundType: String = "",
     val sourceAddress: String = "",
     val destinationAddress: String = "",
     val process: String = "",
@@ -38,8 +38,6 @@ internal data class MihomoConnection(
 )
 
 internal data class MihomoConnectionsState(
-    val uploadTotalBytes: Long = 0L,
-    val downloadTotalBytes: Long = 0L,
     val connections: List<MihomoConnection> = emptyList(),
     val updatedAtMillis: Long = 0L,
 )
@@ -68,13 +66,8 @@ internal fun parseMihomoConnectionsJson(
     updatedAtMillis: Long = System.currentTimeMillis(),
     proxies: MihomoProxiesState = MihomoProxiesState(),
 ): MihomoConnectionsState {
-    val root = ConnectionJson.parseToJsonElement(content) as? JsonObject
-        ?: error("Invalid Mihomo connections response")
     return MihomoConnectionsState(
-        uploadTotalBytes = root.longValue("uploadTotal") ?: 0L,
-        downloadTotalBytes = root.longValue("downloadTotal") ?: 0L,
-        connections = root.arrayValue("connections")
-            .orEmpty()
+        connections = connectionEntries(content)
             .mapNotNull { element -> (element as? JsonObject)?.toMihomoConnectionOrNull(proxies) },
         updatedAtMillis = updatedAtMillis,
     )
@@ -84,12 +77,10 @@ internal fun parseMihomoConnectionCountsJson(
     content: String,
     proxies: MihomoProxiesState,
 ): ConnectionCounts {
-    val root = ConnectionJson.parseToJsonElement(content) as? JsonObject
-        ?: error("Invalid Mihomo connections response")
     var activeCount = 0
     var directCount = 0
     var proxyCount = 0
-    root.arrayValue("connections").orEmpty().forEach { element ->
+    connectionEntries(content).forEach { element ->
         val connection = element as? JsonObject ?: return@forEach
         if (connection.stringValue("id") == null) return@forEach
         activeCount += 1
@@ -104,13 +95,20 @@ internal fun parseMihomoConnectionCountsJson(
     return ConnectionCounts(activeCount, directCount, proxyCount)
 }
 
+private fun connectionEntries(content: String): List<JsonElement> {
+    val root = ConnectionJson.parseToJsonElement(content) as? JsonObject
+        ?: error("Invalid Mihomo connections response")
+    return root.arrayValue("connections").orEmpty()
+}
+
 private fun JsonObject.outboundId(): MihomoProxyNodeId? {
-    // Mihomo records the leaf first; provider names are positional and may be empty.
-    val name = (arrayValue("chains")?.firstOrNull() as? JsonPrimitive)?.contentOrNull
-        ?.takeIf(String::isNotBlank) ?: return null
-    val provider = (arrayValue("providerChains")?.firstOrNull() as? JsonPrimitive)?.contentOrNull
-        ?.takeIf(String::isNotBlank)
-    return MihomoProxyNodeId(name, provider)
+    // Match the first usable chain name in both views, keeping provider positions intact.
+    arrayValue("chains")?.forEachIndexed { index, element ->
+        val name = element.nonBlankStringOrNull() ?: return@forEachIndexed
+        val provider = arrayValue("providerChains")?.getOrNull(index).nonBlankStringOrNull()
+        return MihomoProxyNodeId(name, provider)
+    }
+    return null
 }
 
 private fun JsonObject.toMihomoConnectionOrNull(proxies: MihomoProxiesState): MihomoConnection? {
@@ -126,7 +124,6 @@ private fun JsonObject.toMihomoConnectionOrNull(proxies: MihomoProxiesState): Mi
     return MihomoConnection(
         id = id,
         network = metadata.stringValue("network").orEmpty().lowercase(Locale.ROOT),
-        inboundType = metadata.stringValue("type").orEmpty(),
         sourceAddress = formatConnectionAddress(sourceHost, sourcePort),
         destinationAddress = formatConnectionAddress(destinationHost, destinationPort),
         process = metadata.stringValue("process").orEmpty(),
@@ -169,11 +166,11 @@ private fun String.toRfc3339MillisOrNull(): Long? {
     return secondsMillis + fractionMillis
 }
 
-private fun JsonObject.stringListValue(name: String): List<String> {
-    return arrayValue(name)
-        ?.mapNotNull { value -> (value as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
-        .orEmpty()
-}
+private fun JsonElement?.nonBlankStringOrNull(): String? =
+    (this as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
+
+private fun JsonObject.stringListValue(name: String): List<String> =
+    arrayValue(name)?.mapNotNull { it.nonBlankStringOrNull() }.orEmpty()
 
 private val ConnectionJson = Json { ignoreUnknownKeys = true }
 private val Rfc3339Regex = Regex("""^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:\d{2})$""")

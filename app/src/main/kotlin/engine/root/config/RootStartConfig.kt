@@ -46,9 +46,6 @@ internal class RootStartConfig(
         }
     }
 
-    val configPath: String
-        get() = runtimePaths.coreConfigPath
-
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is RootStartConfig) return false

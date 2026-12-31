@@ -6,7 +6,6 @@ package engine.mihomo.raw
 import engine.mihomo.MihomoControlConfig
 import engine.mihomo.loadMihomoProfileObject
 import engine.mihomo.MihomoTunCongestionControllers
-import utils.sha256Hex
 import engine.network.isCidrAddress
 import engine.network.toPortOrNull
 import engine.proxy.FlowMetadataInboundTag
@@ -18,7 +17,7 @@ internal object MihomoRawConfigParser {
         } catch (error: MihomoRawConfigStartupException) {
             return MihomoRawConfigParseResult(error = error.message)
         }
-        return MihomoRawConfigParseResult(snapshot = parseRawSnapshot(root, sourceBytes.sha256Hex()))
+        return MihomoRawConfigParseResult(snapshot = parseRawSnapshot(root))
     }
 
     fun load(sourceBytes: ByteArray): Map<String, Any?> {
@@ -32,16 +31,14 @@ internal object MihomoRawConfigParser {
     }
 }
 
-internal fun parseRawSnapshot(root: Map<*, *>, sourceSha256: String): MihomoRawConfigSnapshot {
+internal fun parseRawSnapshot(root: Map<*, *>): MihomoRawConfigSnapshot {
     val mode = root.stringField("mode")
     val logLevel = root.stringField("log-level")
     val ipv6 = root.booleanField("ipv6")
     val geodataMode = root.booleanField("geodata-mode")
     val geodataLoader = root.stringField("geodata-loader")
     val sniffer = root.mapValue("sniffer")
-    val dns = root.mapValue("dns")
     return MihomoRawConfigSnapshot(
-        sourceSha256 = sourceSha256,
         mode = mode,
         logLevel = logLevel,
         ipv6 = ipv6,
@@ -51,11 +48,6 @@ internal fun parseRawSnapshot(root: Map<*, *>, sourceSha256: String): MihomoRawC
             value = sniffer?.get("enable") as? Boolean,
             path = "sniffer.enable",
             problem = if (sniffer == null || sniffer["enable"] is Boolean) null else "Expected a boolean",
-        ),
-        dnsEnabled = RawConfigField(
-            value = dns?.get("enable") as? Boolean,
-            path = "dns.enable",
-            problem = if (dns == null || dns["enable"] is Boolean) null else "Expected a boolean",
         ),
         api = parseApi(root),
         tproxyPort = root.portField("tproxy-port"),
@@ -88,7 +80,6 @@ private fun parseApi(root: Map<*, *>): RawConfigField<MihomoRawApiConfig> {
     return RawConfigField(
         value = MihomoRawApiConfig(
             control = parsed.copy(secret = root["secret"]?.toString().orEmpty()),
-            hasSecret = !root["secret"]?.toString().isNullOrEmpty(),
         ),
         path = path,
     )
@@ -193,7 +184,7 @@ private fun parseDnsHijack(root: Map<*, *>): RawConfigField<MihomoRawDnsHijack> 
         .filter { it["type"]?.toString()?.equals("dns", true) == true }
         .mapNotNull { it["name"]?.toString()?.trim()?.uppercase() }
         .toSet()
-    val matches = (root["rules"] as? List<*>)
+    val conditions = (root["rules"] as? List<*>)
         .orEmpty()
         .mapNotNull { it?.toString()?.trim() }
         .mapNotNull { rule ->
@@ -202,28 +193,19 @@ private fun parseDnsHijack(root: Map<*, *>): RawConfigField<MihomoRawDnsHijack> 
             if (fields.size < 3) return@mapNotNull null
             val target = fields[2]
             if (target.uppercase() !in dnsOutbounds) return@mapNotNull null
-            DnsRuleMatch(rule, target, "${fields[0]},${fields[1]}")
+            "${fields[0]},${fields[1]}"
         }
-    val tcp = matches.firstOrNull { dnsConditionCoversProtocol(it.condition, "TCP") }
-    val udp = matches.firstOrNull { dnsConditionCoversProtocol(it.condition, "UDP") }
-    val bridgeProven = dnsEnabled && listOf("TCP", "UDP").all { protocol ->
-        matches.any { dnsConditionCoversProtocol(it.condition, protocol, inboundName = FlowMetadataInboundTag) }
+    fun coversDns(inboundName: String? = null): Boolean = dnsEnabled && listOf("TCP", "UDP").all { protocol ->
+        conditions.any { dnsConditionCoversProtocol(it, protocol, inboundName = inboundName) }
     }
-    val match = listOfNotNull(tcp, udp).distinct().joinToString("; ") { it.rule }.takeIf(String::isNotEmpty)
-    val outbound = (tcp ?: udp)?.target
     return RawConfigField(
         value = MihomoRawDnsHijack(
-            dnsEnabled = dnsEnabled,
-            proven = dnsEnabled && tcp != null && udp != null,
-            bridgeProven = bridgeProven,
-            matchedRule = match,
-            outbound = outbound,
+            proven = coversDns(),
+            bridgeProven = coversDns(FlowMetadataInboundTag),
         ),
         path = "dns.enable + rules + proxies[type=dns]",
     )
 }
-
-private data class DnsRuleMatch(val rule: String, val target: String, val condition: String)
 
 // A condition covers a transport only when every port 53 packet of that transport matches it.
 // AND needs all clauses, OR needs one, nested logic is followed; NOT and unknown rule types

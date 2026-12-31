@@ -23,26 +23,30 @@ internal abstract class AppStateDao {
 
     @Transaction
     open suspend fun saveState(previousState: AppState, nextState: AppState, replaceAll: Boolean) {
-        saveLists(previousState, nextState, replaceAll)
-    }
-
-    private suspend fun saveLists(previousState: AppState, nextState: AppState, replaceAll: Boolean) {
         if (replaceAll || previousState.mihomoProfiles != nextState.mihomoProfiles) {
-            replaceMihomoProfiles(nextState.mihomoProfiles.mapIndexed { index, profile ->
-                MihomoProfileEntity.from(index, profile)
-            })
+            replaceList(
+                nextState.mihomoProfiles.mapIndexed(MihomoProfileEntity::from),
+                ::deleteMihomoProfiles,
+                ::insertMihomoProfiles,
+            )
         }
 
         if (replaceAll || previousState.mihomoOverrideScripts != nextState.mihomoOverrideScripts) {
-            replaceMihomoOverrideScripts(nextState.mihomoOverrideScripts.mapIndexed { index, script ->
-                MihomoOverrideScriptEntity.from(index, script)
-            })
+            replaceList(
+                nextState.mihomoOverrideScripts.mapIndexed(MihomoOverrideScriptEntity::from),
+                ::deleteMihomoOverrideScripts,
+                ::insertMihomoOverrideScripts,
+            )
         }
 
         if (replaceAll || previousState.proxyAppListSelectedApps != nextState.proxyAppListSelectedApps) {
-            replaceProxyAppListSelectedApps(nextState.proxyAppListSelectedApps.mapIndexed { index, packageKey ->
-                ProxyAppListSelectedAppEntity(position = index, packageKey = packageKey)
-            })
+            replaceList(
+                nextState.proxyAppListSelectedApps.mapIndexed { index, packageKey ->
+                    ProxyAppListSelectedAppEntity(position = index, packageKey = packageKey)
+                },
+                ::deleteProxyAppListSelectedApps,
+                ::insertProxyAppListSelectedApps,
+            )
         }
     }
 
@@ -73,18 +77,12 @@ internal abstract class AppStateDao {
     @Query("DELETE FROM proxy_app_list_selected_apps")
     protected abstract suspend fun deleteProxyAppListSelectedApps()
 
-    private suspend fun replaceMihomoProfiles(entities: List<MihomoProfileEntity>) {
-        deleteMihomoProfiles()
-        insertMihomoProfiles(entities)
-    }
-
-    private suspend fun replaceMihomoOverrideScripts(entities: List<MihomoOverrideScriptEntity>) {
-        deleteMihomoOverrideScripts()
-        insertMihomoOverrideScripts(entities)
-    }
-
-    private suspend fun replaceProxyAppListSelectedApps(entities: List<ProxyAppListSelectedAppEntity>) {
-        deleteProxyAppListSelectedApps()
-        insertProxyAppListSelectedApps(entities)
+    private suspend fun <E> replaceList(
+        entities: List<E>,
+        deleteAll: suspend () -> Unit,
+        insert: suspend (List<E>) -> Unit,
+    ) {
+        deleteAll()
+        insert(entities)
     }
 }

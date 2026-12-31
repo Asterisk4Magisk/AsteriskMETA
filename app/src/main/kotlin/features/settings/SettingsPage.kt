@@ -360,21 +360,25 @@ private fun SettingsContent(
             SettingsRawConfigState(enabled = selectedProfile?.disableOverrides == true)
         }
     }
-    val nestedSearchEntries = if (searchQuery.isBlank()) emptyList() else settingsNestedSearchEntries(
-        showTunStack = appState.showMihomoTunStackSettings,
-        runMode = appState.runMode,
-        onOpenDns = { sheetState.openDnsSettings(appState) },
-        onOpenConnectionTest = { sheetState.openConnectionTestSettings(appState) },
-        onOpenAutoSwitch = openAutoSwitch,
-        onOpenSniffer = { sheetState.openSnifferSettings(appState) },
-        onOpenOther = { sheetState.openOtherSettings(appState) },
-        onOpenLocalProxy = { sheetState.openLocalProxySettings(appState) },
-        onOpenTun = { sheetState.openTunSettings(appState) },
-        onOpenExternalInterfaces = {
-            if (appState.runMode == RunModeTun) sheetState.openTunSharedNetwork(appState)
-            else sheetState.openExternalInterfaces(appState)
-        },
-    )
+    val nestedSearchResults = if (searchQuery.isBlank() || rawConfigState.enabled) {
+        emptyList()
+    } else {
+        settingsNestedSearchEntries(
+            showTunStack = appState.showMihomoTunStackSettings,
+            runMode = appState.runMode,
+            onOpenDns = { sheetState.openDnsSettings(appState) },
+            onOpenConnectionTest = { sheetState.openConnectionTestSettings(appState) },
+            onOpenAutoSwitch = openAutoSwitch,
+            onOpenSniffer = { sheetState.openSnifferSettings(appState) },
+            onOpenOther = { sheetState.openOtherSettings(appState) },
+            onOpenLocalProxy = { sheetState.openLocalProxySettings(appState) },
+            onOpenTun = { sheetState.openTunSettings(appState) },
+            onOpenExternalInterfaces = {
+                if (appState.runMode == RunModeTun) sheetState.openTunSharedNetwork(appState)
+                else sheetState.openExternalInterfaces(appState)
+            },
+        ).filter { matchesSettingsQuery(it.title, it.parent, searchQuery) }
+    }
     val topLevelSearchItems = if (searchQuery.isBlank()) emptyList() else settingsTopLevelSearchItems(
         runMode = appState.runMode,
         enableIpv6 = appState.enableIpv6,
@@ -395,7 +399,7 @@ private fun SettingsContent(
         0
     } else {
         topLevelSearchItems.count { matchesSettingsQuery(it.title, it.summary, searchQuery) } +
-            if (rawConfigState.enabled) 0 else filterSettingsSearchEntries(nestedSearchEntries, searchQuery).size
+            nestedSearchResults.size
     }
     val searchFocusState = reduceSettingsSearchFocusState(searchQuery, searchMatchCount)
 
@@ -748,10 +752,7 @@ private fun SettingsContent(
             }
             if (searchQuery.isNotBlank() && !rawConfigState.enabled) {
                 item(key = "settings_nested_search_results", span = { GridItemSpan(maxLineSpan) }) {
-                    SettingsNestedSearchResults(
-                        query = searchQuery,
-                        entries = nestedSearchEntries,
-                    )
+                    SettingsNestedSearchResults(nestedSearchResults)
                 }
             }
             sections.addTo(this, useTwoColumns)

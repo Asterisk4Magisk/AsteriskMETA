@@ -427,8 +427,7 @@ internal class MonitoringRepository(
                             uploadTotalBytes = runtimeTraffic.totalUp,
                             downloadTotalBytes = runtimeTraffic.totalDown,
                             observedAtMillis = observedAt,
-                            localDay = localTrafficDay(observedAt),
-                            sourceId = sourceId,
+                                sourceId = sourceId,
                         ),
                     )
                     updateTrafficSummary(
@@ -473,49 +472,30 @@ internal class MonitoringRepository(
                 }
 
                 includeDetails && current.connections.snapshot.updatedAtMillis == 0L -> {
-                current.copy(connections = current.connections.copy(status = ConnectionMonitorStatus.Loading, error = ""))
+                    current.copy(connections = current.connections.copy(status = ConnectionMonitorStatus.Loading, error = ""))
                 }
 
                 else -> current
             }
         }
-        if (!includeDetails) {
-            mihomoRuntime.getConnectionCounts(appState)
-                .onSuccess { counts ->
-                    mutableState.update { current ->
-                        current.copy(
-                            connections = MonitoringConnectionsSummary(
-                                activeCount = counts.activeCount,
-                                directCount = counts.directCount,
-                                proxyCount = counts.proxyCount,
-                                status = ConnectionMonitorStatus.Available,
-                            ),
-                        )
-                    }
-                }
-                .onFailure { error ->
-                    if (error is CancellationException) throw error
-                    mutableState.update { current ->
-                        current.copy(
-                            connections = current.connections.copy(
-                                snapshot = MihomoConnectionsState(),
-                                status = ConnectionMonitorStatus.Error,
-                                error = error.message.orEmpty(),
-                                stale = false,
-                            ),
-                        )
-                    }
-                }
-            return@withLock
+        val result = if (includeDetails) {
+            mihomoRuntime.getConnections(appState).map { snapshot ->
+                snapshot.connections.connectionCounts() to snapshot
+            }
+        } else {
+            mihomoRuntime.getConnectionCounts(appState).map { counts -> counts to null }
         }
-        mihomoRuntime.getConnections(appState)
-            .onSuccess { snapshot ->
-                val counts = snapshot.connections.connectionCounts()
+        result
+            .onSuccess { [counts, snapshot] ->
                 mutableState.update { current ->
-                    val detailSnapshot = deriveConnectionRates(
-                        previous = current.connections.snapshot.takeIf { it.updatedAtMillis > 0L },
-                        current = snapshot,
-                    )
+                    val detailSnapshot = if (snapshot == null) {
+                        MihomoConnectionsState()
+                    } else {
+                        deriveConnectionRates(
+                            previous = current.connections.snapshot.takeIf { it.updatedAtMillis > 0L },
+                            current = snapshot,
+                        )
+                    }
                     current.copy(
                         connections = MonitoringConnectionsSummary(
                             activeCount = counts.activeCount,
@@ -532,10 +512,10 @@ internal class MonitoringRepository(
                 mutableState.update { current ->
                     current.copy(
                         connections = current.connections.copy(
-                            snapshot = current.connections.snapshot,
+                            snapshot = if (includeDetails) current.connections.snapshot else MihomoConnectionsState(),
                             status = ConnectionMonitorStatus.Error,
                             error = error.message.orEmpty(),
-                            stale = current.connections.snapshot.updatedAtMillis > 0L,
+                            stale = includeDetails && current.connections.snapshot.updatedAtMillis > 0L,
                         ),
                     )
                 }

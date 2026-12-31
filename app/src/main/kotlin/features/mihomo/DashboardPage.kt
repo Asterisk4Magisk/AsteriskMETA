@@ -1,10 +1,6 @@
 // Copyright 2026, AsteriskMETA contributors
 // SPDX-License-Identifier: GPL-3.0
 
-@file:OptIn(
-    kotlinx.coroutines.FlowPreview::class,
-)
-
 package features.mihomo
 
 import android.os.SystemClock
@@ -164,6 +160,7 @@ import features.monitoring.MonitoringIntent
 import features.monitoring.ObserveMonitoring
 import features.monitoring.formatMonitoringRate
 import features.monitoring.resource.ProcessStatsSourceKind
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -223,6 +220,7 @@ fun MihomoDashboardPage(
             .map(::buildHomeControllerRuntimeState)
             .distinctUntilChanged()
     }.collectAsState(initial = services.homeControllerRuntimeSnapshot())
+    @OptIn(FlowPreview::class)
     val trafficPresentation by remember(services.mihomoRuntime) {
         services.mihomoRuntime.state
             .map { state -> state.traffic }

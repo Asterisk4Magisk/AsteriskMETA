@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +36,7 @@ import app.statusOf
 import features.resources.runtime.managedByCurrentCore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskScaffold
 import ui.components.AsteriskTopAppBar
 import ui.components.SectionedLazyColumn
@@ -46,7 +45,6 @@ import ui.layout.pageListPadding
 import ui.layout.pageReadableWidth
 import ui.text.formatTemplate
 import kotlin.coroutines.cancellation.CancellationException
-import ui.icons.AsteriskIcons as Icons
 
 @Composable
 fun ResourceManagementPage(
@@ -172,12 +170,7 @@ fun ResourceManagementPage(
             AsteriskTopAppBar(
                 title = { Text(stringResource(R.string.settings_resource_management)) },
                 navigationIcon = {
-                    IconButton(onClick = { navigator.pop() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
+                    AsteriskBackButton(onClick = navigator::pop)
                 },
             )
         },

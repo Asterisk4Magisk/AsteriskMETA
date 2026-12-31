@@ -22,6 +22,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,7 +61,6 @@ internal data class MihomoProfileSubscriptionFetchIdentity(
 )
 
 internal data class MihomoProfileSubscriptionFailure(
-    val profileId: Int,
     val stage: MihomoProfileSyncStage?,
     val error: Throwable,
 )
@@ -67,7 +68,6 @@ internal data class MihomoProfileSubscriptionFailure(
 internal data class MihomoProfileSubscriptionUpdateResult(
     val updates: List<MihomoProfileSubscriptionUpdate>,
     val failures: List<MihomoProfileSubscriptionFailure>,
-    val updatedAtMillis: Long,
 ) {
     val updatedProfileCount: Int
         get() = updates.size
@@ -89,12 +89,11 @@ internal suspend fun updateSubscriptions(
     contentStore: MihomoProfileContentStore,
     fetchOptions: (MihomoProfileState) -> AndroidSubscriptionFetchOptions,
     logFailures: Boolean = true,
-    onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit = { _, _ -> },
     onProfileCompleted: (
         MihomoProfileState,
         Result<MihomoProfileSubscriptionUpdate>,
         Long,
-    ) -> Unit = { _, _, _ -> },
+    ) -> Unit,
 ): MihomoProfileSubscriptionUpdateResult {
     registerSubscriptionUpdateRequest()
     return try {
@@ -105,8 +104,6 @@ internal suspend fun updateSubscriptions(
             fetchOptions = fetchOptions,
             sequential = false,
             logFailures = logFailures,
-            profilesAlreadyLocked = false,
-            onStage = onStage,
             onProfileCompleted = onProfileCompleted,
         )
     } finally {
@@ -119,14 +116,14 @@ internal suspend fun tryUpdateSubscriptionsSequentially(
     profilePreparer: AndroidMihomoProfilePreparer,
     contentStore: MihomoProfileContentStore,
     fetchOptions: (MihomoProfileState) -> AndroidSubscriptionFetchOptions,
-    onReserved: () -> Unit = {},
-    onProfileStarted: (MihomoProfileState, Int, Int) -> Unit = { _, _, _ -> },
-    onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit = { _, _ -> },
+    onReserved: () -> Unit,
+    onProfileStarted: (MihomoProfileState, Int, Int) -> Unit,
+    onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit,
     onProfileCompleted: (
         MihomoProfileState,
         Result<MihomoProfileSubscriptionUpdate>,
         Long,
-    ) -> Unit = { _, _, _ -> },
+    ) -> Unit,
 ): MihomoProfileSubscriptionUpdateResult? {
     if (!tryRegisterExclusiveSubscriptionUpdateRequest()) return null
     val lockedProfiles = subscriptionUpdateCoordinator.tryLockProfiles(profiles.map { it.id })
@@ -142,7 +139,6 @@ internal suspend fun tryUpdateSubscriptionsSequentially(
             contentStore = contentStore,
             fetchOptions = fetchOptions,
             sequential = true,
-            profilesAlreadyLocked = true,
             onProfileStarted = onProfileStarted,
             onStage = onStage,
             onProfileCompleted = onProfileCompleted,
@@ -159,10 +155,9 @@ private suspend fun performSubscriptionUpdates(
     contentStore: MihomoProfileContentStore,
     fetchOptions: (MihomoProfileState) -> AndroidSubscriptionFetchOptions,
     sequential: Boolean,
-    profilesAlreadyLocked: Boolean,
     logFailures: Boolean = true,
     onProfileStarted: (MihomoProfileState, Int, Int) -> Unit = { _, _, _ -> },
-    onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit,
+    onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit = { _, _ -> },
     onProfileCompleted: (
         MihomoProfileState,
         Result<MihomoProfileSubscriptionUpdate>,
@@ -185,7 +180,8 @@ private suspend fun performSubscriptionUpdates(
             }
             result
         }
-        return if (profilesAlreadyLocked) {
+        // The sequential batch reserves all profile locks before it starts.
+        return if (sequential) {
             update()
         } else {
             subscriptionUpdateCoordinator.withProfile(profile.id, block = update)
@@ -200,11 +196,10 @@ private suspend fun performSubscriptionUpdates(
         }.awaitAll()
     }
     val updates = results.mapNotNull { result -> result.getOrNull() }
-    val failures = results.mapIndexedNotNull { index, result ->
+    val failures = results.mapNotNull { result ->
         result.exceptionOrNull()?.let { wrappedError ->
             val stagedError = wrappedError as? StagedMihomoProfileSubscriptionException
             MihomoProfileSubscriptionFailure(
-                profileId = profiles[index].id,
                 stage = stagedError?.stage,
                 error = stagedError?.cause ?: wrappedError,
             )
@@ -221,11 +216,10 @@ private suspend fun performSubscriptionUpdates(
     MihomoProfileSubscriptionUpdateResult(
         updates = updates,
         failures = failures,
-        updatedAtMillis = Clock.System.now().toEpochMilliseconds(),
     )
 }
 
-internal class SubscriptionUpdateCoordinator {
+private class SubscriptionUpdateCoordinator {
     private val mutexes = ConcurrentHashMap<Int, Mutex>()
 
     suspend fun <T> withProfile(profileId: Int, block: suspend () -> T): T {
@@ -274,9 +268,9 @@ private suspend fun updateMihomoProfile(
 ): Result<MihomoProfileSubscriptionUpdate> {
     return try {
         when (
-            val prepared = prepareMihomoProfileSubscription(
+            val prepared = profilePreparer.prepare(
                 profile = profile,
-                profilePreparer = profilePreparer,
+                profileContent = null,
                 fetchOptions = fetchOptions,
                 onStage = onStage,
             )
@@ -303,6 +297,7 @@ private suspend fun updateMihomoProfile(
     } catch (error: CancellationException) {
         throw error
     } catch (error: Throwable) {
+        currentCoroutineContext().ensureActive()
         Result.failure(error)
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.TextButton
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskSearchTopAppBar
 import ui.components.AsteriskScaffold
 import ui.components.AsteriskTopAppBar
@@ -69,12 +70,7 @@ internal fun MonitoringScaffold(
                         beforeSearch = { beforeSearch() },
                         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         navigationIcon = {
-                            IconButton(onClick = navigator::pop) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = stringResource(R.string.common_back),
-                                )
-                            }
+                            AsteriskBackButton(onClick = navigator::pop)
                         },
                         actions = { actions() },
                     )
@@ -82,12 +78,7 @@ internal fun MonitoringScaffold(
                     AsteriskTopAppBar(
                         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         navigationIcon = {
-                            IconButton(onClick = navigator::pop) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = stringResource(R.string.common_back),
-                                )
-                            }
+                            AsteriskBackButton(onClick = navigator::pop)
                         },
                         actions = { actions() },
                     )

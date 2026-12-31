@@ -141,46 +141,38 @@ data class ResourceFileUpdateSource(
     val directCidrIpv6Url: String,
 )
 
-val ResourceFileUpdateSources = listOf(
-    ResourceFileUpdateSource(
-        id = ResourceFileSourceMetaCubeXGithub,
-        geoIpUrl = ResourceFileGeoIpUrl,
-        geoSiteUrl = ResourceFileGeoSiteUrl,
-        mmdbUrl = ResourceFileMmdbUrl,
-        countryMmdbUrl = ResourceFileCountryMmdbUrl,
-        asnUrl = ResourceFileAsnUrl,
-        directCidrIpv4Url = ResourceFileDirectCidrIpv4Url,
-        directCidrIpv6Url = ResourceFileDirectCidrIpv6Url,
-    ),
+private val DefaultResourceFileUpdateSource = ResourceFileUpdateSource(
+    id = ResourceFileSourceMetaCubeXGithub,
+    geoIpUrl = ResourceFileGeoIpUrl,
+    geoSiteUrl = ResourceFileGeoSiteUrl,
+    mmdbUrl = ResourceFileMmdbUrl,
+    countryMmdbUrl = ResourceFileCountryMmdbUrl,
+    asnUrl = ResourceFileAsnUrl,
+    directCidrIpv4Url = ResourceFileDirectCidrIpv4Url,
+    directCidrIpv6Url = ResourceFileDirectCidrIpv6Url,
 )
 
-fun resourceFileUpdateSourceAt(index: Int): ResourceFileUpdateSource {
-    return ResourceFileUpdateSources.getOrElse(index) { ResourceFileUpdateSources.first() }
-}
+internal fun nextMihomoIdAfter(id: Int): Int = if (id in 1 until Int.MAX_VALUE) id + 1 else 1
 
-fun AppState.nextAvailableMihomoProfileId(): Int {
-    val usedIds = mihomoProfiles.mapTo(mutableSetOf()) { profile -> profile.id }
-    var candidate = nextMihomoProfileId.coerceAtLeast(1)
-    while (candidate in usedIds) {
-        candidate += 1
-    }
+internal inline fun <T> List<T>.restoredNextMihomoId(saved: Int, idOf: (T) -> Int): Int =
+    maxOf(saved, nextMihomoIdAfter(maxOfOrNull(idOf) ?: 0))
+
+private inline fun <T> List<T>.nextAvailableId(start: Int, idOf: (T) -> Int): Int {
+    val usedIds = mapTo(mutableSetOf(), idOf)
+    var candidate = start.coerceAtLeast(1)
+    while (candidate in usedIds) candidate = nextMihomoIdAfter(candidate)
     return candidate
 }
 
-fun AppState.nextAvailableMihomoOverrideScriptId(): Int {
-    val usedIds = mihomoOverrideScripts.mapTo(mutableSetOf()) { script -> script.id }
-    var candidate = nextMihomoOverrideScriptId.coerceAtLeast(1)
-    while (candidate in usedIds) {
-        candidate += 1
-    }
-    return candidate
-}
+fun AppState.nextAvailableMihomoProfileId(): Int =
+    mihomoProfiles.nextAvailableId(nextMihomoProfileId) { it.id }
+
+fun AppState.nextAvailableMihomoOverrideScriptId(): Int =
+    mihomoOverrideScripts.nextAvailableId(nextMihomoOverrideScriptId) { it.id }
 
 fun AppState.resourceFileUpdateSource(): ResourceFileUpdateSource {
-    if (resourceFileSource != ResourceFileSourceCustom) {
-        return resourceFileUpdateSourceAt(resourceFileSource)
-    }
-    val fallback = ResourceFileUpdateSources.first()
+    val fallback = DefaultResourceFileUpdateSource
+    if (resourceFileSource != ResourceFileSourceCustom) return fallback
     return ResourceFileUpdateSource(
         id = ResourceFileSourceCustom,
         geoIpUrl = customResourceFileGeoIpUrl.trim().ifBlank { fallback.geoIpUrl },

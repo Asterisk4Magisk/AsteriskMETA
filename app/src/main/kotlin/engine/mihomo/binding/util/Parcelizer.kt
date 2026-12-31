@@ -12,10 +12,10 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.modules.SerializersModule
 
 object Parcelizer {
+    @OptIn(ExperimentalSerializationApi::class)
     private class ParcelDecoder(private val parcel: Parcel) : Decoder, CompositeDecoder {
         override val serializersModule: SerializersModule = SerializersModule {}
 
-        @ExperimentalSerializationApi
         override fun decodeSequentially(): Boolean = true
         override fun decodeByteElement(descriptor: SerialDescriptor, index: Int) = decodeByte()
         override fun decodeCharElement(descriptor: SerialDescriptor, index: Int) = decodeChar()
@@ -34,7 +34,6 @@ object Parcelizer {
         override fun decodeShortElement(descriptor: SerialDescriptor, index: Int) = decodeShort()
         override fun decodeStringElement(descriptor: SerialDescriptor, index: Int) = decodeString()
 
-        @ExperimentalSerializationApi
         override fun <T : Any> decodeNullableSerializableElement(
             descriptor: SerialDescriptor,
             index: Int,
@@ -98,12 +97,10 @@ object Parcelizer {
             return parcel.readLong()
         }
 
-        @ExperimentalSerializationApi
         override fun decodeNotNullMark(): Boolean {
             return decodeBoolean()
         }
 
-        @ExperimentalSerializationApi
         override fun decodeNull(): Nothing? {
             return null
         }
@@ -117,6 +114,7 @@ object Parcelizer {
         }
     }
 
+    @OptIn(ExperimentalSerializationApi::class)
     private class ParcelEncoder(private val parcel: Parcel) : Encoder, CompositeEncoder {
         override val serializersModule: SerializersModule = SerializersModule {}
 
@@ -154,7 +152,6 @@ object Parcelizer {
         override fun encodeStringElement(descriptor: SerialDescriptor, index: Int, value: String) =
             encodeString(value)
 
-        @ExperimentalSerializationApi
         override fun <T : Any> encodeNullableSerializableElement(
             descriptor: SerialDescriptor,
             index: Int,
@@ -222,7 +219,6 @@ object Parcelizer {
             parcel.writeLong(value)
         }
 
-        @ExperimentalSerializationApi
         override fun encodeNull() {
             encodeBoolean(false)
         }
@@ -235,7 +231,6 @@ object Parcelizer {
             parcel.writeString(value)
         }
 
-        @ExperimentalSerializationApi
         override fun encodeNotNullMark() {
             encodeBoolean(true)
         }

@@ -66,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskActionButton
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskCodeActionButton
@@ -169,9 +170,7 @@ internal fun MihomoRuleOverrideEditorDialog(
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = ::requestDismiss) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
-                        }
+                        AsteriskBackButton(onClick = ::requestDismiss)
                     },
                     actions = {
                         AsteriskCodeActionButton(

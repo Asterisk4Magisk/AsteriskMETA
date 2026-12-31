@@ -33,7 +33,6 @@ internal fun parseMihomoOfficialProxySnapshot(json: String): MihomoProxiesState 
                 all = members,
                 hidden = item.boolean("hidden") ?: false,
                 icon = item.string("icon"),
-                testUrl = item.string("testUrl"),
             )
         }
         val latestHistory = (item["history"] as? JsonArray)?.lastOrNull() as? JsonObject
@@ -44,7 +43,6 @@ internal fun parseMihomoOfficialProxySnapshot(json: String): MihomoProxiesState 
             type = type,
             title = item.string("title").ifBlank { name },
             subtitle = item.string("subtitle").ifBlank { type },
-            udp = item.boolean("udp") ?: false,
             icon = item.string("icon"),
             delay = measuredDelay,
             delayStatus = when {

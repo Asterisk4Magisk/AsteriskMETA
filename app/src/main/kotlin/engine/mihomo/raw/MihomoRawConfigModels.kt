@@ -13,7 +13,6 @@ internal data class RawConfigField<T>(
 
 internal data class MihomoRawApiConfig(
     val control: MihomoControlConfig,
-    val hasSecret: Boolean,
 )
 
 internal data class MihomoRawControllerConfig(
@@ -39,22 +38,17 @@ internal data class MihomoRawTunInbound(
 )
 
 internal data class MihomoRawDnsHijack(
-    val dnsEnabled: Boolean,
     val proven: Boolean,
     val bridgeProven: Boolean,
-    val matchedRule: String? = null,
-    val outbound: String? = null,
 )
 
 internal data class MihomoRawConfigSnapshot(
-    val sourceSha256: String,
     val mode: RawConfigField<String>,
     val logLevel: RawConfigField<String>,
     val ipv6: RawConfigField<Boolean>,
     val geodataMode: RawConfigField<Boolean>,
     val geodataLoader: RawConfigField<String>,
     val snifferEnabled: RawConfigField<Boolean>,
-    val dnsEnabled: RawConfigField<Boolean>,
     val api: RawConfigField<MihomoRawApiConfig>,
     val tproxyPort: RawConfigField<Int>,
     val socksInbound: RawConfigField<MihomoRawSocksInbound>,

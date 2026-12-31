@@ -8,10 +8,7 @@ import java.math.BigDecimal
 internal sealed interface SubscriptionSchedule {
     data object Disabled : SubscriptionSchedule
 
-    data class Enabled(
-        val hours: Double,
-        val repeatIntervalMillis: Long,
-    ) : SubscriptionSchedule
+    data class Enabled(val repeatIntervalMillis: Long) : SubscriptionSchedule
 
     data object Invalid : SubscriptionSchedule
 }
@@ -23,12 +20,7 @@ internal fun parseSubscriptionSchedule(value: String): SubscriptionSchedule {
     if (hours < MinimumSubscriptionHours) return SubscriptionSchedule.Invalid
     val milliseconds = hours.multiply(MillisecondsPerHour)
     if (milliseconds > MaximumLongDecimal) return SubscriptionSchedule.Invalid
-    val hoursAsDouble = hours.toDouble()
-    if (!hoursAsDouble.isFinite()) return SubscriptionSchedule.Invalid
-    return SubscriptionSchedule.Enabled(
-        hours = hoursAsDouble,
-        repeatIntervalMillis = milliseconds.toLong(),
-    )
+    return SubscriptionSchedule.Enabled(repeatIntervalMillis = milliseconds.toLong())
 }
 
 internal fun sanitizeSubscriptionIntervalInput(value: String): String = buildString {

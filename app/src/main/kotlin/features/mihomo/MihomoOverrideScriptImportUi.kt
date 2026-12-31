@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,12 +49,14 @@ import app.LocalUpdateAppState
 import app.MihomoOverrideScriptState
 import app.R
 import app.nextAvailableMihomoOverrideScriptId
+import app.nextMihomoIdAfter
 import features.subscription.runtime.toMihomoFetchOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskActionButton
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskCodeActionButton
@@ -84,7 +85,7 @@ internal fun AppState.withNewMihomoOverrideScript(
             sourceUrl = sourceUrl,
             updateViaProxy = updateViaProxy,
         ),
-        nextMihomoOverrideScriptId = id + 1,
+        nextMihomoOverrideScriptId = nextMihomoIdAfter(id),
     )
 }
 
@@ -178,9 +179,7 @@ internal fun MihomoOverrideScriptUrlImportPage(padding: PaddingValues) {
             AsteriskTopAppBar(
                 title = { Text(stringResource(R.string.mihomo_override_script_import_url)) },
                 navigationIcon = {
-                    IconButton(onClick = { navigator.pop() }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.common_back))
-                    }
+                    AsteriskBackButton(onClick = navigator::pop)
                 },
                 actions = {
                     AsteriskCodeActionButton(

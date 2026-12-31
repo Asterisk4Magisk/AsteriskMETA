@@ -26,9 +26,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskSearchTopAppBar
 import ui.components.AsteriskTopBarControls
 import ui.components.AsteriskScaffold
@@ -82,7 +81,6 @@ import ui.layout.pageContentPaddingWithCutout
 import ui.layout.pageListPadding
 import ui.theme.AsteriskMotion
 import ui.theme.ExpressiveShapeRole
-import ui.icons.AsteriskIcons as Icons
 
 private data class ProviderDelayRuntime(
     val pending: Set<MihomoProxyNodeId>,
@@ -261,12 +259,7 @@ fun MihomoProxyProviderDetailPage(
                     placeholder = stringResource(R.string.mihomo_provider_proxies_search),
                     title = { Text(provider?.name ?: providerName, maxLines = 1) },
                     navigationIcon = {
-                        IconButton(onClick = onClose ?: { navigator.pop() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.common_back),
-                            )
-                        }
+                        AsteriskBackButton(onClick = onClose ?: { navigator.pop() })
                     },
                 )
                 AsteriskTopBarControls {

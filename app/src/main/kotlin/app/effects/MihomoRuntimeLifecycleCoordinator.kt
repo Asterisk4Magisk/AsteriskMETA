@@ -55,13 +55,6 @@ internal class MihomoRuntimeLifecycleCoordinator(
         }
     }
 
-    fun close() {
-        synchronized(lock) {
-            backgroundJob?.cancel()
-            backgroundJob = null
-            observation = null
-        }
-    }
 }
 
 internal const val DefaultBackgroundGraceMillis = 5_000L

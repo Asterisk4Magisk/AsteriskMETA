@@ -19,6 +19,7 @@ import app.MihomoProfileState
 import app.MihomoProfileType
 import app.MihomoSubscriptionInfo
 import app.normalized
+import app.restoredNextMihomoId
 import engine.mihomo.normalizeMihomoGeodataLoader
 import features.settings.servicecontrol.ServiceControlKeyguard
 import features.settings.servicecontrol.ServiceControlSchedule
@@ -332,13 +333,12 @@ private fun AppBackupData.toAppState(): AppState {
         mainSwitchLocation = normalizeMainSwitchLocation(settings.mainSwitchLocation),
         quickSettingsTileLongPress = normalizeQuickSettingsTileLongPress(settings.quickSettingsTileLongPress),
         mihomoProfiles = restoredProfiles,
-        nextMihomoProfileId = nextId(defaults.nextMihomoProfileId, restoredProfiles.map(MihomoProfileState::id)),
+        nextMihomoProfileId = restoredProfiles.restoredNextMihomoId(defaults.nextMihomoProfileId) { it.id },
         selectedMihomoProfileId = restoredSelectedProfileId,
         mihomoOverrideScripts = restoredOverrideScripts,
-        nextMihomoOverrideScriptId = nextId(
+        nextMihomoOverrideScriptId = restoredOverrideScripts.restoredNextMihomoId(
             defaults.nextMihomoOverrideScriptId,
-            restoredOverrideScripts.map(MihomoOverrideScriptState::id),
-        ),
+        ) { it.id },
         runMode = RunModeVpnService,
         mihomoMode = settings.mihomoMode,
         mihomoProxyInterruptConnections = settings.mihomoProxyInterruptConnections,
@@ -508,6 +508,3 @@ private fun AppState.restoreWarnings(profileContents: Map<Int, String>): List<Ap
         }
     }
 }
-
-private fun nextId(defaultValue: Int, ids: List<Int>): Int =
-    maxOf(defaultValue, (ids.maxOrNull() ?: 0) + 1)

@@ -28,7 +28,6 @@ internal data class MihomoMemoryState(
 
 internal data class MihomoConfigsState(
     val mode: String = "",
-    val mixedPort: Int? = null,
 )
 
 internal data class MihomoProxyNodeId(
@@ -74,7 +73,6 @@ internal data class MihomoProxyNode(
     val type: String,
     val title: String = id.name,
     val subtitle: String = type,
-    val udp: Boolean = false,
     val icon: String = "",
     val delay: Int? = null,
     val delayStatus: MihomoDelayStatus? = delay?.let { MihomoDelayStatus.Success },
@@ -96,7 +94,6 @@ internal data class MihomoProxyGroup(
     val all: List<MihomoProxyNodeId> = emptyList(),
     val hidden: Boolean = false,
     val icon: String = "",
-    val testUrl: String = "",
 )
 
 internal data class MihomoProxiesState(
@@ -154,7 +151,6 @@ internal data class MihomoProxyProviderRuntimeDetail(
     val type: String = "",
     val vehicleType: String = "",
     val updatedAtMillis: Long = 0L,
-    val testUrl: String = "",
     val expectedStatus: String = "",
     val subscriptionInfo: MihomoProviderSubscriptionInfo? = null,
     val nodes: List<MihomoProxyProviderNode> = emptyList(),

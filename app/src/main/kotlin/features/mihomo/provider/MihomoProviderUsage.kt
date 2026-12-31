@@ -25,7 +25,6 @@ internal data class MihomoProviderUsageItem(
     val usedBytes: Long = 0L,
     val totalBytes: Long = 0L,
     val expireAtSeconds: Long = 0L,
-    val declarationIndex: Int,
 ) {
     val progress: Float
         get() = clampedUsageProgress(usedBytes, totalBytes)
@@ -110,27 +109,24 @@ internal fun reduceMihomoProviderUsage(
     providerNames: List<String>,
     runtimeResults: Map<String, Result<MihomoProxyProviderRuntimeDetail>>,
 ): MihomoProviderUsageSummary {
-    val items = providerNames.mapIndexed { index, name ->
-        val detail = runtimeResults[name]?.getOrNull()
-        val subscription = detail?.subscriptionInfo
+    val items = providerNames.map { name ->
+        val result = runtimeResults[name]
+        val subscription = result?.getOrNull()?.subscriptionInfo
         when {
-            runtimeResults[name]?.isFailure != false -> MihomoProviderUsageItem(
+            result?.isFailure != false -> MihomoProviderUsageItem(
                 name = name,
                 kind = MihomoProviderUsageKind.Unavailable,
-                declarationIndex = index,
             )
 
             subscription == null -> MihomoProviderUsageItem(
                 name = name,
                 kind = MihomoProviderUsageKind.Missing,
-                declarationIndex = index,
             )
 
             subscription.total <= 0L -> MihomoProviderUsageItem(
                 name = name,
                 kind = MihomoProviderUsageKind.Unlimited,
                 expireAtSeconds = subscription.expire.coerceAtLeast(0L),
-                declarationIndex = index,
             )
 
             else -> MihomoProviderUsageItem(
@@ -139,7 +135,6 @@ internal fun reduceMihomoProviderUsage(
                 usedBytes = subscription.upload.saturatingPlus(subscription.download),
                 totalBytes = subscription.total,
                 expireAtSeconds = subscription.expire.coerceAtLeast(0L),
-                declarationIndex = index,
             )
         }
     }

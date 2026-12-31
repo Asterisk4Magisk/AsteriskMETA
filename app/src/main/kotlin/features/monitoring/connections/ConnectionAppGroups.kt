@@ -69,7 +69,6 @@ internal sealed interface ConnectionAppRow {
     }
 
     data class Link(
-        val group: ConnectionAppGroup,
         val connection: MihomoConnection,
     ) : ConnectionAppRow {
         override val key: String get() = "link:${connection.id}"
@@ -84,7 +83,7 @@ internal fun buildConnectionAppRows(
         add(ConnectionAppRow.Group(group))
         if (group.key in expandedAppKeys) {
             group.connections.forEach { connection ->
-                add(ConnectionAppRow.Link(group = group, connection = connection))
+                add(ConnectionAppRow.Link(connection))
             }
         }
     }

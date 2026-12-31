@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ui.clipboard.setPlainText
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskCancelButton
 import ui.components.AsteriskOverflowMenuButton
 import ui.components.AsteriskSearchTopAppBar
@@ -66,12 +67,10 @@ fun CoreLogsPage(
     padding: PaddingValues,
 ) {
     val services = LocalAppServices.current
-    val context = LocalContext.current
     LogViewerPage(
         padding = padding,
         title = stringResource(R.string.core_logs_title),
         repository = services.coreLogRepository,
-        onClear = { context.clearCoreLogFile(MihomoLogFile.Error) },
     )
 }
 
@@ -92,7 +91,6 @@ private fun LogViewerPage(
     padding: PaddingValues,
     title: String,
     repository: CoreLogRepository,
-    onClear: suspend () -> Unit = {},
 ) {
     val navigator = LocalNavigator.current
     val clipboard = LocalClipboard.current
@@ -175,12 +173,7 @@ private fun LogViewerPage(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = { navigator.pop() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.common_back),
-                            )
-                        }
+                        AsteriskBackButton(onClick = navigator::pop)
                     },
                     actions = {
                         IconButton(onClick = { paused = !paused }) {
@@ -285,8 +278,7 @@ private fun LogViewerPage(
                         onClick = {
                             confirmClear = false
                             scope.launch {
-                                onClear()
-                                repository.clear()
+                                withContext(Dispatchers.IO) { repository.clear() }
                                 logEntries = emptyList()
                             }
                         },

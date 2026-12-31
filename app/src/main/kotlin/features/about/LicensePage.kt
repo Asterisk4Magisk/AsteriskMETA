@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import ui.icons.AsteriskIcons as Icons
 import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import ui.components.AsteriskBackButton
 import ui.components.AsteriskSearchTopAppBar
 import ui.components.AsteriskScaffold
 import androidx.compose.material3.TextButton
@@ -80,12 +78,7 @@ fun LicensePage(
                     searchContentMaxWidth = SingleColumnPageMaxWidth,
                     title = { Text(stringResource(R.string.license_title)) },
                     navigationIcon = {
-                        IconButton(onClick = { navigator.pop() }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.common_back),
-                            )
-                        }
+                        AsteriskBackButton(onClick = navigator::pop)
                     },
                 )
             }

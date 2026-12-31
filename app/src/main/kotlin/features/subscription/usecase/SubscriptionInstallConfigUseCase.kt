@@ -14,7 +14,6 @@ import engine.mihomo.MihomoProfileContentStore
 import engine.mihomo.MihomoProviderImport
 import features.logs.AndroidAppLogger
 import features.mihomo.MihomoProfileSaveDraft
-import features.mihomo.MihomoProfileSavePreparation
 import features.mihomo.MihomoProfileSaveUseCase
 import features.mihomo.saveMihomoProfileState
 import features.resources.runtime.skipsBundledCoreConfigCheck
@@ -40,7 +39,7 @@ import ui.feedback.AndroidToastTipNotifier
 
 internal sealed interface ProfileImportState {
     data class Sync(val stage: MihomoProfileSyncStage) : ProfileImportState
-    data class Invalid(val failure: MihomoProfileSavePreparation.Failure) : ProfileImportState
+    data class Invalid(val failure: MihomoProfilePreparation.Failure) : ProfileImportState
     data class Resources(val progress: ImportProgress) : ProfileImportState
     data object Committing : ProfileImportState
 }
@@ -125,7 +124,7 @@ internal class SubscriptionInstallConfigUseCase(
             val result = save.prepare(draft, snapshot.toSubscriptionFetchOptions(profile)) {
                 mutableState.value = ProfileImportState.Sync(it)
             }
-            if (result is MihomoProfileSavePreparation.Failure) {
+            if (result is MihomoProfilePreparation.Failure) {
                 if (retryRequested(ProfileImportState.Invalid(result))) continue
                 commit(draft, result)
                 return
@@ -145,7 +144,7 @@ internal class SubscriptionInstallConfigUseCase(
                     throw error
                 } catch (error: Exception) {
                     AndroidAppLogger.warn("ProfileImport", "Failed to prepare provider paths", error)
-                    val failure = MihomoProfileSavePreparation.Failure(
+                    val failure = MihomoProfilePreparation.Failure(
                         MihomoProfileSyncStage.Verifying, error, content, result.subscriptionInfo, result.remoteName,
                     )
                     if (retryRequested(ProfileImportState.Invalid(failure))) continue
@@ -169,7 +168,7 @@ internal class SubscriptionInstallConfigUseCase(
 
     private suspend fun commit(
         draft: MihomoProfileSaveDraft,
-        result: MihomoProfileSavePreparation,
+        result: MihomoProfilePreparation,
         candidate: MihomoProviderImport? = null,
         incomplete: Boolean = false,
     ) {
@@ -190,7 +189,7 @@ internal class SubscriptionInstallConfigUseCase(
         val message = when {
             incomplete && isNew -> R.string.mihomo_import_incomplete
             incomplete -> R.string.mihomo_profile_saved_incomplete
-            result is MihomoProfileSavePreparation.Failure -> R.string.mihomo_profile_save_sync_failed_saved
+            result is MihomoProfilePreparation.Failure -> R.string.mihomo_profile_save_sync_failed_saved
             draft.originalProfile == null -> R.string.mihomo_profile_imported
             result.content != null -> R.string.mihomo_profile_save_sync_success
             else -> return

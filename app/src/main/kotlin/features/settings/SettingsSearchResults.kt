@@ -28,11 +28,6 @@ internal data class SettingsSearchEntry(
     val onClick: () -> Unit,
 )
 
-internal fun filterSettingsSearchEntries(
-    entries: List<SettingsSearchEntry>,
-    query: String,
-): List<SettingsSearchEntry> = entries.filter { matchesSettingsQuery(it.title, it.parent, query) }
-
 private fun Int.showsTunSettings(): Boolean =
     this == RunModeVpnService || this == RunModeTun || this == RunModeTun2Socks
 
@@ -306,11 +301,7 @@ internal fun settingsTopLevelSearchItems(
 }
 
 @Composable
-internal fun SettingsNestedSearchResults(
-    query: String,
-    entries: List<SettingsSearchEntry>,
-) {
-    val results = filterSettingsSearchEntries(entries, query)
+internal fun SettingsNestedSearchResults(results: List<SettingsSearchEntry>) {
     if (results.isEmpty()) return
     SettingsSectionTitle(text = stringResource(R.string.settings_search_results))
     SettingsSectionCard {

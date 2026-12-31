@@ -15,8 +15,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -64,6 +62,7 @@ import system.ANDROID_PACKAGE_SCOPE_ALL
 import system.currentUserSerial
 import system.hasUsageAccess
 import system.openUsageAccessSettings
+import ui.components.AsteriskBackButton
 import ui.components.AndroidAppIcon
 import ui.components.AsteriskActionButton
 import ui.components.AsteriskCancelButton
@@ -227,12 +226,7 @@ internal fun AppProxyGroupAssociationsPage(
                 placeholder = stringResource(R.string.app_proxy_groups_search),
                 title = { Text(stringResource(R.string.app_proxy_groups_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { navigator.pop() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
+                    AsteriskBackButton(onClick = navigator::pop)
                 },
             )
         },

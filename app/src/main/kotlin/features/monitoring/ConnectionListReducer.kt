@@ -51,7 +51,6 @@ internal fun reduceConnections(
     query: String = "",
     route: ConnectionRouteKind? = null,
     sort: ConnectionSort = ConnectionSort.Traffic,
-    descending: Boolean = true,
 ): List<MihomoConnection> {
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
     val filtered = connections.filter { connection ->
@@ -65,8 +64,7 @@ internal fun reduceConnections(
             ConnectionSort.Traffic -> compareValues(first.sortableRateOrTraffic(), second.sortableRateOrTraffic())
             ConnectionSort.Target -> first.destinationAddress.compareTo(second.destinationAddress, ignoreCase = true)
         }
-        val directed = if (descending) -keyComparison else keyComparison
-        if (directed != 0) directed else first.id.compareTo(second.id)
+        if (keyComparison != 0) -keyComparison else first.id.compareTo(second.id)
     }
 }
 

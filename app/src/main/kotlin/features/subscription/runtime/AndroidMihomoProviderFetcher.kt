@@ -7,6 +7,7 @@ import android.content.Context
 import engine.mihomo.MihomoProviderImport
 import engine.mihomo.MihomoProviderRefreshResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -16,8 +17,8 @@ internal class AndroidMihomoProviderFetcher(context: Context) {
 
     suspend fun refreshProxyProviders(
         profileContent: String,
-        ageSecretKey: String = "",
-        fetchOptions: AndroidSubscriptionFetchOptions = AndroidSubscriptionFetchOptions(),
+        ageSecretKey: String,
+        fetchOptions: AndroidSubscriptionFetchOptions,
     ): MihomoProviderRefreshResult = mihomoCoreFetchLock.withLock {
         if (profileContent.isBlank()) return@withLock MihomoProviderRefreshResult()
         withContext(Dispatchers.IO) {
@@ -25,6 +26,7 @@ internal class AndroidMihomoProviderFetcher(context: Context) {
             try {
                 candidate.stageRefresh(profileContent, ageSecretKey, fetchOptions.resolveRunningProxy())
                 val result = candidate.load(ageSecretKey) {}
+                ensureActive()
                 candidate.publishProviders()
                 MihomoProviderRefreshResult(
                     totalCount = result.providers.size,

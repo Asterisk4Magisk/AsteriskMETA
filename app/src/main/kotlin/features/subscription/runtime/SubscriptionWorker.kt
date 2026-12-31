@@ -38,7 +38,6 @@ internal class SubscriptionWorker(
             ?: return MihomoProfileSubscriptionUpdateResult(
                 updates = emptyList(),
                 failures = emptyList(),
-                updatedAtMillis = 0L,
             )
         val result = updateSubscriptions(
             profiles = listOf(profile),

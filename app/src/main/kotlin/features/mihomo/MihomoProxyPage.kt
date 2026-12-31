@@ -1445,27 +1445,11 @@ private fun MihomoProxyOptionsMenu(
                     )
                     HorizontalDivider()
                     listOf(
-                        Triple(
-                            MihomoProxyLayoutAuto,
-                            R.string.mihomo_proxies_option_layout_auto,
-                            Icons.Rounded.AutoAwesome,
-                        ),
-                        Triple(
-                            MihomoProxyLayoutSingle,
-                            R.string.mihomo_proxies_option_layout_single,
-                            Icons.Rounded.ViewAgenda,
-                        ),
-                        Triple(
-                            MihomoProxyLayoutDouble,
-                            R.string.mihomo_proxies_option_layout_double,
-                            Icons.Rounded.ViewColumn,
-                        ),
-                        Triple(
-                            MihomoProxyLayoutMultiple,
-                            R.string.mihomo_proxies_option_layout_multiple,
-                            Icons.Rounded.GridView,
-                        ),
-                    ).forEach { [value, label, _] ->
+                        MihomoProxyLayoutAuto to R.string.mihomo_proxies_option_layout_auto,
+                        MihomoProxyLayoutSingle to R.string.mihomo_proxies_option_layout_single,
+                        MihomoProxyLayoutDouble to R.string.mihomo_proxies_option_layout_double,
+                        MihomoProxyLayoutMultiple to R.string.mihomo_proxies_option_layout_multiple,
+                    ).forEach { [value, label] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = layout == value,
@@ -1485,22 +1469,10 @@ private fun MihomoProxyOptionsMenu(
                     )
                     HorizontalDivider()
                     listOf(
-                        Triple(
-                            MihomoProxySortDefault,
-                            R.string.mihomo_proxies_option_sort_default,
-                            Icons.AutoMirrored.Rounded.Sort,
-                        ),
-                        Triple(
-                            MihomoProxySortName,
-                            R.string.mihomo_proxies_option_sort_name,
-                            Icons.Rounded.SortByAlpha,
-                        ),
-                        Triple(
-                            MihomoProxySortDelay,
-                            R.string.mihomo_proxies_option_sort_delay,
-                            Icons.Rounded.Speed,
-                        ),
-                    ).forEach { [value, label, _] ->
+                        MihomoProxySortDefault to R.string.mihomo_proxies_option_sort_default,
+                        MihomoProxySortName to R.string.mihomo_proxies_option_sort_name,
+                        MihomoProxySortDelay to R.string.mihomo_proxies_option_sort_delay,
+                    ).forEach { [value, label] ->
                         AsteriskDropdownMenuItem(
                             text = stringResource(label),
                             selected = sort == value,

@@ -14,8 +14,6 @@ internal enum class SettingsSectionId {
     Vpn,
     Tproxy,
     Tun,
-    Tun2Socks,
-    Bpf2Socks,
     Logs,
     BackupRestore,
     About,

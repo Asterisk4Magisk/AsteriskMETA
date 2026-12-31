@@ -440,31 +440,32 @@ internal class MihomoRuntimeRepository(
         }
     }
 
-    suspend fun getConnections(appState: AppState): Result<MihomoConnectionsState> {
-        return runCatching {
-            require(appState.proxyRunning) { "Proxy service is not running" }
+    private suspend fun <T> withConnectionControl(
+        appState: AppState,
+        requireProfile: Boolean,
+        action: (MihomoControlConfig, Boolean) -> T,
+    ): Result<T> = runCatching {
+        require(appState.proxyRunning) { "Proxy service is not running" }
+        if (requireProfile) {
             require(appState.hasUsableMihomoProfile()) { "Mihomo profile is not configured" }
-            val control = resolveMihomoControlConfig(appState)
-            val backend = resolveInteractiveBackend(appState, control)
-            withContext(Dispatchers.IO) {
-                ensureInteractiveRuntime(appState, backend)
-                client.getConnections(control, backend.useBridge(), state.value.proxies)
-            }
+        }
+        val control = resolveMihomoControlConfig(appState)
+        val backend = resolveInteractiveBackend(appState, control)
+        withContext(Dispatchers.IO) {
+            ensureInteractiveRuntime(appState, backend)
+            action(control, backend.useBridge())
         }
     }
 
-    suspend fun getConnectionCounts(appState: AppState): Result<ConnectionCounts> {
-        return runCatching {
-            require(appState.proxyRunning) { "Proxy service is not running" }
-            require(appState.hasUsableMihomoProfile()) { "Mihomo profile is not configured" }
-            val control = resolveMihomoControlConfig(appState)
-            val backend = resolveInteractiveBackend(appState, control)
-            withContext(Dispatchers.IO) {
-                ensureInteractiveRuntime(appState, backend)
-                client.getConnectionCounts(control, backend.useBridge(), state.value.proxies)
-            }
+    suspend fun getConnections(appState: AppState): Result<MihomoConnectionsState> =
+        withConnectionControl(appState, requireProfile = true) { control, useBridge ->
+            client.getConnections(control, useBridge, state.value.proxies)
         }
-    }
+
+    suspend fun getConnectionCounts(appState: AppState): Result<ConnectionCounts> =
+        withConnectionControl(appState, requireProfile = true) { control, useBridge ->
+            client.getConnectionCounts(control, useBridge, state.value.proxies)
+        }
 
     suspend fun getRules(appState: AppState): Result<List<RuntimeRouteRule>> = runCatching {
         require(appState.proxyRunning) { "Proxy service is not running" }
@@ -492,29 +493,13 @@ internal class MihomoRuntimeRepository(
         }
     }
 
-    suspend fun closeConnection(appState: AppState, connectionId: String): Result<Boolean> {
-        return runCatching {
-            require(appState.proxyRunning) { "Proxy service is not running" }
-            val control = resolveMihomoControlConfig(appState)
-            val backend = resolveInteractiveBackend(appState, control)
-            withContext(Dispatchers.IO) {
-                ensureInteractiveRuntime(appState, backend)
-                client.closeConnection(control, connectionId, backend.useBridge())
-            }
+    suspend fun closeConnection(appState: AppState, connectionId: String): Result<Boolean> =
+        withConnectionControl(appState, requireProfile = false) { control, useBridge ->
+            client.closeConnection(control, connectionId, useBridge)
         }
-    }
 
-    suspend fun closeAllConnections(appState: AppState): Result<Unit> {
-        return runCatching {
-            require(appState.proxyRunning) { "Proxy service is not running" }
-            val control = resolveMihomoControlConfig(appState)
-            val backend = resolveInteractiveBackend(appState, control)
-            withContext(Dispatchers.IO) {
-                ensureInteractiveRuntime(appState, backend)
-                client.closeAllConnections(control, backend.useBridge())
-            }
-        }
-    }
+    suspend fun closeAllConnections(appState: AppState): Result<Unit> =
+        withConnectionControl(appState, requireProfile = false, action = client::closeAllConnections)
 
     suspend fun closeConnectionsForGroup(appState: AppState, groupName: String): Result<Unit> {
         return runMihomoRuntimeCatching {

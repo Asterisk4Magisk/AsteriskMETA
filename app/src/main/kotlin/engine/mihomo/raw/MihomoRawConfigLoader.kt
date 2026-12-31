@@ -13,7 +13,6 @@ import engine.proxy.ProxyEngineStartRequest
 import engine.proxy.flowMetadataOptions
 import engine.proxy.flowMetadataPort
 import engine.proxy.toLocalProxyOptionsOrNull
-import utils.sha256Hex
 import java.io.File
 import java.io.IOException
 
@@ -38,7 +37,7 @@ internal fun ProxyEngineStartRequest.prepareRawProfile(context: Context): ProxyE
     val profile = appState.selectedMihomoProfileOrNull()?.takeIf { it.disableOverrides } ?: return this
     val source = context.mihomoProfileContentStore().readBytes(profile)
     val root = MihomoRawConfigParser.load(source)
-    val snapshot = parseRawSnapshot(root, source.sha256Hex())
+    val snapshot = parseRawSnapshot(root)
     val check = snapshot.check(
         runMode = appState.runMode,
         vpnUsesHev = appState.enableVpnHevTun,

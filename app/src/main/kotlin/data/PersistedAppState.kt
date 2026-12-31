@@ -5,6 +5,7 @@ package data
 
 import app.AppState
 import app.DefaultMihomoProfileId
+import app.restoredNextMihomoId
 
 internal data class PersistedAppState(
     val mihomoProfiles: List<MihomoProfileEntity>,
@@ -24,14 +25,10 @@ internal data class PersistedAppState(
         return settings.copy(
             mihomoProfiles = restoredMihomoProfiles,
             mihomoOverrideScripts = restoredOverrideScripts,
-            nextMihomoProfileId = maxOf(
-                settings.nextMihomoProfileId,
-                (restoredMihomoProfiles.maxOfOrNull { profile -> profile.id } ?: 0) + 1,
-            ),
-            nextMihomoOverrideScriptId = maxOf(
+            nextMihomoProfileId = restoredMihomoProfiles.restoredNextMihomoId(settings.nextMihomoProfileId) { it.id },
+            nextMihomoOverrideScriptId = restoredOverrideScripts.restoredNextMihomoId(
                 settings.nextMihomoOverrideScriptId,
-                (restoredOverrideScripts.maxOfOrNull { script -> script.id } ?: 0) + 1,
-            ),
+            ) { it.id },
             selectedMihomoProfileId = settings.selectedMihomoProfileId
                 .takeIf { profileId -> restoredMihomoProfiles.any { profile -> profile.id == profileId } }
                 ?: restoredMihomoProfiles.firstOrNull()?.id
