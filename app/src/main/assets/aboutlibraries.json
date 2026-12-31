@@ -249,7 +249,7 @@
         },
         {
             "uniqueId": "npm:js-beautify",
-            "artifactVersion": "2.0.3",
+            "artifactVersion": "2.1.0",
             "name": "JS Beautify",
             "description": "Offline JavaScript code formatting.",
             "website": "https://beautifier.io",
@@ -366,7 +366,7 @@
         },
         {
             "uniqueId": "io.github.dokar3:quickjs-kt-android",
-            "artifactVersion": "1.1.4",
+            "artifactVersion": "1.1.5",
             "name": "quickjs-kt",
             "description": "A QuickJS binding for idiomatic Kotlin, with Async/DSL/ES Modules support.",
             "website": "https://github.com/dokar3/quickjs-kt",

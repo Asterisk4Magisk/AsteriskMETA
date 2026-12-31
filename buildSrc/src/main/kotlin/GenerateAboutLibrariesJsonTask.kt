@@ -89,7 +89,7 @@ fun aboutLibrariesJson(project: Project): Provider<String> =
         val bundledRuntimeLibraries = listOf(
             library(
                 "npm:js-beautify",
-                "2.0.3",
+                "2.1.0",
                 "JS Beautify",
                 "Offline JavaScript code formatting.",
                 "https://beautifier.io",
