@@ -131,18 +131,18 @@ internal fun MihomoRuleOverrideEditorDialog(
     }
 
     val rows = remember(draft) { draft.toEditorRows() }
-    val cardParts = remember(rows) { rows.mapNotNull { row -> row.cardPart?.let { part -> row.key to part } }.toMap() }
+    val rowsByKey = remember(rows) { rows.associateBy(EditorRow::key) }
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
-    val reorderState = rememberReorderableLazyListState(listState) { source, target ->
-        if (source.index == target.index) return@rememberReorderableLazyListState
-        val from = rows.getOrNull(source.index) as? EditorRow.Rule ?: return@rememberReorderableLazyListState
-        val to = rows.getOrNull(target.index) as? EditorRow.Rule ?: return@rememberReorderableLazyListState
-        // A rule is only reordered inside its own section.
-        if (from.region == to.region) {
-            draft = draft.moveRule(from.region, from.rule.id, to.rule.id)
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-        }
+
+    fun reorderRule(fromKey: Any, toKey: Any) {
+        val from = rowsByKey[fromKey] as? EditorRow.Rule ?: return
+        val to = rowsByKey[toKey] as? EditorRow.Rule ?: return
+        if (from.region != to.region) return
+        val moved = draft.moveRule(from.region, from.rule.id, to.rule.id)
+        if (moved === draft) return
+        draft = moved
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
     }
 
     val window = LocalAdaptiveWindow.current
@@ -189,15 +189,23 @@ internal fun MihomoRuleOverrideEditorDialog(
                 )
             },
         ) { innerPadding ->
-            val contentPadding = pageListPadding(
-                pageContentPaddingWithCutout(innerPadding, PaddingValues()),
-            )
+            val pagePadding = pageContentPaddingWithCutout(innerPadding, PaddingValues())
+            val contentPadding = pageListPadding(pagePadding)
+            // Reorderable assumes onMove succeeds, so keep drag targets local to each region.
+            val prependState = rememberReorderableLazyListState(
+                lazyListState = listState,
+                scrollThresholdPadding = pagePadding,
+            ) { from, to -> reorderRule(from.key, to.key) }
+            val beforeMatchState = rememberReorderableLazyListState(
+                lazyListState = listState,
+                scrollThresholdPadding = pagePadding,
+            ) { from, to -> reorderRule(from.key, to.key) }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .imePadding()
-                    .lazySectionCards(listState, contentPadding, SectionCardColor) { key -> cardParts[key] },
+                    .lazySectionCards(listState, contentPadding, SectionCardColor) { key -> rowsByKey[key]?.cardPart },
                 contentPadding = contentPadding,
             ) {
                 // No spacing between items: the segments of one section card must touch. The list
@@ -234,7 +242,13 @@ internal fun MihomoRuleOverrideEditorDialog(
                             }
                         }
 
-                        is EditorRow.Rule -> ReorderableItem(reorderState, key = row.key) { dragging ->
+                        is EditorRow.Rule -> ReorderableItem(
+                            state = when (row.region) {
+                                RuleRegion.Prepend -> prependState
+                                RuleRegion.BeforeMatch -> beforeMatchState
+                            },
+                            key = row.key,
+                        ) { dragging ->
                             val lift = animateDraggedCardLift(dragging, label = "rule-override")
                             SectionCardItem(paintBackground = false) {
                                 RuleCard(
@@ -645,7 +659,7 @@ private sealed interface EditorRow {
     }
 
     data class Rule(val region: RuleRegion, val rule: MihomoOverrideRuleState, val index: Int, val count: Int) : EditorRow {
-        override val key = "rule:${rule.id}"
+        override val key = "rule:${region.name}:${rule.id}"
         override val cardPart = region.name to SectionCardPart.Item
     }
 
