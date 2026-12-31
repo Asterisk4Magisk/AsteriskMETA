@@ -696,10 +696,7 @@ private fun HomeModeBar(
         }
     }
 
-    Box(
-        Modifier.fillMaxWidth().height(HomeModeBarHeight)
-            .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)),
-    ) {
+    Box(Modifier.fillMaxWidth().height(HomeModeBarHeight)) {
         Labels(Modifier.matchParentSize().selectableGroup(), highlighted = false)
         if (selectedIndex < 0) return@Box
         // The same mask paints the blue surface and clips its text. Only the base row handles taps.
@@ -720,17 +717,14 @@ private fun HomeModeBar(
                         path.rewind()
                         path.fillType = PathFillType.EvenOdd
                         // Attach the stopped pill to the header, then extend it across all three modes.
-                        if (spread == 1f) {
-                            path.addRect(Rect(0f, 0f, size.width, size.height))
-                        } else {
-                            path.addModeShoulder(
-                                left = lerp(visualIndex * slot, 0f, spread),
-                                right = lerp((visualIndex + 1f) * slot, size.width, spread),
-                                width = size.width,
-                                height = lerp(HomeModeHeight.toPx(), size.height, spread),
-                                attachment = (progress * 1.9f).coerceAtMost(1f),
-                            )
-                        }
+                        path.addModeShoulder(
+                            left = lerp(visualIndex * slot, 0f, spread),
+                            right = lerp((visualIndex + 1f) * slot, size.width, spread),
+                            width = size.width,
+                            height = lerp(HomeModeHeight.toPx(), size.height, spread),
+                            attachment = (progress * 1.9f).coerceAtMost(1f),
+                            cardRadius = HomeCardRadius.toPx(),
+                        )
                         // Cut the running selection out of the blue fill to reveal the card underneath.
                         if (reveal > 0f) {
                             val cx = inset + (visualIndex + 0.5f) * innerSlot
@@ -764,17 +758,19 @@ private fun Path.addModeShoulder(
     width: Float,
     height: Float,
     attachment: Float,
+    cardRadius: Float,
 ) {
-    val bend = minOf(height * (26.dp / HomeModeHeight), (right - left) * 0.255f)
+    val bend = minOf(cardRadius, (right - left) * 0.255f)
     if (bend <= 0f) return
-    val mid = height / 2f
     val inset = (right - left) * (1f - HomeModePillWidth) / 2f * (1f - attachment)
-    val radius = mid * lerp(HomeModePillHeight / HomeModeHeight, 1f, attachment)
-    val top = mid - radius
-    val bottom = mid + radius
+    val pillHeight = height * (HomeModePillHeight / HomeModeHeight)
+    val top = (height - pillHeight) * (1f - attachment) / 2f
+    val bottom = height - top
+    // Keep one continuous outline from the stopped pill to the header's corner radius.
+    val radius = lerp(pillHeight / 2f, cardRadius, attachment)
+    val sideY = bottom - radius
     val start = left + inset
     val end = right - inset
-    // A stopped service uses an inset capsule. Both shapes share the same center and tangents.
     fun shoulder(distance: Float): Float {
         return attachment * smoothStep(distance / (1.6f * bend))
     }
@@ -793,22 +789,22 @@ private fun Path.addModeShoulder(
     moveTo(topLeft, top)
     cubicTo(
         topLeft - capControl + shoulderControl * leftJoin, top,
-        start - dx * leftJoin, mid - lerp(circle, dy, leftJoin),
-        start, mid,
+        start - dx * leftJoin, sideY - lerp(circle, dy, leftJoin),
+        start, sideY,
     )
     cubicTo(
-        start + dx * leftJoin, mid + lerp(circle, dy, leftJoin),
+        start + dx * leftJoin, sideY + lerp(circle, dy, leftJoin),
         bottomLeft - lerp(circle, shoulderControl, leftJoin), bottom,
         bottomLeft, bottom,
     )
     lineTo(bottomRight, bottom)
     cubicTo(
         bottomRight + lerp(circle, shoulderControl, rightJoin), bottom,
-        end - dx * rightJoin, mid + lerp(circle, dy, rightJoin),
-        end, mid,
+        end - dx * rightJoin, sideY + lerp(circle, dy, rightJoin),
+        end, sideY,
     )
     cubicTo(
-        end + dx * rightJoin, mid - lerp(circle, dy, rightJoin),
+        end + dx * rightJoin, sideY - lerp(circle, dy, rightJoin),
         topRight + capControl - shoulderControl * rightJoin, top,
         topRight, top,
     )
