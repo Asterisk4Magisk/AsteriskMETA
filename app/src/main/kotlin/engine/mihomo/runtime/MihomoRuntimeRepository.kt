@@ -12,6 +12,7 @@ import app.modes.isRootRunMode
 import engine.mihomo.hasUsableMihomoProfile
 import engine.mihomo.loadMihomoProfileObject
 import engine.mihomo.mihomoProxyServers
+import engine.mihomo.mihomoProxyIpVersion
 import engine.mihomo.mihomoLogLevelName
 import engine.mihomo.mihomoControlConfig
 import engine.mihomo.mihomoControllerSocket
@@ -1562,7 +1563,7 @@ private fun AppState.mihomoRuntimeConfigKey(backend: MihomoRuntimeBackend): Int 
             enableSniffer,
             enableSnifferOverrideDestination,
             enableLocalDns,
-            enableIpv6,
+            mihomoProxyIpVersion,
             overrideDns,
             dnsPreferH3,
             dnsUseHosts,

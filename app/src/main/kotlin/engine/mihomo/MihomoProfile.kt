@@ -344,6 +344,7 @@ private fun MutableMap<String, Any?>.putAsteriskRuntimeOverrides(
     put("geodata-mode", appState.enableGeodataMode)
     put("geodata-loader", appState.mihomoGeodataLoaderName())
     put("ipv6", appState.enableIpv6)
+    appState.mihomoProxyIpVersion?.let { putProxyIpVersion(it) }
     put("geox-url", appState.toMihomoGeoXUrlYamlMap())
     put("profile", appState.normalizedProfile(this["profile"]))
     if (appState.overrideSniffer) {
@@ -436,6 +437,56 @@ private fun AppState.toMihomoGeoXUrlYamlMap(): Map<String, String> {
     ).apply {
         if (BundledCore.usesRealMmdb) remove("geoip")
     }
+}
+
+internal val AppState.mihomoProxyIpVersion: String?
+    get() = when {
+        !enableIpv6 -> null
+        enableIpv6Prefer -> "ipv6-prefer"
+        else -> "ipv4-prefer"
+    }
+
+private fun MutableMap<String, Any?>.putProxyIpVersion(ipVersion: String) {
+    (this["proxies"] as? List<*>)?.let { put("proxies", it.withProxyIpVersion(ipVersion)) }
+    val providers = this["proxy-providers"] as? Map<*, *> ?: return
+    this["proxy-providers"] = providers.mergedProxyMap().mapValues { [_, value] ->
+        val provider = value.mergedProxyMap()
+        val overrides = provider["override"] ?: emptyMap<String, Any?>()
+        if (overrides !is Map<*, *> || overrides.mergedProxyMap().hasProxyIpVersion()) return@mapValues value
+        val update = when (provider["type"]) {
+            "inline" -> {
+                val payload = provider["payload"] as? List<*> ?: return@mapValues value
+                "payload" to payload.withProxyIpVersion(ipVersion)
+            }
+            // External nodes are loaded by the core, so the override applies to the entire provider.
+            "http", "file" -> "override" to (overrides + ("ip-version" to ipVersion))
+            else -> return@mapValues value
+        }
+        provider + update
+    }
+}
+
+private fun List<*>.withProxyIpVersion(ipVersion: String): List<Any?> =
+    map { value ->
+        if (value !is Map<*, *>) return@map value
+        val proxy = value.mergedProxyMap()
+        if (proxy.hasProxyIpVersion()) return@map value
+        val hasServer = when (proxy["type"]) {
+            null, "direct", "dns", "reject", "rematch" -> false
+            "wireguard" -> proxy["server"] != null ||
+                (proxy["peers"] as? List<*>)?.any { it.mergedProxyMap()["server"] != null } == true
+            else -> proxy["server"] != null
+        }
+        if (hasServer) value + ("ip-version" to ipVersion) else value
+    }
+
+private fun Any?.mergedProxyMap(): Map<*, *> {
+    val map = asProviderMap()
+    return if ("<<" in map) map.normalizedProviderMap() else map
+}
+
+private fun Map<*, *>.hasProxyIpVersion(): Boolean = keys.any { key ->
+    key is String && (key.equals("ip-version", ignoreCase = true) || key.equals("ip_version", ignoreCase = true))
 }
 
 private fun MutableMap<String, Any?>.putDnsOverrides(
