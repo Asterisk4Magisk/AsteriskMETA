@@ -11,11 +11,13 @@ import engine.mihomo.binding.MihomoBridge
 import engine.network.ProxyCredentials
 import features.resources.runtime.mihomoResourceFilesDir
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -175,14 +177,14 @@ internal class MihomoProviderImport(private val context: Context) {
         original[path] = target.lastModified()
     }
 
-    suspend fun load(key: String, progress: (ImportProgress) -> Unit): ImportProgress = withContext(Dispatchers.IO) {
-        if (order.isEmpty()) return@withContext ImportProgress(emptyList())
+    suspend fun load(key: String, progress: (ImportProgress) -> Unit): ImportProgress {
+        if (order.isEmpty()) return ImportProgress(emptyList())
         val failures = linkedMapOf<ImportProvider, String>()
         fun snapshot() = ImportProgress(order, ready.toSet(), order.firstOrNull { it !in ready && it !in failures })
         progress(snapshot())
-        val launcher = File(context.applicationInfo.nativeLibraryDir, BundledCore.launcherFileName)
         val completed = withTimeoutOrNull(120_000L.milliseconds) {
-            coroutineScope {
+            withContext(Dispatchers.IO) {
+                val launcher = File(context.applicationInfo.nativeLibraryDir, BundledCore.launcherFileName)
                 val builder = ProcessBuilder(launcher.path, "--prepare-providers", home.path)
                     .directory(home).redirectErrorStream(true)
                 if (key.isNotBlank()) builder.environment()["CLASH_AGE_SECRET_KEY"] = key
@@ -228,7 +230,7 @@ internal class MihomoProviderImport(private val context: Context) {
         for (item in order) {
             if (item !in ready) failures.putIfAbsent(item, if (completed == null) "timeout" else "unavailable")
         }
-        snapshot().copy(current = null, failures = failures)
+        return snapshot().copy(current = null, failures = failures)
     }
 
     // Publish only files accepted by the parser. Never copy the candidate
@@ -249,10 +251,22 @@ internal class MihomoProviderImport(private val context: Context) {
 
     private fun publishFile(path: String): Boolean {
         val source = File(home, path)
-        if (!source.isFile || source.lastModified() == original[path]) return false
+        if (!Files.isRegularFile(source.toPath(), LinkOption.NOFOLLOW_LINKS) ||
+            source.lastModified() == original[path]
+        ) return false
         val target = File(live, path)
         if (target.lastModified() > source.lastModified()) return false
-        writeAtomically(target) { output -> source.inputStream().use { it.copyTo(output) } }
+        check(source.length() > 0) { "Empty provider resource" }
+        target.parentFile?.mkdirs()
+        // The child has exited. Move its validated files instead of copying large rule sets
+        // while the subscription commit holds the state lock.
+        try {
+            Files.move(
+                source.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            writeAtomically(target) { output -> source.inputStream().use { it.copyTo(output) } }
+        }
         return true
     }
 
@@ -264,7 +278,7 @@ internal class MihomoProviderImport(private val context: Context) {
 
         // Native download errors may include a subscription URL or credentials.
         fun String.safeReason(): String = when {
-            contains("timeout", true) || contains("timed out", true) -> "timeout"
+            contains("timeout", true) || contains("timed out", true) || contains("deadline exceeded", true) -> "timeout"
             contains("no proxy", true) || contains("no available proxy", true) -> "proxy"
             else -> httpStatus.find(this)?.value ?: "unavailable"
         }

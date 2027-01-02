@@ -7,10 +7,6 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import app.AsteriskApplication
-import features.subscription.usecase.MihomoProfileSubscriptionUpdateResult
-import features.subscription.usecase.commitMihomoProfileSubscriptionUpdates
-import features.subscription.usecase.toSubscriptionFetchOptions
-import features.subscription.usecase.updateSubscriptions
 
 internal class SubscriptionWorker(
     appContext: Context,
@@ -22,43 +18,13 @@ internal class SubscriptionWorker(
         val application = applicationContext as? AsteriskApplication ?: return Result.failure()
         val runner = SubscriptionWorkerRunner(
             stateProvider = { application.stateStore.state.value },
-            update = { requestedProfileId -> application.updateSubscription(requestedProfileId) },
+            update = { profile -> application.subscriptionUpdates.update(profile, requireScheduled = true) },
         )
         return when (runner.run(profileId)) {
             SubscriptionWorkerResult.SUCCESS -> Result.success()
             SubscriptionWorkerResult.RETRY -> Result.retry()
             SubscriptionWorkerResult.FAILURE -> Result.failure()
         }
-    }
-
-    private suspend fun AsteriskApplication.updateSubscription(
-        profileId: Int,
-    ): MihomoProfileSubscriptionUpdateResult {
-        val profile = stateStore.state.value.mihomoProfiles.firstOrNull { it.id == profileId }
-            ?: return MihomoProfileSubscriptionUpdateResult(
-                updates = emptyList(),
-                failures = emptyList(),
-            )
-        val result = updateSubscriptions(
-            profiles = listOf(profile),
-            profilePreparer = mihomoProfilePreparer,
-            contentStore = mihomoProfileContentStore,
-            fetchOptions = { currentProfile ->
-                stateStore.state.value.toSubscriptionFetchOptions(currentProfile)
-            },
-            onProfileCompleted = { _, profileResult, completedAtMillis ->
-                profileResult.getOrNull()?.let { update ->
-                    commitMihomoProfileSubscriptionUpdates(
-                        updates = listOf(update),
-                        updatedAtMillis = completedAtMillis,
-                        contentStore = mihomoProfileContentStore,
-                        updateAppState = { transform -> stateStore.update(transform) },
-                        requireScheduled = true,
-                    )
-                }
-            },
-        )
-        return result
     }
 
     private companion object {

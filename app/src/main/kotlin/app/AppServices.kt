@@ -22,7 +22,7 @@ import features.settings.usecase.ApplyServiceControlUseCase
 import features.enhancement.EnhancementModuleCoordinator
 import features.settings.usecase.RootBootScriptUseCase
 import features.subscription.runtime.AndroidMihomoProviderFetcher
-import features.subscription.runtime.AndroidMihomoProfilePreparer
+import features.subscription.usecase.SubscriptionUpdateUseCase
 import kotlinx.coroutines.CoroutineScope
 import features.home.HomeServiceOperationState
 import system.AndroidPackageProvider
@@ -39,7 +39,7 @@ internal data class AppServices(
     val resourceFileUpdateCoordinator: ResourceFileUpdateCoordinator,
     val appBackupUseCase: AppBackupUseCase,
     val mihomoProfileContentStore: MihomoProfileContentStore,
-    val mihomoProfilePreparer: AndroidMihomoProfilePreparer,
+    val subscriptionUpdates: SubscriptionUpdateUseCase,
     val mihomoProviderFetcher: AndroidMihomoProviderFetcher,
     val qrCodeScanner: suspend () -> String?,
     val mihomoDocumentPicker: suspend () -> Uri?,

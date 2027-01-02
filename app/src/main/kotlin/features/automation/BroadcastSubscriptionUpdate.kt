@@ -5,9 +5,6 @@ package features.automation
 
 import app.AsteriskApplication
 import app.MihomoProfileType
-import features.subscription.usecase.commitMihomoProfileSubscriptionUpdates
-import features.subscription.usecase.toSubscriptionFetchOptions
-import features.subscription.usecase.updateSubscriptions
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
@@ -20,24 +17,8 @@ internal suspend fun AsteriskApplication.updateBroadcastSubscriptions(progress: 
         if (progress.completed(id.toString())) continue
         val profile = stateStore.state.value.mihomoProfiles.firstOrNull { it.id == id } ?: continue
         if (profile.type != MihomoProfileType.Url || profile.url.isBlank()) continue
-        val result = updateSubscriptions(
-            logFailures = false, // The worker reports the entire broadcast once.
-            profiles = listOf(profile),
-            profilePreparer = mihomoProfilePreparer,
-            contentStore = mihomoProfileContentStore,
-            fetchOptions = { stateStore.state.value.toSubscriptionFetchOptions(it) },
-            onProfileCompleted = { _, profileResult, completedAtMillis ->
-                profileResult.getOrNull()?.let { update ->
-                    commitMihomoProfileSubscriptionUpdates(
-                        requireScheduled = false,
-                        updates = listOf(update),
-                        updatedAtMillis = completedAtMillis,
-                        contentStore = mihomoProfileContentStore,
-                        updateAppState = { stateStore.update(it) },
-                    )
-                }
-            },
-        )
+        // The worker reports the entire broadcast once.
+        val result = subscriptionUpdates.update(profile, logFailures = false)
         currentCoroutineContext().ensureActive()
         stateStore.awaitPersistence()
         progress.record(id.toString(), result.failures.isEmpty())

@@ -12,29 +12,23 @@ import data.AndroidAppStateStore
 import engine.mihomo.ImportProgress
 import engine.mihomo.MihomoProfileContentStore
 import engine.mihomo.MihomoProviderImport
-import features.logs.AndroidAppLogger
 import features.mihomo.MihomoProfileSaveDraft
 import features.mihomo.MihomoProfileSaveUseCase
 import features.mihomo.saveMihomoProfileState
-import features.resources.runtime.skipsBundledCoreConfigCheck
 import features.subscription.SubscriptionInstallConfig
 import features.subscription.runtime.AndroidMihomoProfilePreparer
-import features.subscription.runtime.mihomoCoreFetchLock
+import features.subscription.runtime.commitMihomoProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import ui.feedback.AndroidToastTipNotifier
 
 internal sealed interface ProfileImportState {
@@ -49,7 +43,7 @@ internal class SubscriptionInstallConfigUseCase(
     private val context: Context,
     private val scope: CoroutineScope,
     private val stateStore: AndroidAppStateStore,
-    profilePreparer: AndroidMihomoProfilePreparer,
+    private val profilePreparer: AndroidMihomoProfilePreparer,
     contentStore: MihomoProfileContentStore,
 ) {
     private val save = MihomoProfileSaveUseCase.create(profilePreparer, contentStore) { name, ordinal ->
@@ -124,67 +118,36 @@ internal class SubscriptionInstallConfigUseCase(
             val result = save.prepare(draft, snapshot.toSubscriptionFetchOptions(profile)) {
                 mutableState.value = ProfileImportState.Sync(it)
             }
-            if (result is MihomoProfilePreparation.Failure) {
-                if (retryRequested(ProfileImportState.Invalid(result))) continue
-                commit(draft, result)
-                return
+            val saved = profilePreparer.withProviders(
+                snapshot, profile, result,
+                onProgress = { mutableState.value = ProfileImportState.Resources(it) },
+                retry = { retryRequested(ProfileImportState.Resources(it)) },
+            ) { prepared, providers, progress ->
+                if (prepared is MihomoProfilePreparation.Failure &&
+                    retryRequested(ProfileImportState.Invalid(prepared))
+                ) return@withProviders false
+                commit(draft, prepared, providers, !progress?.failures.isNullOrEmpty())
+                true
             }
-            val content = result.content
-            if (content.isNullOrBlank() ||
-                withContext(Dispatchers.IO) { context.skipsBundledCoreConfigCheck(snapshot.runMode) }
-            ) {
-                commit(draft, result)
-                return
-            }
-            val candidate = MihomoProviderImport(context)
-            try {
-                try {
-                    withContext(Dispatchers.IO) { candidate.stage(snapshot, profile, content) }
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    AndroidAppLogger.warn("ProfileImport", "Failed to prepare provider paths", error)
-                    val failure = MihomoProfilePreparation.Failure(
-                        MihomoProfileSyncStage.Verifying, error, content, result.subscriptionInfo, result.remoteName,
-                    )
-                    if (retryRequested(ProfileImportState.Invalid(failure))) continue
-                    commit(draft, failure)
-                    return
-                }
-                while (true) {
-                    val progress = candidate.load(profile.ageSecretKey) {
-                        mutableState.value = ProfileImportState.Resources(it)
-                    }
-                    val incomplete = progress.failures.isNotEmpty()
-                    if (incomplete && retryRequested(ProfileImportState.Resources(progress))) continue
-                    commit(draft, result, candidate, incomplete)
-                    return
-                }
-            } finally {
-                withContext(NonCancellable + Dispatchers.IO) { candidate.close() }
-            }
+            if (saved) return
         }
     }
 
     private suspend fun commit(
         draft: MihomoProfileSaveDraft,
         result: MihomoProfilePreparation,
-        candidate: MihomoProviderImport? = null,
-        incomplete: Boolean = false,
+        candidate: MihomoProviderImport?,
+        incomplete: Boolean,
     ) {
-        mihomoCoreFetchLock.withLock {
-            currentCoroutineContext().ensureActive()
-            mutableState.value = ProfileImportState.Committing
-            withContext(NonCancellable + Dispatchers.IO) {
-                candidate?.publish()
-                var profile = save.commit(draft, result)
-                if (incomplete) profile = profile.copy(syncFailed = true)
-                if (draft.originalProfile == null && draft.desiredProfile.lastUpdatedAtMillis > 0L) {
-                    profile = profile.copy(lastUpdatedAtMillis = draft.desiredProfile.lastUpdatedAtMillis)
-                }
-                saveMihomoProfileState(stateStore::update, profile, draft.originalProfile == null)
-                stateStore.awaitPersistence()
+        commitMihomoProfile(onStart = { mutableState.value = ProfileImportState.Committing }) {
+            candidate?.publish()
+            var profile = save.commit(draft, result)
+            if (incomplete) profile = profile.copy(syncFailed = true)
+            if (draft.originalProfile == null && draft.desiredProfile.lastUpdatedAtMillis > 0L) {
+                profile = profile.copy(lastUpdatedAtMillis = draft.desiredProfile.lastUpdatedAtMillis)
             }
+            saveMihomoProfileState(stateStore::update, profile, draft.originalProfile == null)
+            stateStore.awaitPersistence()
         }
         val message = when {
             incomplete && isNew -> R.string.mihomo_import_incomplete

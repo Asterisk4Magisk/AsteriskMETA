@@ -4,6 +4,7 @@
 package features.subscription.runtime
 
 import app.AppState
+import app.MihomoProfileState
 import app.MihomoProfileType
 import features.subscription.SubscriptionSchedule
 import features.subscription.parseSubscriptionSchedule
@@ -19,7 +20,7 @@ internal enum class SubscriptionWorkerResult {
 
 internal class SubscriptionWorkerRunner(
     private val stateProvider: () -> AppState,
-    private val update: suspend (profileId: Int) -> MihomoProfileSubscriptionUpdateResult,
+    private val update: suspend (MihomoProfileState) -> MihomoProfileSubscriptionUpdateResult,
 ) {
     suspend fun run(profileId: Int): SubscriptionWorkerResult {
         val profile = stateProvider().mihomoProfiles.firstOrNull { it.id == profileId }
@@ -33,7 +34,7 @@ internal class SubscriptionWorkerRunner(
             return SubscriptionWorkerResult.SUCCESS
         }
 
-        val result = update(profileId)
+        val result = update(profile)
         if (result.failures.isEmpty()) return SubscriptionWorkerResult.SUCCESS
         return if (
             result.failures.any { failure ->

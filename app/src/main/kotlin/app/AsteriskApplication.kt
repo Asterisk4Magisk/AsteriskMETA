@@ -58,6 +58,7 @@ import features.mihomo.provider.loadSelectedMihomoProviderUsageState
 import features.subscription.runtime.AndroidMihomoProfilePreparer
 import features.subscription.runtime.AndroidSubscriptionScheduleGateway
 import features.subscription.runtime.SubscriptionScheduler
+import features.subscription.usecase.SubscriptionUpdateUseCase
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -78,8 +79,11 @@ class AsteriskApplication : Application(), SingletonImageLoader.Factory {
             appScope = appScope,
         )
     }
-    internal val mihomoProfilePreparer: AndroidMihomoProfilePreparer by lazy {
+    private val mihomoProfilePreparer: AndroidMihomoProfilePreparer by lazy {
         AndroidMihomoProfilePreparer(applicationContext)
+    }
+    internal val subscriptionUpdates by lazy {
+        SubscriptionUpdateUseCase(stateStore, mihomoProfilePreparer, mihomoProfileContentStore)
     }
     internal val profileImport by lazy {
         features.subscription.usecase.SubscriptionInstallConfigUseCase(

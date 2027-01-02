@@ -84,7 +84,7 @@ fun App(
         )
     }
     val resourceFileUpdateCoordinator = application.resourceFileUpdateCoordinator
-    val mihomoProfilePreparer = application.mihomoProfilePreparer
+    val subscriptionUpdates = application.subscriptionUpdates
     val mihomoProfileContentStore = application.mihomoProfileContentStore
     val appBackupUseCase = remember(appContext, backupFilePicker, backupFileCreator, mihomoProfileContentStore) {
         AppBackupUseCase(
@@ -140,7 +140,7 @@ fun App(
         resourceFileUpdateCoordinator,
         appBackupUseCase,
         mihomoProfileContentStore,
-        mihomoProfilePreparer,
+        subscriptionUpdates,
         mihomoProviderFetcher,
         qrCodeScanner,
         mihomoDocumentPicker,
@@ -167,7 +167,7 @@ fun App(
             resourceFileUpdateCoordinator = resourceFileUpdateCoordinator,
             appBackupUseCase = appBackupUseCase,
             mihomoProfileContentStore = mihomoProfileContentStore,
-            mihomoProfilePreparer = mihomoProfilePreparer,
+            subscriptionUpdates = subscriptionUpdates,
             mihomoProviderFetcher = mihomoProviderFetcher,
             qrCodeScanner = qrCodeScanner,
             mihomoDocumentPicker = mihomoDocumentPicker,

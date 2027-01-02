@@ -6,430 +6,216 @@ package features.subscription.usecase
 import app.AppState
 import app.MihomoProfileState
 import app.MihomoProfileType
-import engine.mihomo.MihomoProfileContentRef
+import app.hasRuntimeRelevantChanges
+import data.AndroidAppStateStore
 import engine.mihomo.MihomoProfileContentStore
+import engine.mihomo.MihomoProviderImport
 import features.logs.AndroidAppLogger
-import features.subscription.runtime.AndroidMihomoProfilePreparer
-import features.subscription.runtime.AndroidSubscriptionFetchOptions
-import features.subscription.runtime.toMihomoFetchOptions
 import features.subscription.SubscriptionSchedule
 import features.subscription.parseSubscriptionSchedule
+import features.subscription.runtime.AndroidMihomoProfilePreparer
+import features.subscription.runtime.AndroidSubscriptionFetchOptions
+import features.subscription.runtime.commitMihomoProfile
+import features.subscription.runtime.toMihomoFetchOptions
+import java.io.IOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import ui.text.formatTemplate
-
-private const val LogTag = "SubscriptionUpdateUseCase"
-private val subscriptionUpdateCoordinator = SubscriptionUpdateCoordinator()
-private val mutableSubscriptionUpdateRequestCount = MutableStateFlow(0)
-
-internal val subscriptionUpdateRequestCount: StateFlow<Int> =
-    mutableSubscriptionUpdateRequestCount.asStateFlow()
-
-internal data class MihomoProfileSubscriptionUpdate(
-    val profileId: Int,
-    val sourceIdentity: MihomoProfileSubscriptionFetchIdentity,
-    val contentRef: MihomoProfileContentRef,
-    val subscriptionInfo: app.MihomoSubscriptionInfo,
-)
-
-internal data class MihomoProfileSubscriptionFetchIdentity(
-    val type: MihomoProfileType,
-    val url: String,
-    val userAgent: String,
-    val requestHeaders: Map<String, String>?,
-    val updateInterval: String,
-    val ageSecretKey: String,
-    val updateViaProxy: Boolean,
-    val enabled: Boolean,
-)
+import utils.isTransientDownloadFailure
 
 internal data class MihomoProfileSubscriptionFailure(
-    val stage: MihomoProfileSyncStage?,
+    val stage: MihomoProfileSyncStage,
     val error: Throwable,
 )
 
 internal data class MihomoProfileSubscriptionUpdateResult(
-    val updates: List<MihomoProfileSubscriptionUpdate>,
-    val failures: List<MihomoProfileSubscriptionFailure>,
+    val updatedProfileCount: Int = 0,
+    val failures: List<MihomoProfileSubscriptionFailure> = emptyList(),
 ) {
-    val updatedProfileCount: Int
-        get() = updates.size
-
-    val failedProfileCount: Int
-        get() = failures.size
-
-    /**
-     * Drops fetched updates the commit rejected (the profile changed or went away meanwhile),
-     * so result messages count only content that was actually applied.
-     */
-    fun withAcceptedUpdatesOnly(acceptedProfileIds: Set<Int>): MihomoProfileSubscriptionUpdateResult =
-        copy(updates = updates.filter { update -> update.profileId in acceptedProfileIds })
+    val failedProfileCount: Int get() = failures.size
 }
 
-internal suspend fun updateSubscriptions(
-    profiles: List<MihomoProfileState>,
-    profilePreparer: AndroidMihomoProfilePreparer,
-    contentStore: MihomoProfileContentStore,
-    fetchOptions: (MihomoProfileState) -> AndroidSubscriptionFetchOptions,
-    logFailures: Boolean = true,
-    onProfileCompleted: (
-        MihomoProfileState,
-        Result<MihomoProfileSubscriptionUpdate>,
-        Long,
-    ) -> Unit,
-): MihomoProfileSubscriptionUpdateResult {
-    registerSubscriptionUpdateRequest()
-    return try {
-        performSubscriptionUpdates(
-            profiles = profiles,
-            profilePreparer = profilePreparer,
-            contentStore = contentStore,
-            fetchOptions = fetchOptions,
-            sequential = false,
-            logFailures = logFailures,
-            onProfileCompleted = onProfileCompleted,
-        )
-    } finally {
-        unregisterSubscriptionUpdateRequest()
-    }
-}
+internal class SubscriptionUpdateUseCase(
+    private val stateStore: AndroidAppStateStore,
+    private val profilePreparer: AndroidMihomoProfilePreparer,
+    private val contentStore: MihomoProfileContentStore,
+) {
+    private val locks = ConcurrentHashMap<Int, Mutex>()
+    private val requests = MutableStateFlow(0)
+    val requestCount = requests.asStateFlow()
 
-internal suspend fun tryUpdateSubscriptionsSequentially(
-    profiles: List<MihomoProfileState>,
-    profilePreparer: AndroidMihomoProfilePreparer,
-    contentStore: MihomoProfileContentStore,
-    fetchOptions: (MihomoProfileState) -> AndroidSubscriptionFetchOptions,
-    onReserved: () -> Unit,
-    onProfileStarted: (MihomoProfileState, Int, Int) -> Unit,
-    onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit,
-    onProfileCompleted: (
-        MihomoProfileState,
-        Result<MihomoProfileSubscriptionUpdate>,
-        Long,
-    ) -> Unit,
-): MihomoProfileSubscriptionUpdateResult? {
-    if (!tryRegisterExclusiveSubscriptionUpdateRequest()) return null
-    val lockedProfiles = subscriptionUpdateCoordinator.tryLockProfiles(profiles.map { it.id })
-    if (lockedProfiles == null) {
-        unregisterSubscriptionUpdateRequest()
-        return null
-    }
-    return try {
-        onReserved()
-        performSubscriptionUpdates(
-            profiles = profiles,
-            profilePreparer = profilePreparer,
-            contentStore = contentStore,
-            fetchOptions = fetchOptions,
-            sequential = true,
-            onProfileStarted = onProfileStarted,
-            onStage = onStage,
-            onProfileCompleted = onProfileCompleted,
-        )
-    } finally {
-        subscriptionUpdateCoordinator.unlockProfiles(lockedProfiles)
-        unregisterSubscriptionUpdateRequest()
-    }
-}
+    private fun lockFor(id: Int) = locks.computeIfAbsent(id) { Mutex() }
 
-private suspend fun performSubscriptionUpdates(
-    profiles: List<MihomoProfileState>,
-    profilePreparer: AndroidMihomoProfilePreparer,
-    contentStore: MihomoProfileContentStore,
-    fetchOptions: (MihomoProfileState) -> AndroidSubscriptionFetchOptions,
-    sequential: Boolean,
-    logFailures: Boolean = true,
-    onProfileStarted: (MihomoProfileState, Int, Int) -> Unit = { _, _, _ -> },
-    onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit = { _, _ -> },
-    onProfileCompleted: (
-        MihomoProfileState,
-        Result<MihomoProfileSubscriptionUpdate>,
-        Long,
-    ) -> Unit,
-): MihomoProfileSubscriptionUpdateResult = supervisorScope {
-    suspend fun updateProfile(index: Int, profile: MihomoProfileState): Result<MihomoProfileSubscriptionUpdate> {
-        onProfileStarted(profile, index + 1, profiles.size)
-        val update = suspend {
-            val result = updateMihomoProfile(
-                profile = profile,
-                profilePreparer = profilePreparer,
-                contentStore = contentStore,
-                fetchOptions = fetchOptions(profile),
-                onStage = { stage -> onStage(profile, stage) },
-            )
-            val completedAtMillis = Clock.System.now().toEpochMilliseconds()
-            withContext(NonCancellable) {
-                onProfileCompleted(profile, result, completedAtMillis)
+    suspend fun update(
+        profile: MihomoProfileState,
+        requireScheduled: Boolean = false,
+        logFailures: Boolean = true,
+    ): MihomoProfileSubscriptionUpdateResult {
+        requests.update { it + 1 }
+        return try {
+            lockFor(profile.id).withLock {
+                updateProfile(profile, requireScheduled) {}
+            }.also { if (logFailures) it.logFailures(1) }
+        } finally {
+            requests.update { it - 1 }
+        }
+    }
+
+    suspend fun tryUpdateAll(
+        profiles: List<MihomoProfileState>,
+        onReserved: () -> Unit,
+        onProfileStarted: (MihomoProfileState, Int, Int) -> Unit,
+        onStage: (MihomoProfileState, MihomoProfileSyncStage) -> Unit,
+        onProfileCompleted: (MihomoProfileSubscriptionUpdateResult) -> Unit,
+    ): MihomoProfileSubscriptionUpdateResult? {
+        if (!requests.compareAndSet(0, 1)) return null
+        val reserved = mutableListOf<Mutex>()
+        try {
+            for (id in profiles.map { it.id }.distinct().sorted()) {
+                val lock = lockFor(id)
+                if (!lock.tryLock()) return null
+                reserved += lock
             }
-            result
-        }
-        // The sequential batch reserves all profile locks before it starts.
-        return if (sequential) {
-            update()
-        } else {
-            subscriptionUpdateCoordinator.withProfile(profile.id, block = update)
-        }
-    }
-
-    val results = if (sequential) {
-        profiles.mapIndexed { index, profile -> updateProfile(index, profile) }
-    } else {
-        profiles.mapIndexed { index, profile ->
-            async { updateProfile(index, profile) }
-        }.awaitAll()
-    }
-    val updates = results.mapNotNull { result -> result.getOrNull() }
-    val failures = results.mapNotNull { result ->
-        result.exceptionOrNull()?.let { wrappedError ->
-            val stagedError = wrappedError as? StagedMihomoProfileSubscriptionException
-            MihomoProfileSubscriptionFailure(
-                stage = stagedError?.stage,
-                error = stagedError?.cause ?: wrappedError,
-            )
-        }
-    }
-    if (logFailures && failures.isNotEmpty()) {
-        val first = failures.first()
-        AndroidAppLogger.warn(
-            LogTag,
-            "Subscription update failures | failed=${failures.size} total=${results.size} " +
-                "firstStage=${first.stage ?: "unknown"} firstType=${first.error.javaClass.simpleName}",
-        )
-    }
-    MihomoProfileSubscriptionUpdateResult(
-        updates = updates,
-        failures = failures,
-    )
-}
-
-private class SubscriptionUpdateCoordinator {
-    private val mutexes = ConcurrentHashMap<Int, Mutex>()
-
-    suspend fun <T> withProfile(profileId: Int, block: suspend () -> T): T {
-        return mutexes.computeIfAbsent(profileId) { Mutex() }.withLock { block() }
-    }
-
-    fun tryLockProfiles(profileIds: List<Int>): List<Mutex>? {
-        val acquired = mutableListOf<Mutex>()
-        profileIds.distinct().sorted().forEach { profileId ->
-            val mutex = mutexes.computeIfAbsent(profileId) { Mutex() }
-            if (!mutex.tryLock()) {
-                unlockProfiles(acquired)
-                return null
+            onReserved()
+            var updated = 0
+            val failures = mutableListOf<MihomoProfileSubscriptionFailure>()
+            profiles.forEachIndexed { index, profile ->
+                currentCoroutineContext().ensureActive()
+                onProfileStarted(profile, index + 1, profiles.size)
+                val result = updateProfile(profile, requireScheduled = false) { onStage(profile, it) }
+                updated += result.updatedProfileCount
+                failures += result.failures
+                onProfileCompleted(result)
             }
-            acquired += mutex
+            return MihomoProfileSubscriptionUpdateResult(updated, failures).also { it.logFailures(profiles.size) }
+        } finally {
+            reserved.asReversed().forEach { it.unlock() }
+            requests.update { it - 1 }
         }
-        return acquired
     }
 
-    fun unlockProfiles(mutexes: List<Mutex>) {
-        mutexes.asReversed().forEach { mutex -> mutex.unlock() }
+    private suspend fun updateProfile(
+        profile: MihomoProfileState,
+        requireScheduled: Boolean,
+        onStage: (MihomoProfileSyncStage) -> Unit,
+    ): MihomoProfileSubscriptionUpdateResult {
+        val snapshot = stateStore.state.value
+        if (!snapshot.accepts(profile, requireScheduled)) return MihomoProfileSubscriptionUpdateResult()
+        var stage = MihomoProfileSyncStage.Downloading
+        return try {
+            val result = profilePreparer.prepare(profile, null, snapshot.toSubscriptionFetchOptions(profile)) {
+                stage = it
+                onStage(it)
+            }
+            profilePreparer.withProviders(
+                snapshot, profile, result,
+                onProgress = {
+                    if (stage != MihomoProfileSyncStage.PreparingProviders) {
+                        stage = MihomoProfileSyncStage.PreparingProviders
+                        onStage(stage)
+                    }
+                },
+            ) { prepared, providers, progress ->
+                if (prepared is MihomoProfilePreparation.Failure) {
+                    stage = prepared.stage
+                    throw prepared.error
+                }
+                if (progress != null && progress.failures.isNotEmpty()) {
+                    throw providerFailure(progress.failures.values)
+                }
+                check(prepared is MihomoProfilePreparation.Success)
+                commit(snapshot, profile, prepared, providers, requireScheduled)
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            currentCoroutineContext().ensureActive()
+            MihomoProfileSubscriptionUpdateResult(failures = listOf(MihomoProfileSubscriptionFailure(stage, error)))
+        }
     }
-}
 
-private fun registerSubscriptionUpdateRequest() {
-    mutableSubscriptionUpdateRequestCount.update { count -> count + 1 }
-}
-
-private fun tryRegisterExclusiveSubscriptionUpdateRequest(): Boolean {
-    return mutableSubscriptionUpdateRequestCount.compareAndSet(expect = 0, update = 1)
-}
-
-private fun unregisterSubscriptionUpdateRequest() {
-    mutableSubscriptionUpdateRequestCount.update { count ->
-        check(count > 0) { "Subscription update request count became negative" }
-        count - 1
-    }
-}
-
-private suspend fun updateMihomoProfile(
-    profile: MihomoProfileState,
-    profilePreparer: AndroidMihomoProfilePreparer,
-    contentStore: MihomoProfileContentStore,
-    fetchOptions: AndroidSubscriptionFetchOptions,
-    onStage: (MihomoProfileSyncStage) -> Unit,
-): Result<MihomoProfileSubscriptionUpdate> {
-    return try {
-        when (
-            val prepared = profilePreparer.prepare(
-                profile = profile,
-                profileContent = null,
-                fetchOptions = fetchOptions,
-                onStage = onStage,
-            )
-        ) {
-            is MihomoProfilePreparation.Success -> {
-                val contentRef = contentStore.writePendingSubscription(profile.id, prepared.content)
-                Result.success(
-                    MihomoProfileSubscriptionUpdate(
-                        profileId = profile.id,
-                        sourceIdentity = profile.subscriptionFetchIdentity(),
-                        contentRef = contentRef,
+    private suspend fun commit(
+        snapshot: AppState,
+        profile: MihomoProfileState,
+        prepared: MihomoProfilePreparation.Success,
+        providers: MihomoProviderImport?,
+        requireScheduled: Boolean,
+    ): MihomoProfileSubscriptionUpdateResult = commitMihomoProfile {
+        val content = contentStore.writePendingSubscription(profile.id, prepared.content)
+        var accepted: AppState? = null
+        try {
+            stateStore.update { state ->
+                // A removed, edited or unscheduled subscription must not publish its cache.
+                if (state.runMode != snapshot.runMode || !state.accepts(profile, requireScheduled)) return@update state
+                providers?.publish()
+                val updated = state.mihomoProfiles.map { current ->
+                    if (current.id != profile.id) current else current.copy(
+                        contentPath = content.path,
+                        contentSha256 = content.sha256,
+                        contentSizeBytes = content.sizeBytes,
                         subscriptionInfo = prepared.subscriptionInfo,
-                    ),
-                )
-            }
-
-            is MihomoProfilePreparation.Failure -> Result.failure(
-                StagedMihomoProfileSubscriptionException(
-                    stage = prepared.stage,
-                    cause = prepared.error,
-                ),
-            )
-        }
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Throwable) {
-        currentCoroutineContext().ensureActive()
-        Result.failure(error)
-    }
-}
-
-private class StagedMihomoProfileSubscriptionException(
-    val stage: MihomoProfileSyncStage,
-    override val cause: Throwable,
-) : RuntimeException(cause.message, cause)
-
-internal fun CoroutineScope.launchMihomoProfileSubscriptionUpdate(
-    profiles: List<MihomoProfileState>,
-    appStateSnapshot: AppState,
-    profilePreparer: AndroidMihomoProfilePreparer,
-    contentStore: MihomoProfileContentStore,
-    updateAppState: ((AppState) -> AppState) -> Unit,
-    onResult: suspend (MihomoProfileSubscriptionUpdateResult) -> Unit = {},
-    onFailure: suspend (Throwable) -> Unit = {},
-): Job = launch {
-    runCatching {
-        val acceptedProfileIds = mutableSetOf<Int>()
-        val result = updateSubscriptions(
-            profiles = profiles,
-            profilePreparer = profilePreparer,
-            contentStore = contentStore,
-            fetchOptions = { profile -> appStateSnapshot.toSubscriptionFetchOptions(profile) },
-            onProfileCompleted = { _, profileResult, completedAtMillis ->
-                profileResult.getOrNull()?.let { update ->
-                    acceptedProfileIds += commitMihomoProfileSubscriptionUpdates(
-                        updates = listOf(update),
-                        updatedAtMillis = completedAtMillis,
-                        contentStore = contentStore,
-                        updateAppState = updateAppState,
-                        // The user asked for this sync, so a profile without an update
-                        // schedule (the default for new subscriptions) still takes the content.
-                        requireScheduled = false,
+                        lastUpdatedAtMillis = Clock.System.now().toEpochMilliseconds(),
+                        syncFailed = false,
                     )
                 }
-            },
-        )
-        result.withAcceptedUpdatesOnly(acceptedProfileIds)
-    }.onSuccess { result ->
-        onResult(result)
-    }.onFailure { error ->
-        if (error is CancellationException) throw error
-        onFailure(error)
+                state.copy(mihomoProfiles = updated).also { accepted = it }
+            }
+        } finally {
+            if (accepted == null) contentStore.delete(content)
+        }
+        val applied = accepted ?: return@commitMihomoProfile MihomoProfileSubscriptionUpdateResult()
+        val referenced = applied.mihomoProfiles.mapNotNullTo(mutableSetOf()) { it.contentPath.takeIf(String::isNotBlank) }
+        contentStore.pruneSubscriptionHistory(profile.id, referenced)
+        MihomoProfileSubscriptionUpdateResult(updatedProfileCount = 1)
     }
+}
+
+private fun AppState.accepts(profile: MihomoProfileState, requireScheduled: Boolean): Boolean {
+    val current = mihomoProfiles.firstOrNull { it.id == profile.id } ?: return false
+    if (requireScheduled) {
+        if (!current.enabled || parseSubscriptionSchedule(current.updateInterval) !is SubscriptionSchedule.Enabled) return false
+    }
+    return current.type == MihomoProfileType.Url && current.url.isNotBlank() &&
+        !current.hasRuntimeRelevantChanges(profile) &&
+        current.userAgent == profile.userAgent &&
+        current.requestHeaders == profile.requestHeaders &&
+        current.updateInterval == profile.updateInterval &&
+        current.updateViaProxy == profile.updateViaProxy &&
+        current.enabled == profile.enabled
+}
+
+// Only sanitized reasons leave the importer. Retain transient failures for WorkManager.
+private fun providerFailure(reasons: Collection<String>): IOException {
+    val errors = reasons.map { reason ->
+        when {
+            reason == "timeout" -> SocketTimeoutException("Provider download timed out")
+            reason.toIntOrNull() != null -> IOException("Provider HTTP $reason")
+            else -> IOException("Provider unavailable")
+        }
+    }
+    return errors.firstOrNull { it.isTransientDownloadFailure() } ?: errors.first()
+}
+
+private fun MihomoProfileSubscriptionUpdateResult.logFailures(total: Int) {
+    val first = failures.firstOrNull() ?: return
+    AndroidAppLogger.warn(
+        "SubscriptionUpdateUseCase",
+        "Subscription update failures | failed=$failedProfileCount total=$total " +
+            "firstStage=${first.stage} firstType=${first.error.javaClass.simpleName}",
+    )
 }
 
 internal fun AppState.toSubscriptionFetchOptions(profile: MihomoProfileState): AndroidSubscriptionFetchOptions =
     toMihomoFetchOptions(profile.updateViaProxy)
-
-private fun AppState.withAcceptedMihomoProfileUpdates(
-    updates: List<MihomoProfileSubscriptionUpdate>,
-    updatedAtMillis: Long,
-): AppState {
-    if (updates.isEmpty()) return this
-    val updatesById = updates.associateBy(MihomoProfileSubscriptionUpdate::profileId)
-    return copy(
-        mihomoProfiles = mihomoProfiles.map { profile ->
-            val update = updatesById[profile.id] ?: return@map profile
-            profile.copy(
-                contentPath = update.contentRef.path,
-                contentSha256 = update.contentRef.sha256,
-                contentSizeBytes = update.contentRef.sizeBytes,
-                subscriptionInfo = update.subscriptionInfo,
-                lastUpdatedAtMillis = updatedAtMillis,
-                syncFailed = false,
-            )
-        },
-    )
-}
-
-internal fun commitMihomoProfileSubscriptionUpdates(
-    updates: List<MihomoProfileSubscriptionUpdate>,
-    updatedAtMillis: Long,
-    contentStore: MihomoProfileContentStore,
-    updateAppState: ((AppState) -> AppState) -> Unit,
-    // True only for background scheduled work, which must not land on a profile whose schedule
-    // was turned off meanwhile; every user-initiated sync passes false.
-    requireScheduled: Boolean,
-): Set<Int> {
-    var acceptedUpdates = emptyList<MihomoProfileSubscriptionUpdate>()
-    var referencedPaths = emptySet<String>()
-    updateAppState { state ->
-        val profilesById = state.mihomoProfiles.associateBy(MihomoProfileState::id)
-        acceptedUpdates = updates.filter { update ->
-            profilesById[update.profileId]?.isApplicableTo(update, requireScheduled) == true
-        }
-        state.withAcceptedMihomoProfileUpdates(
-            updates = acceptedUpdates,
-            updatedAtMillis = updatedAtMillis,
-        ).also { updatedState ->
-            referencedPaths = updatedState.mihomoProfiles
-                .mapNotNullTo(mutableSetOf()) { profile -> profile.contentPath.takeIf(String::isNotBlank) }
-        }
-    }
-    val acceptedPaths = acceptedUpdates.mapTo(mutableSetOf()) { update -> update.contentRef.path }
-    updates
-        .asSequence()
-        .filterNot { update -> update.contentRef.path in acceptedPaths }
-        .forEach { update -> contentStore.delete(update.contentRef) }
-    val acceptedProfileIds = acceptedUpdates.mapTo(mutableSetOf()) { update -> update.profileId }
-    acceptedProfileIds.forEach { profileId ->
-        contentStore.pruneSubscriptionHistory(
-            profileId = profileId,
-            referencedPaths = referencedPaths,
-        )
-    }
-    return acceptedProfileIds
-}
-
-internal fun MihomoProfileState.subscriptionFetchIdentity(): MihomoProfileSubscriptionFetchIdentity {
-    return MihomoProfileSubscriptionFetchIdentity(
-        type = type,
-        url = url,
-        userAgent = userAgent,
-        requestHeaders = requestHeaders,
-        updateInterval = updateInterval,
-        ageSecretKey = ageSecretKey,
-        updateViaProxy = updateViaProxy,
-        enabled = enabled,
-    )
-}
-
-private fun MihomoProfileState.isApplicableTo(
-    update: MihomoProfileSubscriptionUpdate,
-    requireScheduled: Boolean,
-): Boolean {
-    return type == MihomoProfileType.Url &&
-        (!requireScheduled || (enabled && parseSubscriptionSchedule(updateInterval) is SubscriptionSchedule.Enabled)) &&
-        subscriptionFetchIdentity() == update.sourceIdentity
-}
 
 internal fun subscriptionUpdateMessage(
     result: MihomoProfileSubscriptionUpdateResult,

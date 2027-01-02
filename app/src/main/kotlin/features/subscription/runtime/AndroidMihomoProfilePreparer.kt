@@ -4,10 +4,13 @@
 package features.subscription.runtime
 
 import android.content.Context
+import app.AppState
 import app.MihomoProfileState
 import app.MihomoSubscriptionInfo
 import data.AndroidAppStateStore
 import data.AppSettingsPreferences
+import engine.mihomo.ImportProgress
+import engine.mihomo.MihomoProviderImport
 import engine.mihomo.binding.MihomoBridge as Clash
 import engine.mihomo.binding.model.ProfileOptions
 import engine.mihomo.binding.model.FetchStatus
@@ -148,6 +151,51 @@ internal class AndroidMihomoProfilePreparer(
         }
     }
 
+    // Keep the candidate private until the caller accepts the configuration. A retry reuses
+    // successful downloads without holding the core lock while the user decides.
+    suspend fun <T> withProviders(
+        state: AppState,
+        profile: MihomoProfileState,
+        prepared: MihomoProfilePreparation,
+        onProgress: (ImportProgress) -> Unit,
+        retry: suspend (ImportProgress) -> Boolean = { false },
+        finish: suspend (MihomoProfilePreparation, MihomoProviderImport?, ImportProgress?) -> T,
+    ): T {
+        val content = prepared.content
+        if (prepared is MihomoProfilePreparation.Failure || content.isNullOrBlank() ||
+            withContext(Dispatchers.IO) { appContext.skipsBundledCoreConfigCheck(state.runMode) }
+        ) return finish(prepared, null, null)
+
+        var candidate: MihomoProviderImport? = null
+        try {
+            val providers = try {
+                withContext(Dispatchers.IO) {
+                    MihomoProviderImport(appContext).also {
+                        candidate = it
+                        it.stage(state, profile, content)
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                val failure = MihomoProfilePreparation.Failure(
+                    MihomoProfileSyncStage.Verifying, error, content, prepared.subscriptionInfo, prepared.remoteName,
+                )
+                return finish(failure, null, null)
+            }
+            while (true) {
+                val progress = providers.load(profile.ageSecretKey, onProgress)
+                if (progress.failures.isNotEmpty() && retry(progress)) continue
+                return finish(prepared, providers, progress)
+            }
+        } finally {
+            withContext(NonCancellable) {
+                withContext(Dispatchers.IO) { candidate?.close() }
+            }
+        }
+    }
+
     private fun localizeHwidError(error: Throwable): Throwable {
         val message = when (error.message) {
             "HWID_LIMIT_REACHED" -> app.R.string.subscription_hwid_limit_reached
@@ -155,6 +203,18 @@ internal class AndroidMihomoProfilePreparer(
             else -> return error
         }
         return IllegalStateException(appContext.getString(message), error)
+    }
+}
+
+// Once publication begins, return the result even if the batch was cancelled during the write.
+internal suspend fun <T> commitMihomoProfile(
+    onStart: () -> Unit = {},
+    commit: suspend () -> T,
+): T = mihomoCoreFetchLock.withLock {
+    currentCoroutineContext().ensureActive()
+    onStart()
+    withContext(NonCancellable) {
+        withContext(Dispatchers.IO) { commit() }
     }
 }
 

@@ -95,12 +95,8 @@ import features.mihomo.provider.resolveSharedMihomoProviderUsageState
 import features.mihomo.provider.selectedMihomoProviderUsageLoadKeyOrNull
 import features.subscription.toSubscriptionInstallConfigOrNull
 import features.subscription.usecase.MihomoProfileSyncStage
-import features.subscription.usecase.commitMihomoProfileSubscriptionUpdates
-import features.subscription.usecase.launchMihomoProfileSubscriptionUpdate
-import features.subscription.usecase.subscriptionUpdateRequestCount
 import features.subscription.usecase.subscriptionUpdateMessage
 import features.subscription.usecase.toSubscriptionFetchOptions
-import features.subscription.usecase.tryUpdateSubscriptionsSequentially
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -145,7 +141,7 @@ fun MihomoProfileListPage(
     val updateAppState = LocalUpdateAppState.current
     val services = LocalAppServices.current
     val scope = rememberCoroutineScope()
-    val activeSubscriptionUpdateRequests by subscriptionUpdateRequestCount.collectAsState()
+    val activeSubscriptionUpdateRequests by services.subscriptionUpdates.requestCount.collectAsState()
     val profileImport = (context.applicationContext as AsteriskApplication).profileImport
     var showImportDialog by remember { mutableStateOf(false) }
     var profilePreview by remember { mutableStateOf<MihomoProfilePreview?>(null) }
@@ -327,31 +323,13 @@ fun MihomoProfileListPage(
         }
     }
 
-    fun launchProfileSubscriptionUpdate(profile: MihomoProfileState) =
-        services.appScope.launchMihomoProfileSubscriptionUpdate(
-            profiles = listOf(profile),
-            appStateSnapshot = appState,
-            profilePreparer = services.mihomoProfilePreparer,
-            contentStore = services.mihomoProfileContentStore,
-            updateAppState = updateAppState,
-            onResult = { result ->
-                services.tipNotifier.show(
-                    subscriptionUpdateMessage(
-                        result = result,
-                        successTemplate = syncSuccessMessage,
-                        failedTemplate = syncFailedMessage,
-                    ),
-                )
-            },
-            onFailure = { error ->
-                services.tipNotifier.showError(error, syncFailedMessage)
-            },
-        )
-
     fun syncProfile(profile: MihomoProfileState) {
         if (profile.type != MihomoProfileType.Url || profile.url.isBlank() || profile.id in syncingProfileIds) return
         syncingProfileIds = syncingProfileIds + profile.id
-        val syncJob = launchProfileSubscriptionUpdate(profile)
+        val syncJob = services.appScope.launch {
+            val result = services.subscriptionUpdates.update(profile)
+            services.tipNotifier.show(subscriptionUpdateMessage(result, syncSuccessMessage, syncFailedMessage))
+        }
         scope.launch {
             try {
                 syncJob.join()
@@ -365,7 +343,7 @@ fun MihomoProfileListPage(
         if (
             batchSyncJob?.isActive == true ||
             syncingProfileIds.isNotEmpty() ||
-            subscriptionUpdateRequestCount.value > 0
+            services.subscriptionUpdates.requestCount.value > 0
         ) {
             return
         }
@@ -379,11 +357,8 @@ fun MihomoProfileListPage(
         lateinit var job: Job
         job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val result = tryUpdateSubscriptionsSequentially(
+                val result = services.subscriptionUpdates.tryUpdateAll(
                     profiles = remoteSubscriptionProfiles,
-                    profilePreparer = services.mihomoProfilePreparer,
-                    contentStore = services.mihomoProfileContentStore,
-                    fetchOptions = { item -> stateStore.state.value.toSubscriptionFetchOptions(item) },
                     onReserved = {
                         reserved = true
                         syncingProfileIds = syncingProfileIds + ownedProfileIds
@@ -403,37 +378,18 @@ fun MihomoProfileListPage(
                             ?.takeIf { progress -> progress.profileId == item.id }
                             ?.copy(stage = stage)
                     },
-                    onProfileCompleted = { item, profileResult, completedAtMillis ->
-                        profileResult
-                            .onSuccess { update ->
-                                val acceptedProfileIds = commitMihomoProfileSubscriptionUpdates(
-                                    updates = listOf(update),
-                                    updatedAtMillis = completedAtMillis,
-                                    contentStore = services.mihomoProfileContentStore,
-                                    updateAppState = updateAppState,
-                                    // "Update all" is user-initiated: unscheduled profiles count too.
-                                    requireScheduled = false,
-                                )
-                                updatedCount += acceptedProfileIds.size
-                            }
-                            .onFailure { failedCount += 1 }
+                    onProfileCompleted = { item ->
+                        updatedCount += item.updatedProfileCount
+                        failedCount += item.failedProfileCount
                         processedCount += 1
-                        batchSyncProgress = batchSyncProgress
-                            ?.takeIf { progress -> progress.profileId == item.id }
-                            ?.copy(completedCount = processedCount)
+                        batchSyncProgress = batchSyncProgress?.copy(completedCount = processedCount)
                     },
                 )
                 if (result == null) {
                     services.tipNotifier.show(syncBusyMessage)
                     return@launch
                 }
-                val template = if (failedCount > 0) syncFailedMessage else syncSuccessMessage
-                services.tipNotifier.show(
-                    template.formatTemplate(
-                        "profileCount" to updatedCount,
-                        "failedCount" to failedCount,
-                    ),
-                )
+                services.tipNotifier.show(subscriptionUpdateMessage(result, syncSuccessMessage, syncFailedMessage))
             } catch (error: CancellationException) {
                 withContext(NonCancellable) {
                     services.tipNotifier.show(
